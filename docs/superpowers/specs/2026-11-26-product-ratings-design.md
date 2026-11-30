@@ -1,12 +1,12 @@
 # Rating Produk dari Pembeli — Desain Singkat
 
-Tanggal: 2026-11-26. Status: menunggu persetujuan.
+Tanggal: 2026-11-26 (tahap 2 ditambahkan 2026-11-27). Status: tahap 1 (bintang) selesai; tahap 2 (teks ulasan) disetujui pemilik 2026-11-27.
 
 ## Tujuan dan alasan
 Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menampilkan rata-rata bintang dan jumlah rating. Hanya user yang pesanannya sudah `completed` dan berisi produk itu yang boleh memberi rating, supaya angkanya bisa dipercaya. Fitur ini juga bahan belajar Rails untuk pemilik proyek, jadi polanya harus mudah diikuti dan mirip kode yang sudah ada (`Favorite`, `CommentsController`).
 
 ## Bukan tujuan
-- Teks ulasan (sudah ada fitur komentar).
+- Teks ulasan di tahap 1 (masuk di tahap 2). Foto dan moderasi admin masuk di tahap 3.
 - Menghapus rating.
 - Label "Verified Purchase" (tidak perlu: semua rating pasti dari pembeli).
 - Counter cache rata-rata (ditambahkan nanti kalau daftar produk perlu menampilkannya).
@@ -51,6 +51,25 @@ Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menamp
 - Pengunjung belum login: tidak ada form.
 
 **Pengujian.** Tes model: lolos untuk pembeli `completed`; ditolak untuk status lain, untuk produk yang tidak ada di pesanan itu, bintang di luar 1–5, dan duplikat. Tes controller: wajib login, user tak berhak ditolak server, ubah rating berhasil. Tes tampilan: form muncul hanya untuk pembeli yang berhak.
+
+## Tahap 2: Teks ulasan
+
+**Alasan.** Pemilik menilai rating yang hanya bintang kurang berguna; pembeli biasanya menulis alasannya. Keputusan pemilik: dikerjakan bertahap (pendekatan A): bintang, lalu teks, lalu foto dan moderasi.
+
+**Tujuan.** Pembeli completed bisa menulis teks bersama bintang (atau mengubahnya), dan halaman produk menampilkan daftar ulasan bertulis.
+
+**Bukan tujuan tahap 2.** Foto, moderasi admin (sembunyikan/pulihkan), balasan ke ulasan, tombol "membantu", hapus ulasan.
+
+**Anti-tujuan.** Teks ulasan dirender sebagai HTML mentah (celah XSS); ulasan dengan teks lebih dari batas tersimpan; mengubah ulasan milik orang lain.
+
+**Desain (pilihan saya, belum disetujui pemilik).**
+- **Data.** Kolom `body` (text, boleh kosong) di tabel `ratings`. Rating bintang saja tetap sah; teks opsional. Konstanta `Rating::MAX_BODY = 1000` (sama dengan komentar).
+- **Model.** `validates :body, length: { maximum: MAX_BODY }`. Teks yang hanya spasi dianggap kosong (`normalizes :body` mengubahnya menjadi `nil`).
+- **Controller.** `RatingsController` menerima `rating[body]` di samping `rating[stars]`; strong params menjadi `%i[stars body]`. Alur `create`/`update` tidak berubah.
+- **Form.** Satu form: radio bintang + textarea "Tulis ulasan (opsional)" dengan `maxlength`. Tombol tetap "Beri Rating"/"Ubah Rating".
+- **Daftar ulasan.** Di bagian `#rating`, di bawah ringkasan: hanya rating yang punya teks, terbaru dulu, 5 per halaman dengan `Kaminari`. Parameter halaman bernama `ulasan_page` (bukan `reply_page`, yang dipakai komentar). Tiap ulasan: nama user (tersamar), bintang, tanggal, teks. **Keputusan pemilik:** rating bintang-saja tidak tampil di daftar, dan nama ditampilkan tersamar, contoh "bu**" untuk "Budi". Aturan penyamaran (pilihan saya): dua huruf pertama nama sesuai penulisannya + "**"; nama yang hanya satu atau dua huruf menampilkan satu huruf + "**"; nama dipotong spasi di tepi sebelum disamarkan. Penyamaran hanya di daftar ulasan; komentar diskusi tidak berubah. Teks memakai `simple_format(h(body))`, tidak pernah `raw`/`html_safe`. Rating tanpa teks tetap dihitung di rata-rata tetapi tidak muncul di daftar.
+- **Pengujian (di akhir, sesuai keputusan pemilik).** Teks > 1000 ditolak; teks spasi saja tersimpan `nil`; `<script>` tampil sebagai teks; daftar hanya memuat rating bertulis; paginasi tidak bentrok dengan `reply_page`.
+- **Risiko yang diterima.** Sampai tahap 3, admin belum bisa menyembunyikan ulasan yang melanggar.
 
 ## Cara kerja
 Dikerjakan bertahap sambil belajar: pemilik menulis kode, saya menjelaskan tiap langkah, mengecek, dan menjalankan tes. Urutan: migrasi → model + tes → controller + rute → tampilan.

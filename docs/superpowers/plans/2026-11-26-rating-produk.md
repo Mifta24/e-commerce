@@ -16,7 +16,7 @@
 - `stars` bilangan bulat **1–5**. Satu rating per user per produk.
 - Boleh memberi rating hanya bila user punya `Order` berstatus **`completed`** yang berisi produk itu. Status lain (`pending`, `paid`, `shipped`, `canceled`) tidak cukup.
 - Server yang menolak (validasi model), bukan hanya form yang disembunyikan.
-- User boleh mengubah rating; tidak ada hapus. Tidak ada teks ulasan, label "Verified", atau kolom cache rata-rata.
+- User boleh mengubah rating; tidak ada hapus. Tahap 1 tanpa teks ulasan, label "Verified", atau kolom cache rata-rata (teks ulasan masuk di "Tahap 2" di bagian bawah).
 - Rute tunggal: `resources :products do resource :rating, only: %i[create update] end`. Wajib login.
 - Teks untuk pengguna berbahasa Indonesia; komentar kode berbahasa Indonesia (gaya proyek).
 
@@ -162,3 +162,96 @@ Jalankan tes per file: `bin/rails test <file>`. Fixture global sudah dimatikan; 
 - [ ] **Step 8: Cek di browser.** `bin/dev`, masuk sebagai pembeli dengan pesanan `completed`, beri rating lalu ubah. Cek juga sebagai tamu dan sebagai user tanpa pesanan selesai. Lapor ke Claude kalau tampilannya aneh di layar HP.
 - [ ] **Step 9: Jalankan seluruh tes** `bin/rails test`. Syarat selesai: tidak ada kegagalan baru dibanding sebelum fitur ini (catat angkanya di awal Task 1 dengan menjalankan `bin/rails test` di cabang baru).
 - [ ] **Step 10: Commit.** `git add -A && git commit -m "feat: tampilkan dan isi rating di halaman produk"`
+
+---
+
+# Tahap 2: Teks ulasan
+
+**Spec:** bagian "Tahap 2: Teks ulasan" di [desain](../specs/2026-11-26-product-ratings-design.md).
+
+**Aturan kerja tahap ini (keputusan pemilik):** pemilik yang mengetik dan **yang commit**; tes ditulis di akhir (Task 8). Tiap task diperiksa lewat console/browser, dan Claude boleh menjalankan skrip uji sementara di luar `test/`.
+
+**Constraints tahap 2:** `Rating::MAX_BODY = 1000`; `body` boleh kosong; teks selalu lewat `h()` (dilarang `raw`/`html_safe`); parameter halaman daftar ulasan `ulasan_page` (bukan `reply_page`); rating tanpa teks tidak tampil di daftar tapi tetap masuk rata-rata; nama di daftar tersamar.
+
+**Review Focus tahap 2:**
+1. Ulasan berisi `<script>` atau `<b>` tampil sebagai teks biasa (Task 7).
+2. Teks tepat 1000 karakter diterima, 1001 ditolak (Task 5).
+3. Teks hanya spasi tersimpan `nil` dan tidak muncul di daftar; mengubah ulasan dengan teks kosong menghapus teksnya (Task 5 dan 6).
+4. Nama satu-dua huruf atau berspasi di tepi tidak error dan tidak membocorkan nama penuh (Task 7).
+5. `?ulasan_page=999` dan `?ulasan_page=abc` tidak error, dan paginasi ulasan tidak mereset halaman komentar (Task 7).
+
+---
+
+### Task 5: Kolom `body` dan validasinya
+
+**Konsep:** *migrasi tambah kolom*, `normalizes` (merapikan nilai sebelum validasi), dan scope.
+
+**Files:**
+- Create: `db/migrate/<timestamp>_add_body_to_ratings.rb`
+- Modify: `app/models/rating.rb`
+
+**Interfaces:**
+- Produces: `ratings.body` (text, boleh kosong); `Rating::MAX_BODY = 1000`; `Rating.bertulis` (scope: rating dengan `body` tidak `nil`).
+
+- [ ] **Step 1: Generate migrasi.** `bin/rails g migration AddBodyToRatings body:text`, lalu `bin/rails db:migrate`. Diharapkan `t.text "body"` (tanpa `null: false`) di `ratings` pada `db/schema.rb`.
+- [ ] **Step 2: Isi `Rating`.** Tambahkan konstanta `MAX_BODY = 1000`; `normalizes :body, with: ->(teks) { teks.strip.presence }` (spasi saja menjadi `nil`); `validates :body, length: { maximum: MAX_BODY }`; dan `scope :bertulis, -> { where.not(body: nil) }`.
+- [ ] **Step 3: Periksa di console** (`bin/rails console`, database development): `Rating.new(body: "   ").body` harus `nil`; `Rating.new(body: "a" * 1001).tap(&:valid?).errors[:body]` harus berisi pesan "too long"; `"a" * 1000` tidak menghasilkan error pada `:body`.
+- [ ] **Step 4: Commit (oleh pemilik).**
+
+---
+
+### Task 6: Form dan controller menerima teks
+
+**Konsep:** *strong parameters* dengan beberapa atribut, dan *prefill* textarea dengan nilai lama.
+
+**Files:**
+- Modify: `app/controllers/ratings_controller.rb`, `app/views/ratings/_form.html.erb`
+
+**Interfaces:**
+- Consumes: `Rating::MAX_BODY` (Task 5).
+- Produces: `RatingsController#atribut_rating` (private; mengembalikan parameter `rating` dengan `stars` dan `body`), menggantikan `nilai_rating`; form mengirim `rating[stars]` dan `rating[body]`.
+
+- [ ] **Step 1: Ganti `nilai_rating` menjadi `atribut_rating`** di controller: `params.expect(rating: %i[stars body])`. `create` memakai `current_user.ratings.new(atribut_rating)` lalu mengisi `product` dengan `@product`; `update` memakai `rating.update(atribut_rating)`. Nilai `stars` tetap mentah (jangan di-`to_i`).
+- [ ] **Step 2: Tambah textarea di `_form`** di bawah radio bintang dan di atas tombol: `form.text_area :body, value: rating_saya&.body, rows: 3, maxlength: Rating::MAX_BODY, class: "form-control mb-2", placeholder: "Tulis ulasan (opsional)", "aria-label": "Tulis ulasan"`.
+- [ ] **Step 3: Cek di browser.** Sebagai pembeli completed: kirim bintang saja (berhasil), kirim bintang dengan teks (berhasil), buka lagi (textarea terisi teks lama), ubah teks jadi kosong (teks hilang), tempel 1001 karakter lewat inspect element yang melepas `maxlength` (ditolak dengan pesan alert).
+- [ ] **Step 4: Commit (oleh pemilik).**
+
+---
+
+### Task 7: Daftar ulasan bertulis
+
+**Konsep:** *scope berantai*, *paginasi dengan nama parameter sendiri*, menyamarkan data pribadi, dan escape teks pengguna.
+
+**Files:**
+- Modify: `app/helpers/ratings_helper.rb`, `app/controllers/products_controller.rb`, `app/views/ratings/_section.html.erb`
+- Create: `app/views/ratings/_ulasan.html.erb`, `app/views/ratings/_daftar.html.erb`
+
+**Interfaces:**
+- Consumes: `Rating.bertulis` (Task 5), `bintang` (Task 4).
+- Produces: `RatingsHelper#samarkan_nama(nama) -> String` ("Budi" → "Bu**", "Al" → "A**", " Siti " → "Si**"); di `ProductsController#show`: `@ulasan` (`@product.ratings.bertulis.includes(:user)`, terbaru dulu, `page(params[:ulasan_page]).per(5)`); `render "ratings/daftar", ulasan:` dan `render "ratings/ulasan", rating:`.
+
+- [ ] **Step 1: Helper `samarkan_nama(nama)`.** Potong spasi tepi, ambil dua huruf pertama (satu huruf bila nama hanya satu atau dua huruf), tambahkan `"**"`.
+- [ ] **Step 2: Siapkan `@ulasan`** di `ProductsController#show` di bawah `@rating_saya`, dengan urutan `created_at: :desc, id: :desc`.
+- [ ] **Step 3: Partial `_ulasan`.** Satu ulasan dalam `<article class="py-3 border-bottom">`: baris kecil dengan `samarkan_nama(rating.user.name)`, `bintang(rating.stars)`, dan tanggal `rating.created_at.strftime("%d-%m-%Y")`; lalu `simple_format(h(rating.body), { class: "mb-0" })`. Ikuti `comments/_comment.html.erb`.
+- [ ] **Step 4: Partial `_daftar`.** Jika `ulasan.any?`: judul kecil "Ulasan", `render partial: "ratings/ulasan", collection: ulasan, as: :rating`, dan tautan halaman `paginate ulasan, param_name: :ulasan_page, params: { anchor: "rating" }` (ikuti cara `comments/_section.html.erb` memanggil paginasi; kalau anchor tidak ikut, cek di browser). Jika kosong, tidak menampilkan apa-apa.
+- [ ] **Step 5: Pasang di `_section`**, di bawah ringkasan dan di atas form: `render "ratings/daftar", ulasan: ulasan` (tambahkan `ulasan:` ke locals `_section` dan ke pemanggilannya di `products/show.html.erb`).
+- [ ] **Step 6: Cek di browser.** Buat beberapa ulasan: satu bintang saja (tidak tampil di daftar, tapi angka rata-rata berubah), satu berisi `<script>alert(1)</script>` (tampil sebagai teks), satu dari user bernama pendek. Buka `?ulasan_page=999` dan `?ulasan_page=abc` (tidak error). Pindah halaman ulasan lalu halaman komentar, dan pastikan masing-masing tidak mereset yang lain.
+- [ ] **Step 7: Commit (oleh pemilik).**
+
+---
+
+### Task 8: Tes tahap 1 dan 2
+
+**Konsep:** menulis tes di akhir. Karena tes ditunda, tugas ini mengumpulkan semua yang belum ada supaya tidak ada aturan yang tanpa penjaga.
+
+**Files:**
+- Modify: `test/models/user_test.rb`, `test/models/rating_test.rb`
+- Create: `test/controllers/ratings_controller_test.rb`, `test/controllers/product_ratings_test.rb`, `test/helpers/ratings_helper_test.rb`
+
+- [ ] **Step 1: `User#sudah_membeli?`** (4 tes, Task 1 Step 3) di `user_test.rb`.
+- [ ] **Step 2: `Rating`** (Task 2 Step 4) di `rating_test.rb`, ditambah tes `body`: tepat 1000 valid, 1001 tidak, spasi saja menjadi `nil`, `Rating.bertulis` hanya memuat yang punya teks.
+- [ ] **Step 3: Controller** (Task 3 Step 1) di `ratings_controller_test.rb`, ditambah: kirim `rating[body]` tersimpan, mengubah dengan body kosong menjadi `nil`.
+- [ ] **Step 4: Tampilan** (Task 4 Step 1) di `product_ratings_test.rb`, ditambah: bintang-saja tidak tampil di daftar, `<script>` tampil ter-escape (`assert_no_match "<script>alert", response.body`), nama tersamar (`assert_match "Bu**", response.body` dan `assert_no_match "Budi", ...` di bagian daftar), `ulasan_page` besar tidak error.
+- [ ] **Step 5: Helper** (`bintang` dan `samarkan_nama`) di `ratings_helper_test.rb`: contoh `samarkan_nama("Budi") == "Bu**"`, `samarkan_nama("Al") == "A**"`, `samarkan_nama(" Siti ") == "Si**"`.
+- [ ] **Step 6: Jalankan** `bin/rails test`. Syarat selesai: tes baru semua hijau, dan failure/error lama tidak bertambah dari baseline (4 failure, 32 error). Skrip uji sementara Claude di folder scratchpad boleh dijadikan bahan awal.
+- [ ] **Step 7: Commit (oleh pemilik).**
