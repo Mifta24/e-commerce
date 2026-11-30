@@ -7,6 +7,9 @@ class User < ApplicationRecord
   has_many :favorites, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :ratings, dependent: :destroy
+  # chat dengan toko: satu percakapan per pembeli, dan pesan yang ia kirim (admin juga mengirim pesan)
+  has_one :conversation, dependent: :destroy
+  has_many :messages, dependent: :destroy
   # menambahkan relasi many-to-many antara User dan Product melalui model Favorite. Dengan ini, kita bisa mengakses produk favorit pengguna melalui user.favorite_products
   has_many :favorite_products, through: :favorites, source: :product 
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
