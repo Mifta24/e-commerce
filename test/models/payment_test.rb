@@ -51,4 +51,32 @@ class PaymentTest < ActiveSupport::TestCase
       Payment.create!(order: @order, channel: :gateway, status: :failed, amount: 10_000, external_id: nil)
     end
   end
+
+  test "start_gateway_payment! membuat pembayaran waiting lengkap dengan id dan url bayar" do
+    payment = Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1")
+
+    assert payment.persisted?
+    assert payment.gateway?
+    assert payment.waiting?
+    assert_equal @order.total, payment.amount
+    assert_match(/\Ach_/, payment.external_id)
+    assert_equal "/fake_gateway/charges/#{payment.external_id}", payment.pay_url
+  end
+
+  test "start_gateway_payment! menandai pembayaran failed bila gateway gagal, lalu pesanan bisa dibayar lagi" do
+    gateway_mati = Class.new do
+      def create_charge(*, **)
+        raise Gateway::Error, "gateway mati"
+      end
+    end.new
+
+    assert_raises(Gateway::Error) do
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_mati)
+    end
+
+    payment = @order.payments.last
+    assert payment.failed?
+    assert payment.failure_reason.present?
+    assert @order.reload.awaiting_payment?
+  end
 end
