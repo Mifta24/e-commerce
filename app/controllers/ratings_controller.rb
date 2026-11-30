@@ -8,7 +8,8 @@ class RatingsController < ApplicationController
   before_action :set_product
 
   def create
-    rating = current_user.ratings.new(product: @product, stars: nilai_rating)
+   rating = current_user.ratings.new(atribut_rating)   # kotak diserahkan utuh
+   rating.product = @product                            # produk diisi terpisah, dari URL
     if rating.save
       ke_rating(notice: "Rating berhasil dikirim.")
     else
@@ -16,11 +17,11 @@ class RatingsController < ApplicationController
     end
   end
 
-  def update 
+  def update
     rating = current_user.ratings.find_by(product: @product)
     return ke_rating(alert: "Rating tidak ditemukan.") if rating.nil?
 
-    if rating.update(stars: nilai_rating)
+    if rating.update(atribut_rating)
       ke_rating(notice: "Rating berhasil diperbarui.")
     else
       ke_rating(alert: rating.errors.full_messages.to_sentence)
@@ -33,17 +34,17 @@ class RatingsController < ApplicationController
   end
 
   # nilai mentah, jangan di -to_i, "4.5" lolos menajdoi 4
-  def nilai_rating
-    # digunakan untuk mengekstrak nilai bintang dari parameter yang diterima dari form. 
-    # Metode ini mengharapkan parameter dengan struktur tertentu, yaitu params[:rating][:stars]. 
-    # Dengan menggunakan params.expect, kita memastikan bahwa hanya parameter yang diharapkan yang akan diambil, 
+  def atribut_rating
+    # digunakan untuk mengekstrak nilai bintang dari parameter yang diterima dari form.
+    # Metode ini mengharapkan parameter dengan struktur tertentu, yaitu params[:rating][:stars].
+    # Dengan menggunakan params.expect, kita memastikan bahwa hanya parameter yang diharapkan yang akan diambil,
     # sehingga mengurangi risiko kesalahan atau manipulasi data.
-    params.expect(rating: [ :stars ])[:stars]
+    params.expect(rating: %i[ stars body ])
   end
 
   def ke_rating(**pesan)
-    # digunakan untuk mengarahkan pengguna kembali ke halaman produk tertentu dengan anchor "rating" dan menyertakan pesan tambahan (seperti notice atau alert). 
-    # Metode ini menerima parameter tambahan (**pesan) yang memungkinkan kita mengirimkan pesan tambahan saat melakukan redirect. 
+    # digunakan untuk mengarahkan pengguna kembali ke halaman produk tertentu dengan anchor "rating" dan menyertakan pesan tambahan (seperti notice atau alert).
+    # Metode ini menerima parameter tambahan (**pesan) yang memungkinkan kita mengirimkan pesan tambahan saat melakukan redirect.
     # Pesan ini akan diteruskan ke metode redirect_to sebagai parameter tambahan.
     redirect_to product_path(@product, anchor: "rating"), **pesan
   end

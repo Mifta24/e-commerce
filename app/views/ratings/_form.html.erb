@@ -7,5 +7,7 @@
       <%= bintang(n) %>
     </label>
   <% end %>
+  <%= form.text_area :body, value: rating_saya&.body, rows: 3, maxlength: Rating::MAX_BODY,
+      class: "form-control mb-2", placeholder: "Tulis ulasan (opsional)", "aria-label": "Tulis ulasan" %>
   <%= form.submit rating_saya ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink btn-sm" %>
 <% end %>

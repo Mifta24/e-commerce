@@ -22,5 +22,8 @@ class ProductsController < ApplicationController
     # current_user&.sudah_membeli?(@product) memeriksa apakah pengguna saat ini sudah membeli produk tersebut. Jika pengguna belum login, current_user akan menjadi nil, sehingga operator safe navigation (&.) digunakan untuk menghindari kesalahan. Jika pengguna sudah membeli produk,
     @boleh_menilai = current_user&.sudah_membeli?(@product) || false
     @rating_saya= current_user&.ratings&.find_by(product: @product)
+    @ulasan = @product.ratings.bertulis.includes(:user)
+                  .order(created_at: :desc, id: :desc)
+                  .page(params[:ulasan_page]).per(5)
   end
 end
