@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_070437) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_083550) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -95,6 +95,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_070437) do
     t.index ["product_id", "status"], name: "index_comments_on_product_id_and_status"
     t.index ["product_id"], name: "index_comments_on_product_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "fake_gateway_charges", force: :cascade do |t|
+    t.string "external_id", null: false
+    t.integer "amount", null: false
+    t.integer "status", default: 0, null: false
+    t.string "return_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_fake_gateway_charges_on_external_id", unique: true
   end
 
   create_table "favorites", force: :cascade do |t|
