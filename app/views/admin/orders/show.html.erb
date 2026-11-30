@@ -92,11 +92,17 @@
       <%= payment_status_badge(payment) %>
     </div>
 
-    <p class="mb-2">
-      Pengirim: <%= payment.sender_name %> (<%= payment.sender_bank %>)<br>
-      Dikirim: <%= payment.created_at.strftime("%d-%m-%Y %H:%M") %>
-      <% if payment.note.present? %><br>Catatan: <%= payment.note %><% end %>
-    </p>
+   <p class="mb-2">
+  <% if payment.manual? %>
+    Pengirim: <%= payment.sender_name %> (<%= payment.sender_bank %>)<br>
+    Dikirim: <%= payment.created_at.strftime("%d-%m-%Y %H:%M") %>
+  <% else %>
+    Bayar online<br>
+    ID tagihan: <%= payment.external_id %><br>
+    Dibuat: <%= payment.created_at.strftime("%d-%m-%Y %H:%M") %>
+  <% end %>
+  <% if payment.note.present? %><br>Catatan: <%= payment.note %><% end %>
+</p>
 
     <% if payment.proof.attached? %>
       <%= link_to url_for(payment.proof), target: "_blank", rel: "noopener" do %>
