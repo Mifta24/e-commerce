@@ -1,9 +1,14 @@
+<% content_for :head do %>
+  <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% end %>
+
 <h1>Keranjang Belanja</h1>
 
 <% if @cart.nil? || @cart.cart_items.empty? %>
   <p>Keranjang kamu masih kosong.</p>
   <%= link_to "Lihat produk", products_path %>
 <% else %>
+<div data-controller="cart-guard" data-action="input->cart-guard#check">
   <table class="table align-middle">
     <thead>
       <tr>
@@ -21,6 +26,7 @@
           <td><%= rupiah(item.product.price) %></td>
           <td>
             <%= form_with model: item, url: cart_item_path(item), data: { controller: "auto-submit" } do |form| %>
+              <small class="text-muted">Maks. <%= item.product.stock %></small>
               <%= form.number_field :quantity, min: 1, max: item.product.stock ,data: { action: "input->auto-submit#submit" } %>
             <% end %>
           </td>
@@ -32,6 +38,6 @@
   </table>
 
   <p><strong>Total: <%= rupiah(@cart.total) %></strong></p>
-  <%= link_to "Checkout", new_order_path, class: "btn btn-ink" %>
-
+  <%= link_to "Checkout", new_order_path, class: "btn btn-ink", data: { cart_guard_target: "checkout" } %>
+</div>
 <% end %>
