@@ -23,11 +23,11 @@
 
 ## Review Focus
 
-1. Body callback diubah satu byte setelah ditandatangani → 401 dan tidak ada data berubah (Tugas 6).
-2. Callback `payment.paid` yang sama datang dua kali → keduanya 200, pesanan `paid` tepat sekali (Tugas 6).
-3. Callback valid untuk `external_id` yang tidak dikenal, dan JSON rusak dengan tanda tangan valid → 200 diabaikan dan 400, tanpa 500 (Tugas 6).
-4. Pelanggan menekan "Bayar online" dua kali → hanya satu `Payment` aktif, tanpa error 500 (Tugas 7).
-5. Callback `payment.paid` untuk pesanan yang sudah `canceled` → diabaikan, pesanan tetap `canceled` (Tugas 6). Celah uang masuk ini ditutup tahap 4 dan 5.
+1. Body callback diubah satu byte setelah ditandatangani → 401 dan tidak ada data berubah (Task 6).
+2. Callback `payment.paid` yang sama datang dua kali → keduanya 200, pesanan `paid` tepat sekali (Task 6).
+3. Callback valid untuk `external_id` yang tidak dikenal, dan JSON rusak dengan tanda tangan valid → 200 diabaikan dan 400, tanpa 500 (Task 6).
+4. Pelanggan menekan "Bayar online" dua kali → hanya satu `Payment` aktif, tanpa error 500 (Task 7).
+5. Callback `payment.paid` untuk pesanan yang sudah `canceled` → diabaikan, pesanan tetap `canceled` (Task 6). Celah uang masuk ini ditutup tahap 4 dan 5.
 
 ## Peta file
 
@@ -51,7 +51,7 @@
 
 ---
 
-### Tugas 1: Payment mengenal pembayaran gateway
+### Task 1: Payment mengenal pembayaran gateway
 
 **Konsep:** pembayaran gateway tidak punya bukti transfer dan pengirim, jadi validasi harus bersyarat; dan indeks "satu pembayaran aktif per pesanan" harus ikut menjaga status `waiting`.
 
@@ -84,7 +84,7 @@
 
 ---
 
-### Tugas 2: Tanda tangan HMAC dan konfigurasi gateway
+### Task 2: Tanda tangan HMAC dan konfigurasi gateway
 
 **Konsep:** tanda tangan membuktikan dua hal: pengirim tahu secret (keaslian) dan body tidak berubah (integritas); timestamp mencegah rekaman callback lama diputar ulang.
 
@@ -110,7 +110,7 @@
 
 ---
 
-### Tugas 3: Tagihan tiruan, pembangun callback, dan job pengirim
+### Task 3: Tagihan tiruan, pembangun callback, dan job pengirim
 
 **Konsep:** gateway mengirim callback dari luar request pelanggan, dan wajib mencoba lagi bila penerima gagal ("at-least-once delivery"). Event id dibuat deterministik supaya pengiriman ulang membawa id yang sama, kunci idempotensi di tahap 2.
 
@@ -120,7 +120,7 @@
 - Test: `test/models/fake_gateway/charge_test.rb`, `test/services/fake_gateway/webhook_request_test.rb`, `test/jobs/fake_gateway/deliver_webhook_job_test.rb`
 
 **Interfaces:**
-- Consumes: `FakeGateway::Signature.sign` (Tugas 2), `Rails.configuration.x.gateway.webhook_secret/webhook_url`.
+- Consumes: `FakeGateway::Signature.sign` (Task 2), `Rails.configuration.x.gateway.webhook_secret/webhook_url`.
 - Produces:
   - Tabel `fake_gateway_charges` (`external_id` string unik not null, `amount` integer not null, `status` integer default 0 not null, `return_url` string); `FakeGateway.table_name_prefix` = `"fake_gateway_"`.
   - `FakeGateway::Charge`: enum status `{ unpaid: 0, paid: 1, failed: 2, expired: 3, canceled: 4 }`; `external_id` terisi otomatis `"ch_#{SecureRandom.hex(8)}"` saat create; `pay! -> Boolean` (ubah `unpaid` jadi `paid`, `false` bila status lain).
@@ -143,7 +143,7 @@
 
 ---
 
-### Tugas 4: Halaman bayar gateway tiruan
+### Task 4: Halaman bayar gateway tiruan
 
 **Files:**
 - Create: `app/controllers/fake_gateway/charges_controller.rb`, `app/views/fake_gateway/charges/show.html.erb`
@@ -151,7 +151,7 @@
 - Test: `test/controllers/fake_gateway/charges_controller_test.rb`
 
 **Interfaces:**
-- Consumes: `FakeGateway::Charge#pay!`, `FakeGateway::DeliverWebhookJob` (Tugas 3).
+- Consumes: `FakeGateway::Charge#pay!`, `FakeGateway::DeliverWebhookJob` (Task 3).
 - Produces: route `GET /fake_gateway/charges/:external_id` (helper `fake_gateway_charge_path(external_id)`) dan `PATCH` ke path yang sama, hanya terpasang bila `Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?`. `PATCH` memanggil `pay!`; bila berhasil, `FakeGateway::DeliverWebhookJob.perform_later(charge.id, "payment.paid")`; selalu `redirect_to charge.return_url.presence || root_path`.
 
 - [ ] **Step 1: Tulis tes gagal** (`ActionDispatch::IntegrationTest` + `include ActiveJob::TestHelper`):
@@ -170,7 +170,7 @@
 
 ---
 
-### Tugas 5: Adapter `Gateway` dan `Gateway::Fake`
+### Task 5: Adapter `Gateway` dan `Gateway::Fake`
 
 **Konsep:** semua yang spesifik vendor (membuat tagihan, memverifikasi dan mengurai callback) berada di balik satu antarmuka; sisa aplikasi hanya melihat `Gateway::Event` dan `Gateway::Charge` yang sudah dinormalisasi. Inilah titik ganti ke gateway asli.
 
@@ -180,7 +180,7 @@
 - Test: `test/services/gateway_test.rb`, `test/services/gateway/fake_test.rb`
 
 **Interfaces:**
-- Consumes: `FakeGateway::Charge`, `FakeGateway::Signature`, `FakeGateway::WebhookRequest`, `fake_gateway_charge_path` (Tugas 4).
+- Consumes: `FakeGateway::Charge`, `FakeGateway::Signature`, `FakeGateway::WebhookRequest`, `fake_gateway_charge_path` (Task 4).
 - Produces:
   - `Gateway.current -> Gateway::Fake` (untuk provider `:fake`; provider lain melempar `Gateway::Error`), `Gateway.available? -> Boolean` (`false` hanya bila provider `:fake` dan `Rails.env.production?`).
   - `Gateway::Charge = Data.define(:external_id, :pay_url)`; `Gateway::Event = Data.define(:event_id, :type, :payment_external_id, :refund_external_id, :occurred_at)`; `Gateway::InvalidPayload < Gateway::Error`.
@@ -204,7 +204,7 @@
 
 ---
 
-### Tugas 6: Penerima callback
+### Task 6: Penerima callback
 
 **Konsep:** penerima tidak boleh mempercayai apa pun sebelum tanda tangan terbukti benar; lalu keputusan "apa yang berubah" ditentukan oleh status saat ini, bukan oleh isi callback saja.
 
@@ -232,7 +232,7 @@
 
 ---
 
-### Tugas 7: Pelanggan memulai pembayaran online
+### Task 7: Pelanggan memulai pembayaran online
 
 **Files:**
 - Create: `app/controllers/online_payments_controller.rb`
@@ -260,7 +260,7 @@
 
 ---
 
-### Tugas 8: Tes ujung-ke-ujung dan eksperimen belajar
+### Task 8: Tes ujung-ke-ujung dan eksperimen belajar
 
 **Konsep:** menyambungkan semua bagian di satu tes, lalu mencoba sendiri serangan sederhana dari luar.
 
@@ -287,7 +287,7 @@
 
 ## Self-review
 
-- **Cakupan spec tahap 1:** adapter (Tugas 5), gateway tiruan + halaman (3, 4), job + retry (3), tanda tangan + penerima (2, 6), pembayaran sukses (6, 7, 8), sisi pelanggan bagian 5.7 (7), tombol hilang di production (5, 7), `webhook_events` dan status gagal/kedaluwarsa/batal/refund sengaja ditunda ke tahap 2 sampai 5.
+- **Cakupan spec tahap 1:** adapter (Task 5), gateway tiruan + halaman (3, 4), job + retry (3), tanda tangan + penerima (2, 6), pembayaran sukses (6, 7, 8), sisi pelanggan bagian 5.7 (7), tombol hilang di production (5, 7), `webhook_events` dan status gagal/kedaluwarsa/batal/refund sengaja ditunda ke tahap 2 sampai 5.
 - **Konsistensi nama:** `Gateway::Event`, `Gateway::Charge`, `FakeGateway::Charge`, `FakeGateway::Signature.sign/verify!`, `FakeGateway::WebhookRequest.build`, `FakeGateway.transport`, `Payment#settle!`, `Payment.start_gateway_payment!`, `PaymentEventProcessor.call`, `Gateway.available?` dipakai seragam di semua tugas.
-- **Urutan ketergantungan:** route halaman tiruan (Tugas 4) ada sebelum `create_charge` memakainya (Tugas 5); `settle!` (Tugas 1) ada sebelum prosesor (Tugas 6).
+- **Urutan ketergantungan:** route halaman tiruan (Task 4) ada sebelum `create_charge` memakainya (Task 5); `settle!` (Task 1) ada sebelum prosesor (Task 6).
 - **Celah yang diketahui dan disengaja di tahap ini:** callback `payment.paid` untuk pesanan yang sudah dibatalkan hanya diabaikan (uang masuk tanpa refund) dan tagihan `waiting` belum dibatalkan saat pesanan dibatalkan; keduanya ditutup tahap 4 dan 5.
