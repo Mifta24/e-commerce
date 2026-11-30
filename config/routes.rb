@@ -28,6 +28,11 @@ Rails.application.routes.draw do
 
     resource :registration, only: %i[new create]
 
+  # Callback dari gateway pembayaran (POST /webhooks/payments). Diamankan tanda tangan, bukan login.
+  namespace :webhooks do
+    resources :payments, only: :create
+  end
+
   # Gateway pembayaran tiruan (hanya untuk belajar): tidak pernah terpasang di production.
   if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
     namespace :fake_gateway do

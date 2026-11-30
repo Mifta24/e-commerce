@@ -61,4 +61,7 @@
 
 
 
-<%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya %>
+
+<% if @boleh_menilai%>
+<%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya, ulasan: @ulasan %>
+<% end %>
