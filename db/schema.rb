@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_095830) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -97,6 +97,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_095830) do
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
 
+  create_table "conversations", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.datetime "last_message_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_conversations_on_user_id", unique: true
+  end
+
   create_table "favorites", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "product_id", null: false
@@ -105,6 +113,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_095830) do
     t.index ["product_id"], name: "index_favorites_on_product_id"
     t.index ["user_id", "product_id"], name: "index_favorites_on_user_id_and_product_id", unique: true
     t.index ["user_id"], name: "index_favorites_on_user_id"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.bigint "conversation_id", null: false
+    t.bigint "user_id", null: false
+    t.text "body", null: false
+    t.string "context_type"
+    t.bigint "context_id"
+    t.datetime "read_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["context_type", "context_id"], name: "index_messages_on_context"
+    t.index ["conversation_id", "created_at"], name: "index_messages_on_conversation_id_and_created_at"
+    t.index ["conversation_id"], name: "index_messages_on_conversation_id"
+    t.index ["user_id"], name: "index_messages_on_user_id"
   end
 
   create_table "order_items", force: :cascade do |t|
@@ -141,15 +164,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_095830) do
   create_table "payments", force: :cascade do |t|
     t.bigint "order_id", null: false
     t.integer "amount", null: false
-    t.string "sender_name", null: false
-    t.string "sender_bank", null: false
+    t.string "sender_name"
+    t.string "sender_bank"
     t.integer "status", default: 0, null: false
     t.text "note"
     t.datetime "reviewed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "channel", default: 0, null: false
+    t.string "external_id"
+    t.string "pay_url"
+    t.string "failure_reason"
+    t.datetime "paid_at"
+    t.index ["external_id"], name: "index_payments_on_external_id", unique: true, where: "(external_id IS NOT NULL)"
     t.index ["order_id"], name: "index_payments_on_order_id"
-    t.index ["order_id"], name: "index_payments_one_active_per_order", unique: true, where: "(status = ANY (ARRAY[0, 1]))"
+    t.index ["order_id"], name: "index_payments_one_active_per_order", unique: true, where: "(status = ANY (ARRAY[0, 1, 3]))"
     t.check_constraint "amount >= 0", name: "payments_amount_not_negative"
   end
 
@@ -206,8 +235,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_095830) do
   add_foreign_key "comments", "comments", column: "parent_id"
   add_foreign_key "comments", "products"
   add_foreign_key "comments", "users"
+  add_foreign_key "conversations", "users"
   add_foreign_key "favorites", "products"
   add_foreign_key "favorites", "users"
+  add_foreign_key "messages", "conversations"
+  add_foreign_key "messages", "users"
   add_foreign_key "order_items", "orders"
   add_foreign_key "order_items", "products"
   add_foreign_key "orders", "users"
