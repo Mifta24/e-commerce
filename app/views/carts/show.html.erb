@@ -20,9 +20,8 @@
           <td><%= item.product.name %></td>
           <td><%= rupiah(item.product.price) %></td>
           <td>
-            <%= form_with model: item, url: cart_item_path(item) do |form| %>
-              <%= form.number_field :quantity, min: 1, max: item.product.stock %>
-              <%= form.submit "Ubah" %>
+            <%= form_with model: item, url: cart_item_path(item), data: { controller: "auto-submit" } do |form| %>
+              <%= form.number_field :quantity, min: 1, max: item.product.stock ,data: { action: "input->auto-submit#submit" } %>
             <% end %>
           </td>
           <td><%= rupiah(item.subtotal) %></td>
