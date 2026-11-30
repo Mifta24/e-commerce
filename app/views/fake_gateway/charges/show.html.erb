@@ -1,0 +1,22 @@
+<% content_for :title, "Gateway Tiruan | E Commerce" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Gateway Pembayaran Tiruan</p>
+    <h1 class="section-title"><strong>Bayar <%= rupiah(@charge.amount) %></strong></h1>
+  </div>
+</div>
+
+<div class="form-card mb-4">
+  <p class="mb-1">Tagihan <code><%= @charge.external_id %></code></p>
+  <p class="mb-0">Status: <strong><%= @charge.status %></strong></p>
+</div>
+
+<% if @charge.unpaid? %>
+  <%= button_to "Bayar berhasil (simulasi)", fake_gateway_charge_path(@charge.external_id),
+        method: :patch, class: "btn btn-ink" %>
+<% end %>
+
+<p class="mt-4 text-body-secondary small">
+  Ini halaman simulasi untuk belajar. Pada gateway asli, halaman ini milik penyedia pembayaran.
+</p>

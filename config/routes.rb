@@ -27,6 +27,13 @@ Rails.application.routes.draw do
     end
 
     resource :registration, only: %i[new create]
+
+  # Gateway pembayaran tiruan (hanya untuk belajar): tidak pernah terpasang di production.
+  if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
+    namespace :fake_gateway do
+      resources :charges, only: %i[show update], param: :external_id
+    end
+  end
     
 
   # Halaman admin: semua URL diawali /admin dan memakai controller di app/controllers/admin/
