@@ -27,6 +27,19 @@ class ReturnRequestsController < ApplicationController
       redirect_to order_path(@order), alert: "Permintaan ini tidak bisa dibatalkan."
     end
   end
+  
+  # mengubah status return request menjadi shipped_back, menyimpan kurir dan nomor resi pengiriman barang kembali ke toko
+  def ship_back
+  retur = @order.active_return_request
+
+  if retur.nil?
+    redirect_to order_path(@order), alert: "Permintaan ini tidak bisa diproses."
+  elsif retur.ship_back(courier: params[:return_courier], tracking_number: params[:return_tracking_number])
+    redirect_to order_path(@order), notice: "Nomor resi tersimpan. Menunggu toko memeriksa barang."
+  else
+    redirect_to order_path(@order), alert: retur.errors.full_messages.to_sentence
+  end
+end
 
   private
 

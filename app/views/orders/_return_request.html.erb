@@ -4,6 +4,9 @@
   <p class="mb-1"><strong>Menunggu persetujuan admin.</strong></p>
 <% elsif return_request.approved? %>
   <p class="mb-1"><strong>Permintaan disetujui. Kirim barang kembali sebelum <%= return_request.ship_back_deadline.strftime("%d-%m-%Y %H:%M") %>.</strong></p>
+<% elsif return_request.shipped_back? %>
+  <p class="mb-1"><strong>Barang sedang dikirim balik. Menunggu toko memeriksa.</strong></p>
+  <p class="mb-1">Kurir <%= return_request.return_courier %>, resi <%= return_request.return_tracking_number %></p>
 <% elsif return_request.rejected? %>
   <p class="mb-1"><strong>Permintaan ditolak.</strong></p>
 <% end %>
@@ -13,6 +16,19 @@
 <p class="mb-1">Alasan: <%= return_request.reason %></p>
 <% if return_request.description.present? %>
   <p class="mb-1"><%= return_request.description %></p>
+<% end %>
+<% if return_request.approved? %>
+  <%= form_with url: ship_back_order_return_request_path(return_request.order), method: :patch, class: "form-card mt-3" do |form| %>
+    <div class="mb-2">
+      <%= form.label :return_courier, "Kurir", class: "form-label" %>
+      <%= form.select :return_courier, Order::COURIERS, { include_blank: "Pilih kurir" }, class: "form-select" %>
+    </div>
+    <div class="mb-2">
+      <%= form.label :return_tracking_number, "Nomor resi", class: "form-label" %>
+      <%= form.text_field :return_tracking_number, class: "form-control" %>
+    </div>
+    <%= form.submit "Kirim resi", class: "btn btn-ink" %>
+  <% end %>
 <% end %>
 <% if return_request.requested? || return_request.approved? %>
   <%= button_to "Batalkan permintaan", cancel_order_return_request_path(return_request.order), method: :patch,

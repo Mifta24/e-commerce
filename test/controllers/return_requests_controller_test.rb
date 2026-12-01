@@ -286,4 +286,120 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, @produk.reload.stock
     assert @order.reload.completed?
   end
+
+  # ---- resi kirim balik (tahap 4) ----
+
+  def kirim_resi(order = @order, kurir: "JNE", resi: "JNE123456")
+    patch ship_back_order_return_request_path(order), params: { return_courier: kurir, return_tracking_number: resi }
+  end
+
+  def siapkan_disetujui(order = @order)
+    buat_permintaan_retur(order).tap(&:approve)
+  end
+
+  test "pelanggan mengisi resi pengiriman balik" do
+    retur = siapkan_disetujui
+
+    kirim_resi
+
+    assert_redirected_to order_path(@order)
+    assert_equal "Nomor resi tersimpan. Menunggu toko memeriksa barang.", flash[:notice]
+    retur.reload
+    assert retur.shipped_back?
+    assert_equal "JNE", retur.return_courier
+    assert_equal "JNE123456", retur.return_tracking_number
+    assert_not_nil retur.shipped_back_at
+  end
+
+  test "resi kosong ditolak dengan pesan" do
+    retur = siapkan_disetujui
+
+    kirim_resi(resi: "   ")
+
+    assert_redirected_to order_path(@order)
+    assert_match(/wajib diisi/, flash[:alert])
+    assert retur.reload.approved?
+  end
+
+  test "kurir di luar daftar ditolak" do
+    retur = siapkan_disetujui
+
+    kirim_resi(kurir: "Kurir Gelap")
+
+    assert_redirected_to order_path(@order)
+    assert_match(/tidak valid/, flash[:alert])
+    assert retur.reload.approved?
+  end
+
+  test "resi sesudah batas waktu ditolak" do
+    retur = siapkan_disetujui
+
+    travel_to(retur.reload.ship_back_deadline + 1.minute) { kirim_resi }
+
+    assert_redirected_to order_path(@order)
+    assert_equal "Batas pengiriman barang sudah lewat.", flash[:alert]
+    assert retur.reload.approved?
+  end
+
+  test "mengirim resi dua kali: yang kedua ditolak tanpa error dan resi tidak berubah" do
+    retur = siapkan_disetujui
+    kirim_resi(resi: "PERTAMA")
+
+    kirim_resi(resi: "KEDUA")
+
+    assert_redirected_to order_path(@order)
+    assert_equal "Permintaan ini sudah diproses.", flash[:alert]
+    assert_equal "PERTAMA", retur.reload.return_tracking_number
+  end
+
+  test "permintaan yang belum disetujui belum bisa diisi resinya" do
+    retur = buat_permintaan_retur(@order)
+
+    kirim_resi
+
+    assert_redirected_to order_path(@order)
+    assert_equal "Permintaan ini sudah diproses.", flash[:alert]
+    assert retur.reload.requested?
+    assert_nil retur.return_tracking_number
+  end
+
+  test "mengirim resi untuk pesanan tanpa permintaan: alert, bukan error" do
+    kirim_resi
+
+    assert_redirected_to order_path(@order)
+    assert_equal "Permintaan ini tidak bisa diproses.", flash[:alert]
+  end
+
+  test "resi untuk pesanan milik orang lain menghasilkan 404 dan tidak mengubahnya" do
+    milik_lain = buat_pesanan_selesai(user: @lain)
+    retur = siapkan_disetujui(milik_lain)
+
+    kirim_resi(milik_lain)
+
+    assert_response :not_found
+    assert retur.reload.approved?
+    assert_nil retur.return_tracking_number
+  end
+
+  test "mengirim resi tanpa login diarahkan ke halaman login" do
+    retur = siapkan_disetujui
+    sign_out
+
+    kirim_resi
+
+    assert_redirected_to new_session_path
+    assert retur.reload.approved?
+  end
+
+  test "parameter lain tidak bisa mengubah status atau catatan lewat pengiriman resi" do
+    retur = siapkan_disetujui
+
+    patch ship_back_order_return_request_path(@order),
+          params: { return_courier: "JNE", return_tracking_number: "RESI1", status: "accepted", admin_note: "disetujui", received_at: Time.current.iso8601 }
+
+    retur.reload
+    assert retur.shipped_back?
+    assert_nil retur.received_at
+    assert_not_equal "disetujui", retur.admin_note
+  end
 end

@@ -44,17 +44,34 @@ def cancel
   transisi(dari: %i[requested approved]) { update!(status: :canceled, resolved_at: Time.current) }
 end
 
+# approved -> shipped_back
+def ship_back(courier:, tracking_number:)
+  resi = tracking_number.to_s.strip
+  errors.add(:return_courier, "tidak valid") unless Order::COURIERS.include?(courier)
+  errors.add(:return_tracking_number, "wajib diisi") if resi.blank?
+  return false if errors.any?
+
+  transisi(dari: %i[approved]) do
+    if ship_back_deadline < Time.current
+      errors.add(:base, "Batas pengiriman barang sudah lewat.")
+      next false
+    end
+
+    update!(status: :shipped_back, shipped_back_at: Time.current, return_courier: courier, return_tracking_number: resi)
+  end
+end
   private
 
   # Satu pintu untuk semua transisi: kunci baris, baca ulang statusnya, jalankan blok hanya bila sah.
   def transisi(dari:)
     sah = false
+    hasil = true
     with_lock do
       sah = dari.map(&:to_s).include?(status)
-      yield if sah
+      hasil = yield if sah
     end
     errors.add(:base, "Permintaan ini sudah diproses.") unless sah
-    sah
+    sah && hasil != false
   end
 
   # validasi foto pengembalian barang: minimal 1, maksimal 3, format JPG/PNG/WebP, ukuran maksimal 5 MB per foto

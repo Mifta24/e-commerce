@@ -347,4 +347,51 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       assert_no_match(/RAHASIA-/, response.body)
     end
   end
+
+  # ---- resi kirim balik di halaman pesanan (retur tahap 4) ----
+
+  # tombol bisa berupa <button>teks</button> atau <input type=submit value="teks">
+  def ada_tombol?(teks)
+    css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?(teks) || el["value"].to_s.include?(teks) }
+  end
+
+  def ada_form_resi?(pesanan)
+    css_select("form[action='#{ship_back_order_return_request_path(pesanan)}']").any?
+  end
+
+  test "permintaan approved menampilkan form resi dengan semua kurir" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).approve
+
+    get order_path(selesai)
+
+    assert ada_form_resi?(selesai)
+    Order::COURIERS.each { |kurir| assert_select "select[name=return_courier] option[value=?]", kurir }
+    assert_select "input[name=return_tracking_number]"
+    assert ada_tombol?("Kirim resi"), "tombol Kirim resi harus ada"
+  end
+
+  test "permintaan requested tidak menampilkan form resi" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai)
+
+    get order_path(selesai)
+
+    assert_not ada_form_resi?(selesai)
+  end
+
+  test "permintaan shipped_back menampilkan kurir dan resi tanpa form dan tanpa tombol batal" do
+    selesai = buat_pesanan_selesai
+    retur = buat_permintaan_retur(selesai)
+    retur.approve
+    retur.ship_back(courier: "SiCepat", tracking_number: "SCP998877")
+
+    get order_path(selesai)
+
+    assert_select "body", text: /Barang sedang dikirim balik\. Menunggu toko memeriksa\./
+    assert_select "body", text: /SiCepat/
+    assert_select "body", text: /SCP998877/
+    assert_not ada_form_resi?(selesai)
+    assert_not ada_tombol_batal_retur?(selesai)
+  end
 end

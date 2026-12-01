@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ReturnRequestTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
@@ -405,5 +407,432 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_not basi.cancel
 
     assert permintaan.reload.rejected?
+  end
+
+  # ---- resi kirim balik: ship_back (tahap 4, Task 1) ----
+
+  def buat_disetujui(waktu: nil)
+    permintaan = buat_permintaan
+    if waktu
+      travel_to(waktu) { permintaan.approve }
+    else
+      permintaan.approve
+    end
+    permintaan.reload
+  end
+
+  test "ship_back mengisi kurir, resi, dan waktu kirim" do
+    permintaan = buat_disetujui
+
+    assert permintaan.ship_back(courier: "JNE", tracking_number: "  JNE123456  "),
+           permintaan.errors.full_messages.to_sentence
+
+    permintaan.reload
+    assert permintaan.shipped_back?
+    assert_equal "JNE", permintaan.return_courier
+    assert_equal "JNE123456", permintaan.return_tracking_number
+    assert_in_delta Time.current, permintaan.shipped_back_at, 5.seconds
+    assert_nil permintaan.resolved_at
+  end
+
+  test "ship_back menerima setiap kurir dalam daftar" do
+    Order::COURIERS.each do |kurir|
+      permintaan = buat_disetujui
+
+      assert permintaan.ship_back(courier: kurir, tracking_number: "RESI1"), "kurir #{kurir} harus diterima"
+      hapus_permintaan
+    end
+  end
+
+  test "ship_back menolak kurir di luar daftar" do
+    [ "Kurir Gelap", "", nil ].each do |kurir|
+      permintaan = buat_disetujui
+
+      assert_not permintaan.ship_back(courier: kurir, tracking_number: "RESI1"), "kurir #{kurir.inspect} harus ditolak"
+
+      assert permintaan.errors[:return_courier].any?
+      assert permintaan.reload.approved?
+      assert_nil permintaan.return_courier
+      assert_nil permintaan.shipped_back_at
+      hapus_permintaan
+    end
+  end
+
+  test "ship_back menolak resi kosong atau spasi saja" do
+    [ nil, "", "   " ].each do |resi|
+      permintaan = buat_disetujui
+
+      assert_not permintaan.ship_back(courier: "JNE", tracking_number: resi), "resi #{resi.inspect} harus ditolak"
+
+      assert permintaan.errors[:return_tracking_number].any?
+      assert permintaan.reload.approved?
+      assert_nil permintaan.return_tracking_number
+      hapus_permintaan
+    end
+  end
+
+  test "ship_back dari status selain approved ditolak" do
+    status_selain(:approved).each do |status|
+      permintaan = buat_permintaan(status: status)
+
+      assert_not permintaan.ship_back(courier: "JNE", tracking_number: "RESI1"), "ship_back harus false untuk #{status}"
+
+      assert_includes permintaan.errors[:base], "Permintaan ini sudah diproses."
+      assert_equal status.to_s, permintaan.reload.status
+      assert_nil permintaan.shipped_back_at
+      hapus_permintaan
+    end
+  end
+
+  test "ship_back sebelum batas waktu berhasil" do
+    awal       = Time.zone.local(2026, 12, 1, 10, 0, 0)
+    permintaan = buat_disetujui(waktu: awal)
+    batas      = permintaan.ship_back_deadline
+
+    travel_to(batas - 1.second) { assert permintaan.ship_back(courier: "JNE", tracking_number: "RESI1") }
+  end
+
+  test "ship_back tepat pada batas waktu masih berhasil" do
+    permintaan = buat_disetujui(waktu: Time.zone.local(2026, 12, 1, 10, 0, 0))
+
+    travel_to(permintaan.ship_back_deadline) { assert permintaan.ship_back(courier: "JNE", tracking_number: "RESI1") }
+  end
+
+  test "ship_back sesudah batas waktu ditolak" do
+    permintaan = buat_disetujui(waktu: Time.zone.local(2026, 12, 1, 10, 0, 0))
+
+    travel_to(permintaan.ship_back_deadline + 1.second) do
+      assert_not permintaan.ship_back(courier: "JNE", tracking_number: "RESI1")
+    end
+
+    assert_includes permintaan.errors[:base], "Batas pengiriman barang sudah lewat."
+    assert permintaan.reload.approved?
+    assert_nil permintaan.return_tracking_number
+    assert_nil permintaan.shipped_back_at
+  end
+
+  test "ship_back dua kali: yang kedua false dan resi tidak berubah" do
+    permintaan = buat_disetujui
+    permintaan.ship_back(courier: "JNE", tracking_number: "PERTAMA")
+
+    assert_not permintaan.ship_back(courier: "SiCepat", tracking_number: "KEDUA")
+
+    assert_equal "JNE", permintaan.reload.return_courier
+    assert_equal "PERTAMA", permintaan.return_tracking_number
+  end
+
+  test "objek basi tidak bisa mengirim resi untuk permintaan yang sudah dibatalkan" do
+    permintaan = buat_disetujui
+    basi = ReturnRequest.find(permintaan.id)
+    permintaan.cancel
+
+    assert_not basi.ship_back(courier: "JNE", tracking_number: "RESI1")
+
+    assert permintaan.reload.canceled?
+    assert_nil permintaan.return_tracking_number
+  end
+
+  test "pelanggan tidak bisa membatalkan setelah barang dikirim balik" do
+    permintaan = buat_disetujui
+    permintaan.ship_back(courier: "JNE", tracking_number: "RESI1")
+
+    assert_not permintaan.cancel
+
+    assert permintaan.reload.shipped_back?
+    assert_nil permintaan.resolved_at
+  end
+
+  test "ship_back tidak membuat refund, tidak mengubah stok, dan tidak mengubah status pesanan" do
+    permintaan = buat_disetujui
+
+    assert_no_difference -> { Refund.count } do
+      permintaan.ship_back(courier: "JNE", tracking_number: "RESI1")
+    end
+
+    assert_equal 3, @produk.reload.stock
+    assert @order.reload.completed?
+  end
+
+  # ---- pemeriksaan barang: accept, reject_item, mark_not_received (tahap 5, Task 2) ----
+
+  KEPUTUSAN = %i[accept reject_item mark_not_received].freeze
+
+  # pesanan dengan dua barang berbeda (jumlah 1 dan 2) supaya stok per barang bisa diuji
+  def tambah_barang_kedua
+    @produk2 = Product.create!(name: "Produk B", price: 5_000, stock: 5)
+    @order.order_items.create!(product: @produk2, product_name: @produk2.name, quantity: 2, unit_price: 5_000)
+  end
+
+  def buat_dikirim_balik
+    permintaan = buat_permintaan
+    permintaan.approve
+    permintaan.ship_back(courier: "JNE", tracking_number: "RESI1")
+    permintaan.reload
+  end
+
+  def pembayaran = @order.payments.confirmed.first
+
+  def stok = [ @produk.reload.stock, (@produk2&.reload&.stock) ]
+
+  test "accept menambah stok tiap barang sebesar jumlahnya" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+
+    assert permintaan.accept(admin_note: "Barang layak"), permintaan.errors.full_messages.to_sentence
+
+    assert_equal [ 4, 7 ], stok
+  end
+
+  test "accept membuat satu refund penuh untuk pembayaran confirmed dan menautkannya" do
+    permintaan = buat_dikirim_balik
+
+    assert_difference -> { Refund.count }, 1 do
+      permintaan.accept(admin_note: "Barang layak")
+    end
+
+    refund = permintaan.reload.refund
+    assert_not_nil refund
+    assert_equal pembayaran, refund.payment
+    assert_equal @order, refund.order
+    assert_equal 10_000, refund.amount
+    assert_equal "Retur disetujui", refund.reason
+    assert refund.requested?
+  end
+
+  test "accept mengisi status, waktu, dan catatan" do
+    permintaan = buat_dikirim_balik
+
+    permintaan.accept(admin_note: "Barang layak", internal_note: "Kondisi mulus")
+
+    permintaan.reload
+    assert permintaan.accepted?
+    assert_in_delta Time.current, permintaan.received_at, 5.seconds
+    assert_in_delta Time.current, permintaan.resolved_at, 5.seconds
+    assert_equal "Barang layak", permintaan.admin_note
+    assert_equal "Kondisi mulus", permintaan.internal_note
+  end
+
+  test "accept untuk pembayaran gateway menjadwalkan SubmitRefundJob" do
+    permintaan = buat_dikirim_balik
+
+    assert_enqueued_jobs 1, only: SubmitRefundJob do
+      permintaan.accept(admin_note: "Barang layak")
+    end
+
+    assert_enqueued_with(job: SubmitRefundJob, args: [ permintaan.reload.refund.id ])
+  end
+
+  test "accept untuk pembayaran manual tidak menjadwalkan SubmitRefundJob" do
+    pembayaran.update_columns(channel: Payment.channels[:manual])
+    permintaan = buat_dikirim_balik
+
+    assert_no_enqueued_jobs only: SubmitRefundJob do
+      assert permintaan.accept(admin_note: "Barang layak")
+    end
+
+    assert permintaan.reload.refund.requested?
+  end
+
+  test "accept tidak mengubah status pesanan" do
+    permintaan = buat_dikirim_balik
+
+    permintaan.accept(admin_note: "Barang layak")
+
+    assert @order.reload.completed?
+  end
+
+  test "accept dua kali: stok bertambah sekali dan hanya satu refund" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+    permintaan.accept(admin_note: "Barang layak")
+
+    assert_no_difference -> { Refund.count } do
+      assert_not permintaan.accept(admin_note: "Barang layak lagi")
+    end
+
+    assert_equal [ 4, 7 ], stok
+    assert_includes permintaan.errors[:base], "Permintaan ini sudah diproses."
+  end
+
+  test "objek basi tidak bisa meng-accept lagi" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+    basi = ReturnRequest.find(permintaan.id)
+    permintaan.accept(admin_note: "Admin pertama")
+
+    assert_no_difference -> { Refund.count } do
+      assert_not basi.accept(admin_note: "Admin kedua")
+    end
+
+    assert_equal [ 4, 7 ], stok
+    assert_equal "Admin pertama", permintaan.reload.admin_note
+  end
+
+  test "accept tanpa pembayaran confirmed ditolak utuh: stok, refund, dan status tidak berubah" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+    pembayaran.update_columns(status: Payment.statuses[:rejected])
+
+    assert_no_enqueued_jobs only: SubmitRefundJob do
+      assert_no_difference -> { Refund.count } do
+        assert_not permintaan.accept(admin_note: "Barang layak")
+      end
+    end
+
+    assert_includes permintaan.errors[:base], "Pesanan ini tidak punya pembayaran yang lunas."
+    assert_equal [ 3, 5 ], stok
+    assert permintaan.reload.shipped_back?
+    assert_nil permintaan.refund_id
+    assert_nil permintaan.resolved_at
+  end
+
+  test "accept yang gagal di tengah membatalkan seluruh perubahan termasuk stok" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+    pembayaran.update_columns(amount: 0) # Refund.request! akan gagal validasi setelah stok dihitung
+
+    assert_no_difference -> { Refund.count } do
+      assert_raises(ActiveRecord::RecordInvalid) { permintaan.accept(admin_note: "Barang layak") }
+    end
+
+    assert_equal [ 3, 5 ], stok, "stok harus kembali seperti semula"
+    assert permintaan.reload.shipped_back?
+  end
+
+  test "accept saat sudah ada refund aktif tidak membuat refund kedua" do
+    permintaan = buat_dikirim_balik
+    sudah_ada = Refund.request!(payment: pembayaran, reason: "Refund lain")
+
+    assert_no_difference -> { Refund.count } do
+      assert permintaan.accept(admin_note: "Barang layak")
+    end
+
+    assert_equal sudah_ada.id, permintaan.reload.refund_id
+    assert_equal 4, @produk.reload.stock, "barangnya tetap kembali ke stok"
+  end
+
+  test "refund lama yang gagal tidak menghalangi refund baru" do
+    permintaan = buat_dikirim_balik
+    lama = Refund.request!(payment: pembayaran, reason: "Lama")
+    lama.update!(status: :failed)
+
+    assert_difference -> { Refund.count }, 1 do
+      assert permintaan.accept(admin_note: "Barang layak")
+    end
+
+    baru = permintaan.reload.refund
+    assert_not_equal lama.id, baru.id
+    assert baru.requested?
+  end
+
+  test "reject_item menandai barang tidak layak tanpa stok dan tanpa refund" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+
+    assert_no_difference -> { Refund.count } do
+      assert permintaan.reject_item(admin_note: "Layar retak karena jatuh", internal_note: "Foto disimpan")
+    end
+
+    permintaan.reload
+    assert permintaan.item_rejected?
+    assert_equal "Layar retak karena jatuh", permintaan.admin_note
+    assert_equal "Foto disimpan", permintaan.internal_note
+    assert_in_delta Time.current, permintaan.received_at, 5.seconds
+    assert_in_delta Time.current, permintaan.resolved_at, 5.seconds
+    assert_nil permintaan.refund_id
+    assert_equal [ 3, 5 ], stok
+    assert @order.reload.completed?
+  end
+
+  test "mark_not_received menutup permintaan tanpa stok, tanpa refund, dan tanpa received_at" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+
+    assert_no_difference -> { Refund.count } do
+      assert permintaan.mark_not_received(admin_note: "Paket tidak pernah tiba", internal_note: "Resi palsu")
+    end
+
+    permintaan.reload
+    assert permintaan.not_received?
+    assert_equal "Paket tidak pernah tiba", permintaan.admin_note
+    assert_equal "Resi palsu", permintaan.internal_note
+    assert_nil permintaan.received_at
+    assert_in_delta Time.current, permintaan.resolved_at, 5.seconds
+    assert_nil permintaan.refund_id
+    assert_equal [ 3, 5 ], stok
+    assert @order.reload.completed?
+  end
+
+  test "ketiga keputusan mewajibkan catatan untuk pelanggan" do
+    tambah_barang_kedua
+    permintaan = buat_dikirim_balik
+
+    KEPUTUSAN.each do |keputusan|
+      [ nil, "", "   " ].each do |catatan|
+        assert_no_difference -> { Refund.count } do
+          assert_not permintaan.public_send(keputusan, admin_note: catatan), "#{keputusan} dengan catatan #{catatan.inspect} harus ditolak"
+        end
+
+        assert_includes permintaan.errors[:admin_note], "wajib diisi untuk keputusan pemeriksaan"
+        assert permintaan.reload.shipped_back?
+        assert_equal [ 3, 5 ], stok
+      end
+    end
+  end
+
+  test "ketiga keputusan hanya sah dari shipped_back" do
+    tambah_barang_kedua
+
+    KEPUTUSAN.each do |keputusan|
+      status_selain(:shipped_back).each do |status|
+        permintaan = buat_permintaan(status: status)
+
+        assert_no_difference -> { Refund.count } do
+          assert_not permintaan.public_send(keputusan, admin_note: "Catatan"), "#{keputusan} harus false untuk #{status}"
+        end
+
+        assert_includes permintaan.errors[:base], "Permintaan ini sudah diproses."
+        assert_equal status.to_s, permintaan.reload.status
+        assert_equal [ 3, 5 ], stok
+        hapus_permintaan
+      end
+    end
+  end
+
+  test "keputusan dua kali pada permintaan yang sama: yang kedua ditolak" do
+    permintaan = buat_dikirim_balik
+    permintaan.mark_not_received(admin_note: "Tidak sampai")
+
+    assert_not permintaan.accept(admin_note: "Ternyata ada")
+    assert_not permintaan.reject_item(admin_note: "Ternyata rusak")
+
+    assert permintaan.reload.not_received?
+    assert_equal 3, @produk.reload.stock
+  end
+
+  test "dari accepted, item_rejected, dan not_received tidak ada transisi keluar" do
+    %i[accepted item_rejected not_received].each do |status|
+      permintaan = buat_permintaan(status: status)
+
+      assert_not permintaan.cancel, "cancel dari #{status}"
+      assert_not permintaan.approve, "approve dari #{status}"
+      assert_not permintaan.reject(admin_note: "x"), "reject dari #{status}"
+      assert_not permintaan.ship_back(courier: "JNE", tracking_number: "R1"), "ship_back dari #{status}"
+
+      assert_equal status.to_s, permintaan.reload.status
+      hapus_permintaan
+    end
+  end
+
+  test "internal_note tersimpan pada ketiga keputusan" do
+    # accept paling akhir: sesudah itu pesanan punya refund, sehingga tidak bisa diajukan retur baru
+    KEPUTUSAN.reverse_each do |keputusan|
+      permintaan = buat_dikirim_balik
+
+      permintaan.public_send(keputusan, admin_note: "Catatan", internal_note: "Rahasia #{keputusan}")
+
+      assert_equal "Rahasia #{keputusan}", permintaan.reload.internal_note
+      hapus_permintaan
+    end
   end
 end
