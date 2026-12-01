@@ -128,4 +128,78 @@ class OrderTest < ActiveSupport::TestCase
       assert_not @order.cancel
     end
   end
+
+  # ---- pesanan diterima (retur tahap 1) ----
+
+  def buat_pesanan_dikirim
+    @order.update!(status: :shipped, courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
+    @order
+  end
+
+  test "receive menyelesaikan pesanan shipped dan mencatat waktu selesai" do
+    buat_pesanan_dikirim
+
+    assert @order.receive
+
+    assert @order.reload.completed?
+    assert_in_delta Time.current, @order.completed_at, 5.seconds
+  end
+
+  test "receive tidak berlaku untuk status selain shipped" do
+    %i[pending paid canceled].each do |status|
+      @order.update!(status: status)
+
+      assert_not @order.receive, "receive harus false untuk status #{status}"
+
+      assert_equal status.to_s, @order.reload.status
+      assert_nil @order.completed_at
+    end
+  end
+
+  test "receive dua kali: yang kedua false dan completed_at tidak berubah" do
+    buat_pesanan_dikirim
+    @order.receive
+    pertama = @order.reload.completed_at
+
+    assert_not @order.receive
+
+    assert_equal pertama, @order.reload.completed_at
+  end
+
+  test "complete oleh admin mengisi completed_at" do
+    buat_pesanan_dikirim
+
+    assert @order.complete
+
+    assert @order.reload.completed?
+    assert_in_delta Time.current, @order.completed_at, 5.seconds
+  end
+
+  test "complete setelah receive ditolak dan tidak mengubah completed_at" do
+    buat_pesanan_dikirim
+    @order.receive
+    pertama = @order.reload.completed_at
+
+    assert_not @order.complete
+
+    assert_equal pertama, @order.reload.completed_at
+  end
+
+  test "complete tidak berlaku untuk pesanan yang belum dikirim" do
+    @order.update!(status: :paid)
+
+    assert_not @order.complete
+
+    assert @order.reload.paid?
+    assert_nil @order.completed_at
+  end
+
+  test "pelanggan yang sudah menerima barang boleh menilai produk" do
+    buat_pesanan_dikirim
+    assert_not @user.sudah_membeli?(@produk)
+
+    @order.receive
+
+    assert @user.sudah_membeli?(@produk)
+  end
 end

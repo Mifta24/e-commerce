@@ -69,8 +69,16 @@
         form: { data: { turbo_confirm: "Batalkan pesanan ini?" } } %>
 <% end %>
 
+<%# button untuk konfirmasi penerimaan barang %>
+<% if @order.shipped? %>
+  <%= button_to "Pesanan Diterima", receive_order_path(@order), method: :patch,
+        class: "btn btn-primary rounded-pill px-4 mt-4",
+        form: { data: { turbo_confirm: "Pastikan barang sudah kamu terima. Lanjutkan?" } } %>
+<% end %>
 
-
+<% if @order.completed? && @order.completed_at %>
+  <p class="text-body-secondary mt-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
+<% end %>
 
 <% if @boleh_menilai%>
 <%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya, ulasan: @ulasan %>

@@ -98,4 +98,108 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "body", text: /Pengembalian dana/, count: 0
   end
+
+  # ---- tombol "Pesanan Diterima" (retur tahap 1) ----
+
+  def buat_pesanan_dikirim(user: @user)
+    buat_pesanan(user: user, produk: @produk, status: :shipped).tap do |pesanan|
+      pesanan.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
+    end
+  end
+
+  test "pelanggan menyelesaikan pesanan yang sudah dikirim" do
+    dikirim = buat_pesanan_dikirim
+
+    patch receive_order_path(dikirim)
+
+    assert_redirected_to order_path(dikirim)
+    assert_equal "Pesanan diterima. Terima kasih!", flash[:notice]
+    assert dikirim.reload.completed?
+    assert_not_nil dikirim.completed_at
+  end
+
+  test "menekan dua kali tidak error dan tidak mengubah waktu" do
+    dikirim = buat_pesanan_dikirim
+
+    patch receive_order_path(dikirim)
+    pertama = dikirim.reload.completed_at
+
+    patch receive_order_path(dikirim)
+
+    assert_redirected_to order_path(dikirim)
+    assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
+    assert_equal pertama, dikirim.reload.completed_at
+  end
+
+  test "pesanan milik orang lain tidak bisa diselesaikan" do
+    dikirim = buat_pesanan_dikirim
+    sign_out
+    sign_in_as @lain
+
+    patch receive_order_path(dikirim)
+
+    assert_response :not_found
+    assert dikirim.reload.shipped?
+    assert_nil dikirim.completed_at
+  end
+
+  test "pesanan yang belum dikirim tidak bisa diselesaikan" do
+    lunas = buat_pesanan(user: @user, produk: @produk, status: :paid)
+
+    patch receive_order_path(lunas)
+
+    assert_redirected_to order_path(lunas)
+    assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
+    assert lunas.reload.paid?
+    assert_nil lunas.completed_at
+  end
+
+  test "tanpa login diarahkan ke halaman login" do
+    dikirim = buat_pesanan_dikirim
+    sign_out
+
+    patch receive_order_path(dikirim)
+
+    assert_redirected_to new_session_path
+    assert dikirim.reload.shipped?
+  end
+
+  test "halaman pesanan shipped menampilkan tombol Pesanan Diterima" do
+    dikirim = buat_pesanan_dikirim
+
+    get order_path(dikirim)
+
+    assert_select "form[action=?]", receive_order_path(dikirim)
+    assert_select "button, input[type=submit]", text: /Pesanan Diterima/
+  end
+
+  test "halaman pesanan paid dan completed tidak menampilkan tombol Pesanan Diterima" do
+    lunas   = buat_pesanan(user: @user, produk: @produk, status: :paid)
+    selesai = buat_pesanan(user: @user, produk: @produk, status: :completed)
+
+    [ lunas, selesai ].each do |pesanan|
+      get order_path(pesanan)
+
+      assert_select "button, input[type=submit]", text: /Pesanan Diterima/, count: 0
+    end
+  end
+
+  test "halaman pesanan completed menampilkan tanggal diterima" do
+    selesai = buat_pesanan_dikirim
+    selesai.receive
+    selesai.update_columns(completed_at: Time.zone.local(2026, 11, 20, 10, 0))
+
+    get order_path(selesai)
+
+    assert_select "body", text: /Diterima:? 20-11-2026/
+  end
+
+  test "pesanan completed lama tanpa completed_at tidak membuat halaman error" do
+    selesai = buat_pesanan(user: @user, produk: @produk, status: :completed)
+
+    get order_path(selesai)
+
+    assert_response :success
+    assert_select "body", text: /Diterima/, count: 0
+  end
 end

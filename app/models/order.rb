@@ -8,7 +8,7 @@ class Order < ApplicationRecord
   # konstanta untuk daftar kurir yang tersedia. Konstanta ini digunakan untuk membatasi pilihan kurir yang dapat dipilih saat mengirimkan pesanan. Dengan mendefinisikan daftar kurir sebagai konstanta, kita dapat dengan mudah mengelola dan memperbarui daftar kurir yang tersedia di seluruh aplikasi.
   COURIERS = [ "JNE", "J&T Express", "SiCepat", "AnterAja", "Pos Indonesia", "Ninja Xpress" ].freeze
 
-    # Status pesanan yang dianggap penjualan: sudah dibayar
+  # Status pesanan yang dianggap penjualan: sudah dibayar
   LAKU = %w[paid shipped completed].freeze
   scope :laku, -> { where(status: LAKU) }
 
@@ -16,7 +16,7 @@ class Order < ApplicationRecord
   # mulai pukul 00:00. Jadi periode 7 hari = tepat 7 batang di grafik.
   scope :dalam_hari, ->(hari) { where(created_at: (hari - 1).days.ago.beginning_of_day..Time.current) }
 
-    # Pesanan yang bukti bayarnya sudah dikirim pelanggan dan belum diperiksa admin
+  # Pesanan yang bukti bayarnya sudah dikirim pelanggan dan belum diperiksa admin
   scope :menunggu_verifikasi, -> { pending.where(id: Payment.submitted.select(:order_id)) }
 
   # Batas tanggal untuk filter admin. Tanggal kosong (nil) berarti tidak dibatasi.
@@ -115,17 +115,17 @@ class Order < ApplicationRecord
 
   # true jika user belum bayar dan belum ada pembayaran yang diterima bisa unggah bukti pembayaran, atau jika user sudah bayar tapi pembayaran ditolak bisa unggah bukti pembayaran lagi
   def awaiting_payment?
-    # pembayaran pending atau pembayaran terakhir ditolak atau gagal, maka pesanan dianggap menunggu pembayaran. Jika belum ada pembayaran sama sekali, pesanan juga dianggap menunggu pembayaran.
-   pending? && (  latest_payment.nil? || latest_payment.rejected? || latest_payment.failed? )
+   # pembayaran pending atau pembayaran terakhir ditolak atau gagal, maka pesanan dianggap menunggu pembayaran. Jika belum ada pembayaran sama sekali, pesanan juga dianggap menunggu pembayaran.
+   pending? && (latest_payment.nil? || latest_payment.rejected? || latest_payment.failed?)
   end
 
-    # true kalau pelanggan sudah mengirim bukti bayar dan admin belum memeriksanya.
+  # true kalau pelanggan sudah mengirim bukti bayar dan admin belum memeriksanya.
   # Status pesanan tetap pending sampai admin mengonfirmasi, jadi ini dibaca dari pembayarannya.
   def awaiting_verification?
     pending? && payments.any?(&:submitted?)
   end
 
-   # batas waktu pembayaran; setelah lewat, pesanan dibatalkan otomatis oleh ExpireUnpaidOrdersJob
+  # batas waktu pembayaran; setelah lewat, pesanan dibatalkan otomatis oleh ExpireUnpaidOrdersJob
   def payment_deadline
     created_at + Rails.configuration.x.payment.deadline_hours.hours
   end
@@ -134,7 +134,7 @@ class Order < ApplicationRecord
   # Semua method di bawah mengembalikan true kalau berhasil, false kalau
   # status pesanan saat ini tidak mengizinkan aksinya.
 
-  
+
   # paid -> shipped, dengan kurir dan nomor resi
   def ship(courier:, tracking_number:)
     return false unless paid?
@@ -148,11 +148,10 @@ class Order < ApplicationRecord
     save(context: :ship)
   end
 
-
-  # shipped -> completed
+  def receive  = finish_shipped   # pelanggan
+  # shipped -> completed  admin dan job action 
   def complete
-    return false unless shipped?
-    completed!
+   finish_shipped
   end
 
   # pending / paid -> canceled, stok dikembalikan
@@ -160,14 +159,14 @@ class Order < ApplicationRecord
     hasil = false
     tagihan = [] # tagihan yang sudah dibayar tidak dibatalkan, tapi yang menunggu pembayaran dibatalkan supaya tidak menggantung
     refunds_baru = []   # refund yang dibuat di dalam kunci; dikirim ke gateway setelah kunci dilepas
-    
+
     # with_lock: kunci baris pesanan ini, supaya dua admin yang menekan
     # "Batalkan" bersamaan tidak mengembalikan stok dua kali
     with_lock do
       if pending? || paid?
         order_items.includes(:product).order(:product_id).each do |item|
           product = item.product
-          product.lock! #kunci supaya produk tidak diubah admin lain bersamaan
+          product.lock! # kunci supaya produk tidak diubah admin lain bersamaan
           product.update!(stock: product.stock + item.quantity)
         end
 
@@ -175,7 +174,7 @@ class Order < ApplicationRecord
         payments.waiting.each do |payment|
           payment.update!(status: :canceled)
           # << digunakan untuk menambahkan elemen ke array. Dalam hal ini, setiap pembayaran yang dibatalkan ditambahkan ke array tagihan, sehingga kita dapat melacak pembayaran yang telah dibatalkan.
-          tagihan << payment 
+          tagihan << payment
         end
 
         # buat refund untuk semua pembayaran yang sudah dikonfirmasi, supaya uangnya dikembalikan ke pelanggan. Yang belum dibayar tidak perlu direfund.
@@ -201,7 +200,7 @@ class Order < ApplicationRecord
     hasil
   end
 
-  # Pelanggan boleh membatalkan selama belum ada uang atau bukti yang sedang diperiksa.
+# Pelanggan boleh membatalkan selama belum ada uang atau bukti yang sedang diperiksa.
 def cancelable_by_customer?
   pending? && (awaiting_payment? || latest_payment&.waiting? || false)
 end
@@ -216,11 +215,20 @@ end
   end
 
   private
+
+  # Dipakai di callback complete
+  def finish_shipped
+    with_lock do
+      return false unless shipped?
+
+      update!(status: :completed, completed_at: Time.current)
+      true
+    end
+  end
+
 # validasi untuk memastikan bahwa kurir yang dipilih ada dalam daftar COURIERS dan nomor resi tidak kosong. Jika salah satu dari kondisi ini tidak terpenuhi, akan menambahkan pesan kesalahan ke objek pesanan.
 def shipping_info_present
   errors.add(:base, "Kurir harus dipilih") unless COURIERS.include?(courier)
   errors.add(:base, "Nomor resi wajib diisi") if tracking_number.blank?
 end
-
-
 end

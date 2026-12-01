@@ -9,6 +9,7 @@ Rails.application.routes.draw do
   resources :orders, only: %i[index show new create] do  
     member do
       patch :cancel
+      patch :receive
     end
     
     resources :payments, only: :create
