@@ -11,7 +11,9 @@ Rails.application.routes.draw do
       patch :cancel
       patch :receive
     end
-    resource :return_request, only: %i[new create]
+    resource :return_request, only: %i[new create] do
+      patch :cancel
+    end
     resources :payments, only: :create
     resource :online_payment, only: :create
   end

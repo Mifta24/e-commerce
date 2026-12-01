@@ -1,6 +1,6 @@
 class ReturnRequestsController < ApplicationController
   before_action :set_order
-  before_action :require_returnable
+  before_action :require_returnable, only: %i[new create]
 
   def new
     @return_request = @order.return_requests.new
@@ -16,6 +16,16 @@ class ReturnRequestsController < ApplicationController
     end
   rescue ActiveRecord::RecordNotUnique
     redirect_to order_path(@order), alert: "Pesanan ini sudah punya permintaan pengembalian."
+  end
+
+  def cancel
+  retur = @order.active_return_request
+
+    if retur&.cancel
+      redirect_to order_path(@order), notice: "Permintaan pengembalian dibatalkan."
+    else
+      redirect_to order_path(@order), alert: "Permintaan ini tidak bisa dibatalkan."
+    end
   end
 
   private

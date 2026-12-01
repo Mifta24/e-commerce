@@ -96,7 +96,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   test "pesanan tanpa refund tidak menampilkan keterangan pengembalian dana" do
     get order_path(@order)
 
-    assert_select "body", text: /Pengembalian dana/, count: 0
+    assert_no_match(/Pengembalian dana/, response.body)
   end
 
   # ---- tombol "Pesanan Diterima" (retur tahap 1) ----
@@ -200,7 +200,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     get order_path(selesai)
 
     assert_response :success
-    assert_select "body", text: /Diterima/, count: 0
+    assert_no_match(/Diterima/, response.body)
   end
 
   # ---- pengajuan retur di halaman pesanan (retur tahap 2) ----
@@ -331,7 +331,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
     get order_path(selesai)
 
-    assert_select "body", text: /Catatan toko/, count: 0
+    assert_no_match(/Catatan toko/, response.body)
   end
 
   test "catatan internal tidak bocor setelah disetujui maupun ditolak" do
