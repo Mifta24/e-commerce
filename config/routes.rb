@@ -11,6 +11,7 @@ Rails.application.routes.draw do
       patch :cancel
     end
     resources :payments, only: :create
+    resource :online_payment, only: :create
   end
   resource :profile, only: %i[show edit update]
   resource :password_change, only: %i[edit update]

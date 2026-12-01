@@ -6,7 +6,28 @@
 <% if order.canceled? %>
   <p class="text-body-secondary">Pesanan ini sudah dibatalkan.</p>
 
+<%# jika payment ada dan statusnya waiting %>
+<% elsif payment&.waiting? %>
+  <div class="alert alert-warning">
+    Menunggu pembayaran online. Selesaikan sebelum
+    <%= order.payment_deadline.strftime("%d-%m-%Y %H:%M") %>.
+  </div>
+  <%= link_to "Lanjutkan pembayaran", payment.pay_url, class: "btn btn-ink" %>
+
+
 <% elsif order.awaiting_payment? %>
+
+<%# jika payment ada dan statusnya failed %>
+  <% if payment&.failed? %>
+    <div class="alert alert-danger">
+      Pembayaran online gagal: <strong><%= payment.failure_reason %></strong>
+    </div>
+  <% end %>
+<%#  jika gateway tersedia %>
+  <% if Gateway.available? %>
+    <%= button_to "Bayar online", order_online_payment_path(order), class: "btn btn-ink mb-3" %>
+  <% end %>
+<%#  jika payment ada dan statusnya rejected %>
   <% if payment&.rejected? %>
     <div class="alert alert-danger">
       Bukti pembayaran sebelumnya ditolak: <strong><%= payment.note %></strong>.

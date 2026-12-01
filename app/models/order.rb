@@ -114,7 +114,8 @@ class Order < ApplicationRecord
 
   # true jika user belum bayar dan belum ada pembayaran yang diterima bisa unggah bukti pembayaran, atau jika user sudah bayar tapi pembayaran ditolak bisa unggah bukti pembayaran lagi
   def awaiting_payment?
-   pending? && (  latest_payment.nil? || latest_payment.rejected? )
+    # pembayaran pending atau pembayaran terakhir ditolak atau gagal, maka pesanan dianggap menunggu pembayaran. Jika belum ada pembayaran sama sekali, pesanan juga dianggap menunggu pembayaran.
+   pending? && (  latest_payment.nil? || latest_payment.rejected? || latest_payment.failed? )
   end
 
     # true kalau pelanggan sudah mengirim bukti bayar dan admin belum memeriksanya.
