@@ -1,0 +1,24 @@
+<% content_for :title, "Ajukan Pengembalian | E Commerce" %>
+<p><%= link_to "← Pesanan ##{@order.id}", order_path(@order), class: "btn-text" %></p>
+<h1 class="section-title">Ajukan pengembalian</h1>
+
+<%= form_with model: @return_request, url: order_return_request_path(@order), class: "form-card" do |form| %>
+  <% if @return_request.errors.any? %>
+    <div class="alert alert-danger">
+      <ul class="mb-0"><% @return_request.errors.full_messages.each do |pesan| %><li><%= pesan %></li><% end %></ul>
+    </div>
+  <% end %>
+  <div class="mb-3">
+    <%= form.label :reason, "Alasan", class: "form-label" %>
+    <%= form.select :reason, ReturnRequest::REASONS, { include_blank: "Pilih alasan" }, class: "form-select" %>
+  </div>
+  <div class="mb-3">
+    <%= form.label :description, "Ceritakan masalahnya", class: "form-label" %>
+    <%= form.text_area :description, rows: 4, class: "form-control" %>
+  </div>
+  <div class="mb-3">
+    <%= form.label :photos, "Foto bukti (1 sampai 3, JPG/PNG/WebP, maks 5 MB)", class: "form-label" %>
+    <%= form.file_field :photos, multiple: true, accept: "image/jpeg,image/png,image/webp", class: "form-control" %>
+  </div>
+  <%= form.submit "Kirim permintaan", class: "btn btn-ink" %>
+<% end %>

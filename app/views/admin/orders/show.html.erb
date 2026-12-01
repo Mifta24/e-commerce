@@ -146,3 +146,34 @@
     </div>
   <% end %>
 <% end %>
+
+<% if @order.return_requests.any? %>
+  <h2 class="h4 mt-5">Retur</h2>
+  <% @order.return_requests.order(:id).each do |retur| %>
+    <div class="form-card mb-3">
+      <p class="mb-1"><%= return_request_status_badge(retur) %> <strong><%= retur.reason %></strong></p>
+      <% if retur.description.present? %><p class="mb-1"><%= retur.description %></p><% end %>
+      <p class="mb-2">
+        <% retur.photos.each do |foto| %>
+          <%= link_to url_for(foto), target: "_blank", rel: "noopener" do %>
+            <%= image_tag foto, alt: "Foto retur", style: "max-width: 8rem; border-radius: .75rem;" %>
+          <% end %>
+        <% end %>
+      </p>
+      <% if retur.admin_note.present? %><p class="mb-1">Catatan untuk pelanggan: <%= retur.admin_note %></p><% end %>
+      <% if retur.internal_note.present? %><p class="mb-1 text-body-secondary">Catatan internal: <%= retur.internal_note %></p><% end %>
+      <% if retur.ship_back_deadline %>
+        <p class="mb-1">Batas kirim balik: <%= retur.ship_back_deadline.strftime("%d-%m-%Y %H:%M") %></p>
+      <% end %>
+
+      <% if retur.requested? %>
+        <%= form_with url: approve_admin_return_request_path(retur), method: :patch do |form| %>
+          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib saat menolak)" %>
+          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)" %>
+          <%= form.submit "Setujui", class: "btn btn-ink" %>
+          <%= form.submit "Tolak", formaction: reject_admin_return_request_path(retur), class: "btn btn-outline-danger" %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

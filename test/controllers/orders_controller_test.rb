@@ -202,4 +202,149 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "body", text: /Diterima/, count: 0
   end
+
+  # ---- pengajuan retur di halaman pesanan (retur tahap 2) ----
+
+  test "pesanan yang memenuhi syarat menampilkan tautan Ajukan Pengembalian" do
+    selesai = buat_pesanan_selesai
+
+    get order_path(selesai)
+
+    assert_select "a[href=?]", new_order_return_request_path(selesai), text: /Ajukan Pengembalian/
+  end
+
+  test "tautan Ajukan Pengembalian tidak muncul bila belum memenuhi syarat" do
+    dikirim = buat_pesanan_dikirim
+    lama    = buat_pesanan_selesai(completed_at: 8.days.ago)
+    sudah   = buat_pesanan_selesai.tap { |pesanan| buat_permintaan_retur(pesanan) }
+
+    [ dikirim, lama, sudah ].each do |pesanan|
+      get order_path(pesanan)
+
+      assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+    end
+  end
+
+  test "pesanan dengan permintaan retur menampilkan bagian Pengembalian barang" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).update!(description: "Layar pecah di sudut")
+
+    get order_path(selesai)
+
+    assert_select "h2", text: /Pengembalian barang/
+    assert_select "body", text: /Menunggu persetujuan admin\./
+    assert_select "body", text: /Barang rusak/
+    assert_select "body", text: /Layar pecah di sudut/
+  end
+
+  test "catatan internal admin tidak pernah tampil ke pelanggan" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).update_columns(internal_note: "RAHASIA-INTERNAL-ADMIN")
+
+    get order_path(selesai)
+
+    assert_response :success
+    assert_no_match(/RAHASIA-INTERNAL-ADMIN/, response.body)
+  end
+
+  test "pesanan tanpa permintaan retur tidak menampilkan bagian Pengembalian barang" do
+    selesai = buat_pesanan_selesai
+
+    get order_path(selesai)
+
+    assert_select "h2", text: /Pengembalian barang/, count: 0
+  end
+
+  test "permintaan retur yang dibatalkan tidak ditampilkan dan tautan ajukan muncul lagi" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai, status: :canceled)
+
+    get order_path(selesai)
+
+    assert_select "h2", text: /Pengembalian barang/, count: 0
+    assert_select "a[href=?]", new_order_return_request_path(selesai)
+  end
+
+  # ---- keputusan admin dan pembatalan di halaman pesanan (retur tahap 3) ----
+
+  def ada_tombol_batal_retur?(pesanan)
+    css_select("form[action='#{cancel_order_return_request_path(pesanan)}']").any? &&
+      css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?("Batalkan permintaan") || el["value"].to_s.include?("Batalkan permintaan") }
+  end
+
+  test "permintaan requested menampilkan tombol Batalkan permintaan" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai)
+
+    get order_path(selesai)
+
+    assert ada_tombol_batal_retur?(selesai)
+    assert_select "body", text: /Menunggu persetujuan/
+  end
+
+  test "permintaan approved menampilkan tombol Batalkan permintaan" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).approve
+
+    get order_path(selesai)
+
+    assert ada_tombol_batal_retur?(selesai)
+  end
+
+  test "permintaan rejected tidak menampilkan tombol Batalkan permintaan" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).reject(admin_note: "Foto tidak jelas")
+
+    get order_path(selesai)
+
+    assert_not ada_tombol_batal_retur?(selesai)
+  end
+
+  test "permintaan disetujui menampilkan batas kirim balik dan catatan toko" do
+    selesai = buat_pesanan_selesai
+    retur   = buat_permintaan_retur(selesai)
+    retur.approve(admin_note: "Kirim ke gudang Bandung")
+
+    get order_path(selesai)
+
+    batas = retur.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")
+    assert_select "body", text: /Permintaan disetujui\. Kirim barang kembali sebelum #{Regexp.escape(batas)}\./
+    assert_select "body", text: /Catatan toko/
+    assert_select "body", text: /Kirim ke gudang Bandung/
+    assert_select "body", text: /Disetujui/
+  end
+
+  test "permintaan ditolak menampilkan alasan penolakan dan tidak menawarkan pengajuan ulang" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).reject(admin_note: "Foto tidak menunjukkan kerusakan")
+
+    get order_path(selesai)
+
+    assert_select "body", text: /Permintaan ditolak\./
+    assert_select "body", text: /Foto tidak menunjukkan kerusakan/
+    assert_select "a[href=?]", new_order_return_request_path(selesai), count: 0
+  end
+
+  test "permintaan tanpa catatan admin tidak menampilkan label Catatan toko" do
+    selesai = buat_pesanan_selesai
+    buat_permintaan_retur(selesai).approve
+
+    get order_path(selesai)
+
+    assert_select "body", text: /Catatan toko/, count: 0
+  end
+
+  test "catatan internal tidak bocor setelah disetujui maupun ditolak" do
+    setuju = buat_pesanan_selesai
+    buat_permintaan_retur(setuju).approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-SETUJU-ADMIN")
+    tolak = buat_pesanan_selesai
+    buat_permintaan_retur(tolak).reject(admin_note: "Ditolak", internal_note: "RAHASIA-TOLAK-ADMIN")
+
+    [ setuju, tolak ].each do |pesanan|
+      get order_path(pesanan)
+
+      assert_response :success
+      assert_no_match(/RAHASIA-/, response.body)
+    end
+  end
 end

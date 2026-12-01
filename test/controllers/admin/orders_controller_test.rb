@@ -75,4 +75,82 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "h2", text: /Pengembalian dana/, count: 0
   end
+
+  # ---- retur (tahap 3) ----
+
+  def siapkan_retur(status: :requested)
+    pesanan = buat_pesanan_selesai(user: @user, produk: @produk)
+    retur   = buat_permintaan_retur(pesanan, status: status)
+    retur.update_columns(description: "Layar pecah di sudut", internal_note: "Catatan rahasia admin")
+    retur.photos.attach(io: StringIO.new("y"), filename: "b.png", content_type: "image/png", identify: false)
+    [ pesanan, retur ]
+  end
+
+  def ada_aksi?(path)
+    css_select("form[action='#{path}'], [formaction='#{path}']").any?
+  end
+
+  test "admin melihat bagian Retur dengan alasan, deskripsi, foto, dan catatan internal" do
+    pesanan, retur = siapkan_retur
+
+    get admin_order_path(pesanan)
+
+    assert_response :success
+    assert_select "h2", text: /Retur/
+    assert_select "body", text: /Barang rusak/
+    assert_select "body", text: /Layar pecah di sudut/
+    assert_select "body", text: /Catatan rahasia admin/
+    assert_select "body", text: /Menunggu persetujuan/
+    assert_select "a[href*='active_storage']", count: 2
+    assert_equal 2, retur.reload.photos.count, "tes menyiapkan dua foto"
+  end
+
+  test "tombol Setujui dan Tolak muncul untuk permintaan requested" do
+    pesanan, retur = siapkan_retur
+
+    get admin_order_path(pesanan)
+
+    assert ada_aksi?(approve_admin_return_request_path(retur))
+    assert ada_aksi?(reject_admin_return_request_path(retur))
+    assert_select "textarea[name=admin_note], input[name=admin_note]"
+    assert_select "textarea[name=internal_note], input[name=internal_note]"
+  end
+
+  test "tombol Setujui dan Tolak tidak muncul untuk status selain requested" do
+    (ReturnRequest.statuses.keys - [ "requested" ]).each do |status|
+      pesanan, retur = siapkan_retur(status: status.to_sym)
+
+      get admin_order_path(pesanan)
+
+      assert_response :success
+      assert_not ada_aksi?(approve_admin_return_request_path(retur)), "approve tidak boleh tampil untuk #{status}"
+      assert_not ada_aksi?(reject_admin_return_request_path(retur)), "reject tidak boleh tampil untuk #{status}"
+    end
+  end
+
+  test "permintaan disetujui menampilkan batas kirim balik" do
+    pesanan, retur = siapkan_retur
+    retur.approve(admin_note: "Silakan kirim")
+
+    get admin_order_path(pesanan)
+
+    assert_select "body", text: /Disetujui/
+    assert_select "body", text: /#{retur.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")}/
+    assert_select "body", text: /Silakan kirim/
+  end
+
+  test "pesanan tanpa permintaan tidak menampilkan bagian Retur" do
+    get admin_order_path(@order)
+
+    assert_select "h2", text: /Retur/, count: 0
+  end
+
+  test "permintaan yang dibatalkan tetap tampil di riwayat admin dengan badge Dibatalkan" do
+    pesanan, = siapkan_retur(status: :canceled)
+
+    get admin_order_path(pesanan)
+
+    assert_select "h2", text: /Retur/
+    assert_select "body", text: /Dibatalkan/
+  end
 end

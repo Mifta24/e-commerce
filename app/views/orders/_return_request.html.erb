@@ -1,0 +1,6 @@
+<h2 class="h5 mt-4">Pengembalian barang</h2>
+<p class="mb-1"><strong>Menunggu persetujuan admin.</strong></p>
+<p class="mb-1">Alasan: <%= return_request.reason %></p>
+<% if return_request.description.present? %>
+  <p class="mb-1"><%= return_request.description %></p>
+<% end %>

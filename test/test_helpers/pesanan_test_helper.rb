@@ -10,4 +10,23 @@ module PesananTestHelper
                                 quantity: 1, unit_price: produk.price)
     pesanan
   end
+
+  # pesanan completed dan lunas (pembayaran confirmed) yang selesai pada waktu tertentu.
+  # Default user dan produk diambil dari @user dan @produk milik tes yang memanggil.
+  def buat_pesanan_selesai(user: @user, produk: @produk, completed_at: 1.day.ago)
+    pesanan = buat_pesanan(user: user, produk: produk, status: :completed)
+    pesanan.update!(completed_at: completed_at)
+    pesanan.payments.create!(channel: :gateway, status: :confirmed, amount: produk.price,
+                             external_id: "ch_#{SecureRandom.hex(4)}", paid_at: completed_at)
+    pesanan
+  end
+
+  # permintaan retur valid dengan satu foto PNG; status akhirnya bisa diatur
+  def buat_permintaan_retur(pesanan, status: :requested)
+    permintaan = ReturnRequest.new(order: pesanan, user: pesanan.user, reason: "Barang rusak")
+    permintaan.photos.attach(io: StringIO.new("x"), filename: "a.png", content_type: "image/png", identify: false)
+    permintaan.save!
+    permintaan.update_columns(status: ReturnRequest.statuses[status])
+    permintaan
+  end
 end

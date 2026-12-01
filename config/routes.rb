@@ -11,7 +11,7 @@ Rails.application.routes.draw do
       patch :cancel
       patch :receive
     end
-    
+    resource :return_request, only: %i[new create]
     resources :payments, only: :create
     resource :online_payment, only: :create
   end
@@ -75,7 +75,15 @@ Rails.application.routes.draw do
         patch :confirm
         patch :reject
       end
+     
     end
+
+     resources :return_requests, only: [] do
+        member do
+          patch :approve
+          patch :reject
+        end
+      end
   end
 
 

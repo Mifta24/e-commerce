@@ -112,6 +112,17 @@ class Order < ApplicationRecord
     order
   end
 
+  # nil bila pesanan boleh diajukan retur; kalau tidak, teks alasannya
+  def return_blocker
+    return "Pesanan belum diterima." unless completed? && completed_at
+    return "Batas pengajuan pengembalian sudah lewat." if completed_at < Rails.configuration.x.returns.window_days.days.ago
+    return "Pesanan ini tidak punya pembayaran yang lunas." unless payments.confirmed.exists?
+    return "Dana pesanan ini sudah dikembalikan atau sedang diproses." if refunds.where(status: %i[requested succeeded]).exists?
+    return "Pesanan ini sudah punya permintaan pengembalian." if active_return_request
+
+    nil
+  end
+
   # request pengembalian barang dimana statusnya belum dibatalkan
   def active_return_request = return_requests.where.not(status: :canceled).first
 

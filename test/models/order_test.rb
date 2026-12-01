@@ -233,4 +233,88 @@ class OrderTest < ActiveSupport::TestCase
       assert_not_includes Order.auto_completable, pesanan, "status #{status} tidak boleh ikut"
     end
   end
+
+  # ---- syarat mengajukan retur (retur tahap 2) ----
+
+  test "return_blocker nil untuk pesanan completed, lunas, dalam batas waktu" do
+    assert_nil buat_pesanan_selesai.return_blocker
+  end
+
+  test "return_blocker menolak pesanan yang belum diterima" do
+    %i[pending paid canceled].each do |status|
+      @order.update!(status: status)
+      assert_equal "Pesanan belum diterima.", @order.return_blocker, "status #{status}"
+    end
+
+    buat_pesanan_dikirim
+    assert_equal "Pesanan belum diterima.", @order.return_blocker
+  end
+
+  test "return_blocker menolak pesanan completed lama yang completed_at-nya kosong" do
+    pesanan = buat_pesanan_selesai
+    pesanan.update_columns(completed_at: nil)
+
+    assert_equal "Pesanan belum diterima.", pesanan.return_blocker
+  end
+
+  test "return_blocker menolak pesanan yang lewat batas waktu" do
+    pesanan = buat_pesanan_selesai(completed_at: 8.days.ago)
+
+    assert_equal "Batas pengajuan pengembalian sudah lewat.", pesanan.return_blocker
+  end
+
+  test "batas waktu: sampai tepat 7 hari boleh, sedetik sesudahnya ditolak" do
+    diterima = Time.zone.local(2026, 11, 1, 10, 0, 0)
+    pesanan  = buat_pesanan_selesai(completed_at: diterima)
+
+    travel_to(diterima + 7.days - 1.second) { assert_nil pesanan.return_blocker }
+    travel_to(diterima + 7.days) { assert_nil pesanan.return_blocker } # tepat 7 hari masih boleh
+    travel_to(diterima + 7.days + 1.second) do
+      assert_equal "Batas pengajuan pengembalian sudah lewat.", pesanan.return_blocker
+    end
+  end
+
+  test "return_blocker menolak pesanan tanpa pembayaran yang lunas" do
+    pesanan = buat_pesanan(user: @user, produk: @produk, status: :completed)
+    pesanan.update!(completed_at: 1.day.ago)
+
+    assert_equal "Pesanan ini tidak punya pembayaran yang lunas.", pesanan.return_blocker
+  end
+
+  test "return_blocker menolak bila dana sudah atau sedang dikembalikan" do
+    %i[requested succeeded].each do |status|
+      pesanan = buat_pesanan_selesai
+      Refund.request!(payment: pesanan.payments.confirmed.first, reason: "Uji").update!(status: status)
+
+      assert_equal "Dana pesanan ini sudah dikembalikan atau sedang diproses.", pesanan.return_blocker,
+                   "refund #{status} harus memblokir"
+    end
+  end
+
+  test "refund failed tidak memblokir pengajuan" do
+    pesanan = buat_pesanan_selesai
+    Refund.request!(payment: pesanan.payments.confirmed.first, reason: "Uji").update!(status: :failed)
+
+    assert_nil pesanan.return_blocker
+  end
+
+  test "return_blocker menolak pesanan yang sudah punya permintaan" do
+    pesanan = buat_pesanan_selesai
+    buat_permintaan_retur(pesanan)
+
+    assert_equal "Pesanan ini sudah punya permintaan pengembalian.", pesanan.return_blocker
+  end
+
+  test "permintaan yang dibatalkan tidak memblokir pengajuan baru" do
+    pesanan = buat_pesanan_selesai
+    buat_permintaan_retur(pesanan, status: :canceled)
+
+    assert_nil pesanan.return_blocker
+  end
+
+  test "return_blocker melaporkan syarat pertama yang gagal sesuai urutan" do
+    pesanan = buat_pesanan(user: @user, produk: @produk, status: :paid) # belum diterima dan belum lunas
+
+    assert_equal "Pesanan belum diterima.", pesanan.return_blocker
+  end
 end

@@ -80,6 +80,14 @@
   <p class="text-body-secondary mt-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
 <% end %>
 
+<% if @order.return_blocker.nil? %>
+  <%= link_to "Ajukan Pengembalian", new_order_return_request_path(@order), class: "btn btn-outline-secondary rounded-pill px-4 mt-4" %>
+<% end %>
+
+<% if (retur = @order.active_return_request) %>
+  <%= render "orders/return_request", return_request: retur %>
+<% end %>
+
 <% if @boleh_menilai%>
 <%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya, ulasan: @ulasan %>
 <% end %>
