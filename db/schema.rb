@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_062644) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_073335) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -212,6 +212,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_062644) do
     t.index ["payment_id"], name: "index_refunds_one_active_per_payment", unique: true, where: "(status = ANY (ARRAY[0, 1]))"
   end
 
+  create_table "return_requests", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "status", default: 0, null: false
+    t.string "reason", null: false
+    t.text "description"
+    t.text "admin_note"
+    t.text "internal_note"
+    t.string "return_courier"
+    t.string "return_tracking_number"
+    t.datetime "approved_at"
+    t.datetime "ship_back_deadline"
+    t.datetime "shipped_back_at"
+    t.datetime "received_at"
+    t.datetime "resolved_at"
+    t.bigint "refund_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_return_requests_on_order_id"
+    t.index ["order_id"], name: "index_return_requests_one_open_per_order", unique: true, where: "(status <> 7)"
+    t.index ["refund_id"], name: "index_return_requests_on_refund_id"
+    t.index ["user_id"], name: "index_return_requests_on_user_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -266,5 +290,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_062644) do
   add_foreign_key "ratings", "users"
   add_foreign_key "refunds", "orders"
   add_foreign_key "refunds", "payments"
+  add_foreign_key "return_requests", "orders"
+  add_foreign_key "return_requests", "refunds"
+  add_foreign_key "return_requests", "users"
   add_foreign_key "sessions", "users"
 end

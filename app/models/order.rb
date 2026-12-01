@@ -3,6 +3,7 @@ class Order < ApplicationRecord
   has_many :order_items, dependent: :destroy
   has_many :payments, dependent: :destroy
   has_many :refunds, through: :payments
+  has_many :return_requests, dependent: :restrict_with_error
 
   enum :status, { pending: 0, paid: 1, shipped: 2, completed: 3, canceled: 4 }
   # konstanta untuk daftar kurir yang tersedia. Konstanta ini digunakan untuk membatasi pilihan kurir yang dapat dipilih saat mengirimkan pesanan. Dengan mendefinisikan daftar kurir sebagai konstanta, kita dapat dengan mudah mengelola dan memperbarui daftar kurir yang tersedia di seluruh aplikasi.
@@ -111,6 +112,9 @@ class Order < ApplicationRecord
     order
   end
 
+  # request pengembalian barang dimana statusnya belum dibatalkan
+  def active_return_request = return_requests.where.not(status: :canceled).first
+
   # pemabayran terbaru bisa nil jika belum ada pembayaran
   def latest_payment
     payments.order(:created_at, :id).last
@@ -152,7 +156,7 @@ class Order < ApplicationRecord
   end
 
   def receive  = finish_shipped   # pelanggan
-  # shipped -> completed  admin dan job action 
+  # shipped -> completed  admin dan job action
   def complete
    finish_shipped
   end
