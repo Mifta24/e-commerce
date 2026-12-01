@@ -23,6 +23,9 @@ class Order < ApplicationRecord
   scope :dari_tanggal, ->(tanggal) { tanggal ? where(created_at: tanggal.beginning_of_day..) : all }
   scope :sampai_tanggal, ->(tanggal) { tanggal ? where(created_at: ..tanggal.end_of_day) : all }
 
+  # shipped yang dikirim lebih dari auto_complete_days hari lalu; diselesaikan otomatis oleh job
+  scope :auto_completable, -> { shipped.where(shipped_at: ...Rails.configuration.x.returns.auto_complete_days.days.ago) }
+
   # Cari berdasarkan nomor pesanan (boleh diawali #), nama atau email pelanggan, atau nama penerima.
   def self.search(keyword)
     keyword = keyword.to_s.strip

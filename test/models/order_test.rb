@@ -202,4 +202,35 @@ class OrderTest < ActiveSupport::TestCase
 
     assert @user.sudah_membeli?(@produk)
   end
+
+  # ---- penyelesaian otomatis (retur tahap 1) ----
+
+  test "auto_completable memuat pesanan shipped yang dikirim lebih dari batas hari" do
+    lewat = buat_pesanan_dikirim
+    lewat.update_columns(shipped_at: 8.days.ago)
+
+    assert_includes Order.auto_completable, lewat
+  end
+
+  test "auto_completable tidak memuat pesanan shipped yang belum lewat batas" do
+    belum = buat_pesanan_dikirim
+    belum.update_columns(shipped_at: 6.days.ago)
+
+    assert_not_includes Order.auto_completable, belum
+  end
+
+  test "auto_completable tidak memuat pesanan shipped tanpa shipped_at" do
+    @order.update_columns(status: Order.statuses[:shipped], shipped_at: nil)
+
+    assert_not_includes Order.auto_completable, @order
+  end
+
+  test "auto_completable tidak memuat pesanan paid dan completed" do
+    [ :paid, :completed ].each do |status|
+      pesanan = buat_pesanan(user: @user, produk: @produk, status: status)
+      pesanan.update_columns(shipped_at: 30.days.ago)
+
+      assert_not_includes Order.auto_completable, pesanan, "status #{status} tidak boleh ikut"
+    end
+  end
 end
