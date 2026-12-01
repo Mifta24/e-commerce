@@ -22,3 +22,6 @@ Things you may want to cover:
 * Deployment instructions
 
 * ...
+
+<!-- job worker -->
+<!-- bin/rails runner 'FakeGateway::DeliverWebhookJob.perform_now(1, "payment.paid")' -->

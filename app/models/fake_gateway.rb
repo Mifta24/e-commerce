@@ -1,3 +1,5 @@
+require "net/http" # dipakai FakeGateway.transport; tidak termuat otomatis di development
+
 # Gateway pembayaran tiruan untuk belajar. Berperilaku seperti penyedia pembayaran sungguhan
 # (Midtrans/Xendit): punya tagihan sendiri dan mengirim callback bertanda tangan ke toko.
 module FakeGateway
