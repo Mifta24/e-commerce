@@ -88,4 +88,13 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Gateway sedang gangguan/
     assert_select "button, input[type=submit]", text: /Bayar online/
   end
+
+  test "pembayaran waiting tanpa pay_url tidak menampilkan tautan kosong" do
+    @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000)
+
+    get order_path(@order)
+
+    assert_select "body", text: /Menunggu pembayaran online/
+    assert_select "a", text: /Lanjutkan pembayaran/, count: 0
+  end
 end

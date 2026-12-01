@@ -23,8 +23,8 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  test "tipe event lain diabaikan dan tidak mengubah apa pun" do
-    assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.failed"))
+  test "tipe event yang belum dikenal diabaikan dan tidak mengubah apa pun" do
+    assert_equal :ignored, PaymentEventProcessor.call(event(type: "refund.succeeded"))
 
     assert @payment.reload.waiting?
     assert @order.reload.pending?
@@ -52,5 +52,55 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert_equal :ignored, PaymentEventProcessor.call(event)
 
     assert_equal waktu_lunas, @payment.reload.paid_at
+  end
+
+  # ---- mesin status (tahap 2) ----
+
+  test "payment.failed untuk pembayaran waiting menandainya failed, pesanan tetap pending" do
+    assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.failed"))
+
+    assert @payment.reload.failed?
+    assert @payment.failure_reason.present?
+    assert @order.reload.pending?
+  end
+
+  test "payment.expired untuk pembayaran waiting menandainya expired, pesanan tetap pending" do
+    assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.expired"))
+
+    assert @payment.reload.expired?
+    assert @order.reload.pending?
+  end
+
+  test "payment.failed dan payment.expired yang datang setelah lunas tidak memundurkan status" do
+    @payment.settle!
+
+    assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.failed"))
+    assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.expired"))
+
+    assert @payment.reload.confirmed?
+    assert @order.reload.paid?
+  end
+
+  test "payment.failed dua kali: yang kedua diabaikan" do
+    PaymentEventProcessor.call(event(type: "payment.failed"))
+
+    assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.failed"))
+  end
+
+  test "payment.paid yang datang terlambat setelah failed tetap melunasi pesanan, karena uang benar-benar masuk" do
+    PaymentEventProcessor.call(event(type: "payment.failed"))
+
+    assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.paid"))
+
+    assert @payment.reload.confirmed?
+    assert @order.reload.paid?
+  end
+
+  test "payment.paid yang datang terlambat setelah expired tetap melunasi pesanan" do
+    PaymentEventProcessor.call(event(type: "payment.expired"))
+
+    assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.paid"))
+
+    assert @order.reload.paid?
   end
 end

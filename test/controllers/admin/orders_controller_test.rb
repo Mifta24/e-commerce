@@ -18,4 +18,27 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /Bayar online/
     assert_select "p", text: /ch_abc123/
   end
+
+  test "admin melihat riwayat callback milik pesanan itu saja" do
+    @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_abc123")
+    WebhookEvent.create!(provider: "fake", event_id: "evt_1", event_type: "payment.paid",
+                         payment_external_id: "ch_abc123", payload: "{}", outcome: :applied, processed_at: Time.current)
+    WebhookEvent.create!(provider: "fake", event_id: "evt_2", event_type: "payment.expired",
+                         payment_external_id: "ch_milik_pesanan_lain", payload: "{}", outcome: :ignored, processed_at: Time.current)
+
+    get admin_order_path(@order)
+
+    assert_response :success
+    assert_select "h2", text: /Riwayat callback/
+    assert_select "td", text: /payment\.paid/
+    assert_select "td", text: /applied/
+    assert_select "td", text: /payment\.expired/, count: 0
+  end
+
+  test "pesanan tanpa callback menampilkan keterangan kosong, bukan error" do
+    get admin_order_path(@order)
+
+    assert_response :success
+    assert_select "body", text: /Belum ada callback/
+  end
 end

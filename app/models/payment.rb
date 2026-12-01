@@ -24,7 +24,7 @@ class Payment < ApplicationRecord
     end
  end
 
-#  memeulai pembayaran lewat gateway: catat dulu niatnya baru call gateway
+  #  memeulai pembayaran lewat gateway: catat dulu niatnya baru call gateway
   def self.start_gateway_payment!(order:, return_url:, gateway: Gateway.current)
     # buat pembayran baru statusnya menunggu, biar bisa diupdate nanti oleh webhook gateway
     payment = order.payments.create!(
@@ -33,15 +33,16 @@ class Payment < ApplicationRecord
       amount: order.total,
     )
 
-    begin 
-      # buat tagihan di gateway, simpan id dan url bayar di payment
+    begin
       charge = gateway.create_charge(payment, return_url: return_url)
-    rescue Gateway::Error => e
-      payment.update!(status: :failed, failure_reason: "Gagal membuat tagiahan di gateway: #{e.message}")
-      raise  # lemapar lagi suapya tahu ada gagal;
+      payment.update!(external_id: charge.external_id, pay_url: charge.pay_url)
+    rescue StandardError => e
+      # detail teknis cukup di log; pelanggan hanya melihat pesan umum
+      Rails.logger.error("[gateway] gagal membuat tagihan payment #{payment.id}: #{e.class}: #{e.message}")
+        payment.reload.update!(status: :failed, failure_reason: "Gagal membuat tagihan di gateway")
+      raise Gateway::Error, "Gagal membuat tagihan di gateway"
     end
 
-    payment.update!(external_id: charge.external_id, pay_url: charge.pay_url)
     payment
   end
 

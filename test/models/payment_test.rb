@@ -79,4 +79,40 @@ class PaymentTest < ActiveSupport::TestCase
     assert payment.failure_reason.present?
     assert @order.reload.awaiting_payment?
   end
+
+  test "start_gateway_payment! menandai failed untuk error apa pun dari gateway dan tidak membocorkan pesannya" do
+    gateway_error_jaringan = Class.new do
+      def create_charge(*, **)
+        raise Errno::ECONNREFUSED, "rahasia internal 10.0.0.5"
+      end
+    end.new
+
+    error = assert_raises(Gateway::Error) do
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_error_jaringan)
+    end
+
+    payment = @order.payments.last
+    assert payment.failed?
+    assert_not_includes error.message, "rahasia internal"
+    assert_not_includes payment.failure_reason, "rahasia internal"
+    assert @order.reload.awaiting_payment?
+  end
+
+  test "start_gateway_payment! menandai failed bila hasil dari gateway gagal disimpan" do
+    Payment.create!(order: buat_pesanan(user: @user, produk: @produk, status: :pending),
+                    channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_sudah_dipakai")
+
+    gateway_id_kembar = Class.new do
+      def create_charge(*, **)
+        Gateway::Charge.new(external_id: "ch_sudah_dipakai", pay_url: "/fake_gateway/charges/ch_sudah_dipakai")
+      end
+    end.new
+
+    assert_raises(Gateway::Error) do
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_id_kembar)
+    end
+
+    assert @order.payments.last.failed?
+    assert @order.reload.awaiting_payment?
+  end
 end

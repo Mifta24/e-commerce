@@ -12,7 +12,9 @@
     Menunggu pembayaran online. Selesaikan sebelum
     <%= order.payment_deadline.strftime("%d-%m-%Y %H:%M") %>.
   </div>
+  <% if payment.pay_url.present? %>
   <%= link_to "Lanjutkan pembayaran", payment.pay_url, class: "btn btn-ink" %>
+<% end %>
 
 
 <% elsif order.awaiting_payment? %>
