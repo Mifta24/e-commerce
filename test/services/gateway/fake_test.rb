@@ -61,4 +61,25 @@ class Gateway::FakeTest < ActiveSupport::TestCase
     assert_raises(Gateway::InvalidPayload) { kirim({ id: "evt_1", type: "payment.paid", data: {} }.to_json) }
     assert_raises(Gateway::InvalidPayload) { kirim([ 1, 2 ].to_json) }
   end
+
+  test "cancel_charge membatalkan tagihan yang belum dibayar" do
+    hasil = @gateway.create_charge(Payment.new(amount: 10_000), return_url: "http://www.example.com/orders/1")
+    payment = Payment.new(external_id: hasil.external_id)
+
+    @gateway.cancel_charge(payment)
+
+    assert FakeGateway::Charge.find_by!(external_id: hasil.external_id).canceled?
+  end
+
+  test "cancel_charge pada tagihan yang sudah dibayar tidak mengubahnya dan tidak error" do
+    tagihan.pay!
+
+    assert_nothing_raised { @gateway.cancel_charge(Payment.new(external_id: tagihan.external_id)) }
+
+    assert tagihan.reload.paid?
+  end
+
+  test "cancel_charge untuk tagihan yang tidak dikenal tidak error" do
+    assert_nothing_raised { @gateway.cancel_charge(Payment.new(external_id: "ch_tidakada")) }
+  end
 end

@@ -9,6 +9,11 @@ class Gateway::Fake
     )
   end
 
+  # Membatalkan tagihan yang belum dibayar. Yang sudah dibayar atau tidak dikenal dibiarkan.
+def cancel_charge(payment)
+  FakeGateway::Charge.find_by(external_id: payment.external_id)&.cancel!
+  nil
+end
   # Urutan penting: tanda tangan diperiksa DULU. Isi body tidak disentuh sebelum terbukti asli.
   def parse_webhook(raw_body, headers)
     FakeGateway::Signature.verify!(

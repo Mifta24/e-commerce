@@ -39,4 +39,23 @@ class FakeGateway::ChargeTest < ActiveSupport::TestCase
 
     assert_equal false, charge.pay!
   end
+
+  test "cancel! hanya berlaku untuk tagihan unpaid" do
+    unpaid = FakeGateway::Charge.create!(amount: 10_000)
+    assert_equal true, unpaid.cancel!
+    assert unpaid.reload.canceled?
+    assert_equal false, unpaid.cancel!
+
+    dibayar = FakeGateway::Charge.create!(amount: 10_000)
+    dibayar.pay!
+    assert_equal false, dibayar.cancel!
+    assert dibayar.reload.paid?
+  end
+
+  test "tagihan yang dibatalkan tidak bisa dibayar" do
+    charge = FakeGateway::Charge.create!(amount: 10_000)
+    charge.cancel!
+
+    assert_equal false, charge.pay!
+  end
 end

@@ -157,6 +157,7 @@ class Order < ApplicationRecord
   # pending / paid -> canceled, stok dikembalikan
   def cancel
     hasil = false
+    tagihan = [] # tagihan yang sudah dibayar tidak dibatalkan, tapi yang menunggu pembayaran dibatalkan supaya tidak menggantung
 
     # with_lock: kunci baris pesanan ini, supaya dua admin yang menekan
     # "Batalkan" bersamaan tidak mengembalikan stok dua kali
@@ -168,16 +169,30 @@ class Order < ApplicationRecord
           product.update!(stock: product.stock + item.quantity)
         end
 
-        # bukti yang belum diperiksa ikut ditolak supaya tidak menggantung
-        payments.submitted.each { |payment| payment.reject!("Pesanan dibatalkan") }
+        # batalkan semua pembayaran yang menunggu pembayaran, supaya tidak menggantung di gateway. Yang sudah dibayar tidak dibatalkan, tapi status pesanan tetap canceled.
+        payments.waiting.each do |payment|
+          payment.update!(status: :canceled)
+          # << digunakan untuk menambahkan elemen ke array. Dalam hal ini, setiap pembayaran yang dibatalkan ditambahkan ke array tagihan, sehingga kita dapat melacak pembayaran yang telah dibatalkan.
+          tagihan << payment 
+        end
 
         canceled!
         hasil = true
       end
     end
 
-    hasil
+    # panggilan ke gateway setelah kunci dilepas; kegagalan di sini tidak memengaruhi status pesanan, tapi dicatat di log supaya bisa diperiksa admin.
+    tagihan.each do |payment|
+      gateway.cancel_charge(payment)
+      rescue StandardError => e
+        Rails.logger.error("[gateway] gagal membatalkan tagihan payment #{payment.id}: #{e.class}: #{e.message}")
+    end
   end
+
+  # Pelanggan boleh membatalkan selama belum ada uang atau bukti yang sedang diperiksa.
+def cancelable_by_customer?
+  pending? && (awaiting_payment? || latest_payment&.waiting? || false)
+end
 
   # Dipakai job. Syaratnya dicek ulang setelah pesanan dikunci, karena sejak
   # job mencari daftar sampai giliran pesanan ini, pelanggan bisa saja baru

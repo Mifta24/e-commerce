@@ -103,4 +103,13 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
 
     assert @order.reload.paid?
   end
+
+  test "payment.paid untuk pesanan yang sudah dibatalkan diabaikan (uang masuk ditangani refund di tahap berikutnya)" do
+    @order.cancel
+
+    assert_equal :ignored, PaymentEventProcessor.call(event)
+
+    assert @order.reload.canceled?
+    assert @payment.reload.canceled?
+  end
 end

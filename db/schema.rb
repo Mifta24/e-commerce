@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_083550) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_020933) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -211,6 +211,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_083550) do
     t.integer "role", default: 0, null: false
     t.string "phone"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
+  create_table "webhook_events", force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.string "payment_external_id"
+    t.text "payload"
+    t.integer "outcome"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["payment_external_id"], name: "index_webhook_events_on_payment_external_id"
+    t.index ["provider", "event_id"], name: "index_webhook_events_on_provider_and_event_id", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

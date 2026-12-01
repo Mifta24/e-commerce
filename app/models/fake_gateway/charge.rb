@@ -14,6 +14,13 @@ class FakeGateway::Charge < ApplicationRecord
     true
   end
 
+  def cancel!
+  return false unless unpaid?
+
+  update!(status: :canceled)
+  true
+  end
+
   private
 
   def isi_external_id
