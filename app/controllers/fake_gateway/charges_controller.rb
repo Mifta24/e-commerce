@@ -3,12 +3,15 @@
 class FakeGateway::ChargesController < ApplicationController
   allow_unauthenticated_access
 
+  # Halaman milik "penyedia pembayaran": tampilannya terpisah dari toko (tanpa navbar/footer toko).
+  layout "gateway"
+
   before_action :set_charge
 
   def show
   end
 
-  # Pelanggan menekan "Bayar berhasil": gateway mencatat pembayaran, lalu mengabari toko lewat callback.
+  # Pelanggan menekan tombol "Bayar": gateway mencatat pembayaran, lalu mengabari toko lewat callback.
   def update
     if @charge.pay!
       FakeGateway::DeliverWebhookJob.perform_later(@charge.id, "payment.paid")

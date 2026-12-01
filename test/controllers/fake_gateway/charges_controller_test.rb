@@ -7,12 +7,31 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     @charge = FakeGateway::Charge.create!(amount: 25_000, return_url: "http://www.example.com/orders/7")
   end
 
-  test "halaman tagihan tampil tanpa login dan menampilkan jumlah serta tombol bayar" do
+  test "halaman tagihan tampil tanpa login dengan jumlah, metode pembayaran, dan tombol bayar" do
     get fake_gateway_charge_path(@charge.external_id)
 
     assert_response :success
     assert_select "body", text: /Rp25\.000/
-    assert_select "button, input[type=submit]", text: /Bayar berhasil/
+    assert_select "body", text: /#{@charge.external_id}/
+    assert_select "input[type=radio][name=payment_method]", count: 4
+    assert_select "button", text: /Bayar Rp25\.000/
+  end
+
+  test "halaman tagihan memakai layout gateway, bukan navbar toko" do
+    get fake_gateway_charge_path(@charge.external_id)
+
+    assert_select "nav.site-nav", count: 0
+    assert_select ".gw-card"
+  end
+
+  test "tagihan yang sudah dibayar menampilkan hasil tanpa form bayar" do
+    @charge.pay!
+
+    get fake_gateway_charge_path(@charge.external_id)
+
+    assert_select ".gw-result", text: /Pembayaran berhasil/
+    assert_select "button", text: /Bayar Rp/, count: 0
+    assert_select "a[href=?]", "http://www.example.com/orders/7"
   end
 
   test "membayar menandai tagihan paid, menjadwalkan callback, dan kembali ke toko" do

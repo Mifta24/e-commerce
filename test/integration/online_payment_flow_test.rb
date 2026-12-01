@@ -36,7 +36,7 @@ class OnlinePaymentFlowTest < ActionDispatch::IntegrationTest
   def bayar_di_gateway
     post order_online_payment_path(@order)
     follow_redirect!                       # halaman bayar milik gateway tiruan
-    assert_select "button", text: /Bayar berhasil/
+    assert_select "button", text: /Bayar Rp/
     patch request.path                     # pelanggan menekan tombol bayar di gateway
   end
 
