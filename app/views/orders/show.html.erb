@@ -53,6 +53,16 @@
 <p><strong>Total: <%= rupiah(@order.total) %></strong></p>
 <%= render "orders/payment", order: @order %>
 
+<% if @order.refunds.any? %>
+  <h2 class="h5 mt-4">Pengembalian dana</h2>
+  <% @order.refunds.order(:id).each do |refund| %>
+    <p class="mb-1">
+      <%= rupiah(refund.amount) %>:
+      <%= { "requested" => "sedang diproses", "succeeded" => "sudah dikembalikan", "failed" => "gagal, admin akan menanganinya" }.fetch(refund.status) %>
+    </p>
+  <% end %>
+<% end %>
+
 <% if @order.cancelable_by_customer? %>
   <%= button_to "Batalkan pesanan", cancel_order_path(@order), method: :patch,
         class: "btn btn-outline-danger rounded-pill px-4 mt-4",

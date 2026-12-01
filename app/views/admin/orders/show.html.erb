@@ -126,3 +126,23 @@
     <% end %>
   </div>
 <% end %>
+
+<% if @order.refunds.any? %>
+  <h2 class="h4 mt-5">Pengembalian dana</h2>
+  <% @order.refunds.order(:id).each do |refund| %>
+    <div class="form-card mb-3">
+      <strong><%= rupiah(refund.amount) %></strong>
+      <span class="badge text-bg-secondary"><%= refund.status %></span>
+      <p class="mb-2"><%= refund.reason %><%= " | #{refund.note}" if refund.note.present? %></p>
+
+      <% if refund.requested? && refund.payment.manual? %>
+        <%= form_with url: complete_admin_refund_path(refund), method: :patch, class: "d-flex gap-2" do |form| %>
+          <%= form.text_field :note, class: "form-control", required: true, placeholder: "Catatan transfer balik" %>
+          <%= form.submit "Tandai refund selesai", class: "btn btn-ink" %>
+        <% end %>
+      <% elsif refund.failed? %>
+        <%= button_to "Ulangi refund", retry_admin_refund_path(refund), method: :post, class: "btn btn-outline-danger" %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

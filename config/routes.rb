@@ -10,6 +10,7 @@ Rails.application.routes.draw do
     member do
       patch :cancel
     end
+    
     resources :payments, only: :create
     resource :online_payment, only: :create
   end
@@ -48,6 +49,12 @@ Rails.application.routes.draw do
     resources :categories, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail kategori
     resources :products, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail produk
     resources :customers, only: %i[index show]
+    resources :refunds, only: [] do
+      member do
+        patch :complete
+        post :retry
+      end
+    end
     resources :comments, only: :index do
       member do
         patch :hide
