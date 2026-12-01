@@ -29,4 +29,10 @@ module PesananTestHelper
     permintaan.update_columns(status: ReturnRequest.statuses[status])
     permintaan
   end
+
+  # refund untuk pembayaran confirmed milik pesanan, dengan status yang bisa diatur
+  def buat_refund(pesanan, status: :requested)
+    pembayaran = pesanan.payments.confirmed.first or raise "pesanan tidak punya pembayaran confirmed"
+    Refund.request!(payment: pembayaran, reason: "Uji").tap { |refund| refund.update!(status: status) unless status == :requested }
+  end
 end

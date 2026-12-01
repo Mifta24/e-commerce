@@ -317,4 +317,85 @@ class OrderTest < ActiveSupport::TestCase
 
     assert_equal "Pesanan belum diterima.", pesanan.return_blocker
   end
+
+  # ---- laporan penjualan mengecualikan pesanan yang direfund (retur tahap 5, Task 3) ----
+
+  test "laku memuat pesanan paid, shipped, dan completed yang tidak direfund" do
+    %i[paid shipped completed].each do |status|
+      pesanan = buat_pesanan_selesai
+      pesanan.update_columns(status: Order.statuses[status])
+
+      assert_includes Order.laku, pesanan, "status #{status} harus terhitung"
+    end
+  end
+
+  test "laku tidak memuat pesanan dengan refund requested" do
+    pesanan = buat_pesanan_selesai
+    buat_refund(pesanan, status: :requested)
+
+    assert_not_includes Order.laku, pesanan
+  end
+
+  test "laku tidak memuat pesanan dengan refund succeeded" do
+    pesanan = buat_pesanan_selesai
+    buat_refund(pesanan, status: :succeeded)
+
+    assert_not_includes Order.laku, pesanan
+  end
+
+  test "laku tetap memuat pesanan dengan refund failed" do
+    pesanan = buat_pesanan_selesai
+    buat_refund(pesanan, status: :failed)
+
+    assert_includes Order.laku, pesanan
+  end
+
+  test "pesanan dengan refund failed lalu refund requested tidak dihitung" do
+    pesanan = buat_pesanan_selesai
+    buat_refund(pesanan, status: :failed)
+    buat_refund(pesanan, status: :requested)
+
+    assert_not_includes Order.laku, pesanan
+  end
+
+  test "refund satu pesanan tidak mengecualikan pesanan lain" do
+    direfund = buat_pesanan_selesai
+    utuh     = buat_pesanan_selesai
+    buat_refund(direfund)
+
+    assert_not_includes Order.laku, direfund
+    assert_includes Order.laku, utuh
+  end
+
+  test "laku tidak memuat pesanan canceled walau tanpa refund" do
+    pesanan = buat_pesanan_selesai
+    pesanan.update_columns(status: Order.statuses[:canceled])
+
+    assert_not_includes Order.laku, pesanan
+  end
+
+  test "laku tetap bisa dirangkai dengan dalam_hari dan menjumlahkan total" do
+    utuh     = buat_pesanan_selesai
+    direfund = buat_pesanan_selesai
+    direfund.update_columns(total: 70_000)
+    buat_refund(direfund)
+
+    periode = Order.laku.dalam_hari(30)
+
+    assert_includes periode, utuh
+    assert_not_includes periode, direfund
+    assert_equal 10_000, periode.sum(:total)
+  end
+
+  test "penjualan_per_hari tidak menghitung pesanan yang direfund" do
+    buat_pesanan_selesai
+    direfund = buat_pesanan_selesai
+    direfund.update_columns(total: 70_000)
+    buat_refund(direfund)
+
+    hari_ini = Order.penjualan_per_hari(7).last
+
+    assert_equal 10_000, hari_ini[:total]
+    assert_equal 1, hari_ini[:jumlah]
+  end
 end

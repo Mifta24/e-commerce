@@ -58,10 +58,71 @@ def ship_back(courier:, tracking_number:)
     end
 
     update!(status: :shipped_back, shipped_back_at: Time.current, return_courier: courier, return_tracking_number: resi)
+    end
   end
-end
+
+
+  # shipped_back -> accepted: stok bertambah sekali dan refund dibuat dalam satu transaksi
+  def accept(admin_note:, internal_note: nil)
+    return false unless catatan_pemeriksaan?(admin_note)
+
+    refund = nil
+    hasil = transisi(dari: %i[shipped_back]) do
+      pembayaran = order.payments.confirmed.order(:id).last
+      unless pembayaran
+        errors.add(:base, "Pesanan ini tidak punya pembayaran yang lunas.")
+        next false
+      end
+
+      order.with_lock do
+        order.order_items.includes(:product).order(:product_id).each do |item|
+          produk = item.product
+          produk.lock!
+          produk.update!(stock: produk.stock + item.quantity)
+        end
+
+        refund = Refund.request!(payment: pembayaran, reason: "Retur disetujui")
+        sekarang = Time.current
+        update!(status: :accepted, refund: refund, received_at: sekarang, resolved_at: sekarang,
+                admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+      end
+    end
+
+    SubmitRefundJob.perform_later(refund.id) if hasil && refund.payment.gateway?
+    hasil
+  end
+
+  # shipped_back -> item_rejected: barang tiba tapi tidak layak
+  def reject_item(admin_note:, internal_note: nil)
+    return false unless catatan_pemeriksaan?(admin_note)
+
+    transisi(dari: %i[shipped_back]) do
+      sekarang = Time.current
+      update!(status: :item_rejected, received_at: sekarang, resolved_at: sekarang,
+              admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+    end
+  end
+
+  # shipped_back -> not_received: barang tidak pernah tiba
+  def mark_not_received(admin_note:, internal_note: nil)
+    return false unless catatan_pemeriksaan?(admin_note)
+
+    transisi(dari: %i[shipped_back]) do
+      update!(status: :not_received, resolved_at: Time.current,
+              admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+    end
+  end
   private
 
+  # validasi bahwa catatan pemeriksaan wajib diisi untuk keputusan pemeriksaan (accept, reject_item, not_received)
+  def catatan_pemeriksaan?(admin_note)
+    return true if admin_note.to_s.strip.present?
+
+    errors.add(:admin_note, "wajib diisi untuk keputusan pemeriksaan")
+    false
+  end
+
+  # transisi untuk dipakai `transisi` method: kunci baris, baca ulang statusnya, jalankan blok hanya bila sah.
   # Satu pintu untuk semua transisi: kunci baris, baca ulang statusnya, jalankan blok hanya bila sah.
   def transisi(dari:)
     sah = false
