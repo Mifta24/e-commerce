@@ -42,7 +42,7 @@ class OrdersController < ApplicationController
   def cancel
     order = current_user.orders.find(params[:id])
 
-    if order.awaiting_payment? && order.cancel
+    if order.cancelable_by_customer? && order.cancel
       redirect_to order_path(order), notice: "Pesanan dibatalkan."
     else
       redirect_to order_path(order), alert: "Pesanan ini tidak bisa dibatalkan."

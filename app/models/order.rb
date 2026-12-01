@@ -2,6 +2,7 @@ class Order < ApplicationRecord
   belongs_to :user
   has_many :order_items, dependent: :destroy
   has_many :payments, dependent: :destroy
+  has_many :refunds, through: :payments
 
   enum :status, { pending: 0, paid: 1, shipped: 2, completed: 3, canceled: 4 }
   # konstanta untuk daftar kurir yang tersedia. Konstanta ini digunakan untuk membatasi pilihan kurir yang dapat dipilih saat mengirimkan pesanan. Dengan mendefinisikan daftar kurir sebagai konstanta, kita dapat dengan mudah mengelola dan memperbarui daftar kurir yang tersedia di seluruh aplikasi.
@@ -155,10 +156,11 @@ class Order < ApplicationRecord
   end
 
   # pending / paid -> canceled, stok dikembalikan
-  def cancel
+  def cancel(gateway: Gateway.current)
     hasil = false
     tagihan = [] # tagihan yang sudah dibayar tidak dibatalkan, tapi yang menunggu pembayaran dibatalkan supaya tidak menggantung
-
+    refunds_baru = []   # refund yang dibuat di dalam kunci; dikirim ke gateway setelah kunci dilepas
+    
     # with_lock: kunci baris pesanan ini, supaya dua admin yang menekan
     # "Batalkan" bersamaan tidak mengembalikan stok dua kali
     with_lock do
@@ -176,6 +178,11 @@ class Order < ApplicationRecord
           tagihan << payment 
         end
 
+        # buat refund untuk semua pembayaran yang sudah dikonfirmasi, supaya uangnya dikembalikan ke pelanggan. Yang belum dibayar tidak perlu direfund.
+        payments.confirmed.each do |payment|
+          refunds_baru << Refund.request!(payment: payment, reason: "Pesanan dibatalkan")
+        end
+
         canceled!
         hasil = true
       end
@@ -187,6 +194,11 @@ class Order < ApplicationRecord
       rescue StandardError => e
         Rails.logger.error("[gateway] gagal membatalkan tagihan payment #{payment.id}: #{e.class}: #{e.message}")
     end
+
+    # buat job untuk mengirim refund ke gateway. Job ini dijalankan setelah kunci dilepas supaya tidak menunggu lama di dalam transaksi database.
+    refunds_baru.each { |refund| SubmitRefundJob.perform_later(refund.id) if refund.payment.gateway? }
+
+    hasil
   end
 
   # Pelanggan boleh membatalkan selama belum ada uang atau bukti yang sedang diperiksa.

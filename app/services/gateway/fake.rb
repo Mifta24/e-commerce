@@ -14,6 +14,16 @@ def cancel_charge(payment)
   FakeGateway::Charge.find_by(external_id: payment.external_id)&.cancel!
   nil
 end
+
+# Mengembalikan refund ke pelanggan. Hanya bisa untuk tagihan yang sudah dibayar. Yang belum dibayar atau tidak dikenal dibiarkan.
+def refund(refund)
+  charge = FakeGateway::Charge.find_by(external_id: refund.payment.external_id)
+  raise Gateway::Error, "tagihan tidak ditemukan atau belum dibayar" unless charge&.paid?
+
+  FakeGateway::DeliverWebhookJob.perform_later(charge.id, "refund.succeeded", refund.external_id)
+  nil
+end
+
   # Urutan penting: tanda tangan diperiksa DULU. Isi body tidak disentuh sebelum terbukti asli.
   def parse_webhook(raw_body, headers)
     FakeGateway::Signature.verify!(

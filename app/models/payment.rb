@@ -1,6 +1,8 @@
 class Payment < ApplicationRecord
   belongs_to :order
   has_one_attached :proof
+  has_many :refunds, dependent: :restrict_with_error
+  
 
   enum :channel, { manual: 0, gateway: 1 }
   enum :status, { submitted: 0, confirmed: 1, rejected: 2, waiting: 3,  failed: 4, expired: 5, canceled: 6 }

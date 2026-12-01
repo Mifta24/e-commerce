@@ -45,4 +45,14 @@ class FakeGateway::DeliverWebhookJobTest < ActiveJob::TestCase
 
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob)
   end
+
+  test "event refund membawa refund_id di body" do
+    balas_dengan Net::HTTPOK
+
+    FakeGateway::DeliverWebhookJob.perform_now(@charge.id, "refund.succeeded", "rf_abc")
+
+    body = JSON.parse(@panggilan.first[:body])
+    assert_equal "refund.succeeded", body["type"]
+    assert_equal "rf_abc", body.dig("data", "refund_id")
+  end
 end

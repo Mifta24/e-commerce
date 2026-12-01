@@ -41,4 +41,38 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "body", text: /Belum ada callback/
   end
+
+  # ---- refund (tahap 5) ----
+
+  def siapkan_refund(channel:, status: :requested)
+    @order.update!(status: :canceled)
+    payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
+                                      external_id: "ch_abc123", paid_at: Time.current)
+    payment.update_columns(channel: Payment.channels[channel])
+    Refund.request!(payment: payment, reason: "Pesanan dibatalkan").tap { |r| r.update!(status: status) }
+  end
+
+  test "admin melihat refund pesanan dan tombol tandai selesai untuk refund manual yang menunggu" do
+    refund = siapkan_refund(channel: :manual)
+
+    get admin_order_path(@order)
+
+    assert_select "h2", text: /Pengembalian dana/
+    assert_select "body", text: /Rp10\.000/
+    assert_select "form[action=?]", complete_admin_refund_path(refund)
+  end
+
+  test "admin melihat tombol ulangi untuk refund yang gagal" do
+    refund = siapkan_refund(channel: :gateway, status: :failed)
+
+    get admin_order_path(@order)
+
+    assert_select "form[action=?]", retry_admin_refund_path(refund)
+  end
+
+  test "pesanan tanpa refund tidak menampilkan bagian pengembalian dana" do
+    get admin_order_path(@order)
+
+    assert_select "h2", text: /Pengembalian dana/, count: 0
+  end
 end

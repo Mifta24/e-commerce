@@ -1,6 +1,8 @@
 require "test_helper"
 
 class OrderTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
@@ -73,5 +75,57 @@ class OrderTest < ActiveSupport::TestCase
     @payment.update_columns(status: Payment.statuses[:confirmed])
     @order.update!(status: :paid)
     assert_not @order.reload.cancelable_by_customer?
+  end
+
+  # ---- refund saat pesanan lunas dibatalkan (tahap 5) ----
+
+  def lunasi_dengan(channel)
+    @charge  = FakeGateway::Charge.create!(amount: 10_000)
+    @charge.pay!
+    @payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
+                                       external_id: @charge.external_id, paid_at: Time.current)
+    @payment.update_columns(channel: Payment.channels[channel])
+    @order.update!(status: :paid)
+  end
+
+  test "membatalkan pesanan lunas lewat gateway membuat refund dan menjadwalkan pengirimannya" do
+    lunasi_dengan(:gateway)
+
+    assert_enqueued_jobs 1, only: SubmitRefundJob do
+      assert @order.cancel
+    end
+
+    refund = @payment.refunds.last
+    assert refund.requested?
+    assert_equal 10_000, refund.amount
+    assert_equal "Pesanan dibatalkan", refund.reason
+    assert @order.reload.canceled?
+  end
+
+  test "membatalkan pesanan lunas lewat transfer manual membuat refund tanpa menghubungi gateway" do
+    lunasi_dengan(:manual)
+
+    assert_no_enqueued_jobs only: SubmitRefundJob do
+      assert @order.cancel
+    end
+
+    assert @payment.refunds.last.requested?
+  end
+
+  test "membatalkan pesanan yang belum lunas tidak membuat refund" do
+    buat_tagihan_waiting
+
+    assert_no_difference -> { Refund.count } do
+      @order.cancel
+    end
+  end
+
+  test "membatalkan dua kali tidak membuat refund kedua" do
+    lunasi_dengan(:gateway)
+    @order.cancel
+
+    assert_no_difference -> { Refund.count } do
+      assert_not @order.cancel
+    end
   end
 end

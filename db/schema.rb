@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_020933) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_032018) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -193,6 +193,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_020933) do
     t.index ["user_id"], name: "index_ratings_on_user_id"
   end
 
+  create_table "refunds", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "payment_id", null: false
+    t.integer "amount", null: false
+    t.integer "status", default: 0, null: false
+    t.string "reason"
+    t.text "note"
+    t.string "external_id"
+    t.datetime "submitted_at"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_refunds_on_external_id", unique: true, where: "(external_id IS NOT NULL)"
+    t.index ["order_id"], name: "index_refunds_on_order_id"
+    t.index ["payment_id"], name: "index_refunds_on_payment_id"
+    t.index ["payment_id"], name: "index_refunds_one_active_per_payment", unique: true, where: "(status = ANY (ARRAY[0, 1]))"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -245,5 +263,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_020933) do
   add_foreign_key "products", "categories"
   add_foreign_key "ratings", "products"
   add_foreign_key "ratings", "users"
+  add_foreign_key "refunds", "orders"
+  add_foreign_key "refunds", "payments"
   add_foreign_key "sessions", "users"
 end

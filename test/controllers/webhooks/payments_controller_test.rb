@@ -86,16 +86,6 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     pesanan_tidak_berubah
   end
 
-  test "callback untuk pesanan yang sudah dibatalkan dibalas 200 dan pesanan tetap canceled" do
-    @order.update!(status: :canceled)
-
-    kirim callback
-
-    assert_response :ok
-    assert @order.reload.canceled?
-    assert @payment.reload.waiting?
-  end
-
   # ---- pencatatan dan idempotensi (tahap 2) ----
 
   test "callback yang diterapkan dicatat di webhook_events" do
@@ -169,5 +159,16 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.paid?
     assert @payment.reload.confirmed?
     assert_equal %w[applied ignored], WebhookEvent.order(:id).map(&:outcome)
+  end
+
+  test "callback paid untuk pesanan yang sudah dibatalkan dibalas 200, pesanan tetap canceled, dan uang direfund" do
+    @order.cancel
+
+    kirim callback
+
+    assert_response :ok
+    assert @order.reload.canceled?
+    assert @payment.reload.confirmed?
+    assert @payment.refunds.last.requested?
   end
 end

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Gateway::FakeTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @gateway = Gateway::Fake.new
     @secret  = Rails.configuration.x.gateway.webhook_secret
@@ -81,5 +83,33 @@ class Gateway::FakeTest < ActiveSupport::TestCase
 
   test "cancel_charge untuk tagihan yang tidak dikenal tidak error" do
     assert_nothing_raised { @gateway.cancel_charge(Payment.new(external_id: "ch_tidakada")) }
+  end
+
+  test "refund meminta callback refund.succeeded untuk tagihan yang sudah dibayar" do
+    tagihan.pay!
+    payment = Payment.new(external_id: tagihan.external_id, amount: 10_000)
+    refund  = Refund.new(payment: payment, amount: 10_000, external_id: "rf_abc")
+
+    assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ tagihan.id, "refund.succeeded", "rf_abc" ]) do
+      @gateway.refund(refund)
+    end
+  end
+
+  test "refund untuk tagihan yang belum dibayar ditolak dengan Gateway::Error" do
+    payment = Payment.new(external_id: tagihan.external_id, amount: 10_000)
+    refund  = Refund.new(payment: payment, amount: 10_000, external_id: "rf_abc")
+
+    assert_raises(Gateway::Error) { @gateway.refund(refund) }
+  end
+
+  test "parse_webhook membawa refund_external_id untuk event refund" do
+    request = FakeGateway::WebhookRequest.build(charge: tagihan, type: "refund.succeeded", refund_external_id: "rf_abc")
+
+    event = @gateway.parse_webhook(request.body, request.headers)
+
+    assert_equal "refund.succeeded", event.type
+    assert_equal "rf_abc", event.refund_external_id
+    assert_equal tagihan.external_id, event.payment_external_id
+    assert_equal "evt_rf_abc_refund.succeeded", event.event_id
   end
 end

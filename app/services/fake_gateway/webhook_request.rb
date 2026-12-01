@@ -2,13 +2,14 @@
 module FakeGateway::WebhookRequest
   Request = Data.define(:body, :headers)
 
-  def self.build(charge:, type:, now: Time.current)
+  def self.build(charge:, type:, now: Time.current, refund_external_id: nil)
     body = {
-      # id deterministik: pengiriman ulang event yang sama membawa id yang sama (kunci idempotensi)
-      id: "evt_#{charge.external_id}_#{type}",
+      # id deterministik: kiriman ulang event yang sama membawa id yang sama (kunci idempotensi).
+      # Untuk event refund, id memakai id refund karena satu tagihan bisa punya beberapa event.
+      id: "evt_#{refund_external_id || charge.external_id}_#{type}",
       type: type,
       created_at: now.iso8601,
-      data: { charge_id: charge.external_id, amount: charge.amount }
+      data: { charge_id: charge.external_id, amount: charge.amount, refund_id: refund_external_id }.compact
     }.to_json
 
     signature = FakeGateway::Signature.sign(

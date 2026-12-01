@@ -57,4 +57,45 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert @order.reload.pending?
   end
+
+  # ---- pelanggan melihat status pengembalian dana (tahap 5) ----
+
+  def refund_dengan(status)
+    @order.update!(status: :canceled)
+    @payment.update_columns(status: Payment.statuses[:canceled]) # lepaskan indeks 'satu pembayaran aktif'
+    payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
+                                      external_id: "ch_refund", paid_at: Time.current)
+    Refund.request!(payment: payment, reason: "Pesanan dibatalkan").tap { |r| r.update!(status: status) }
+  end
+
+  test "pelanggan melihat refund yang sedang diproses" do
+    refund_dengan(:requested)
+
+    get order_path(@order)
+
+    assert_select "body", text: /Pengembalian dana/
+    assert_select "body", text: /sedang diproses/
+  end
+
+  test "pelanggan melihat refund yang berhasil" do
+    refund_dengan(:succeeded)
+
+    get order_path(@order)
+
+    assert_select "body", text: /sudah dikembalikan/
+  end
+
+  test "pelanggan melihat refund yang gagal tanpa detail teknis" do
+    refund_dengan(:failed)
+
+    get order_path(@order)
+
+    assert_select "body", text: /admin akan menanganinya/
+  end
+
+  test "pesanan tanpa refund tidak menampilkan keterangan pengembalian dana" do
+    get order_path(@order)
+
+    assert_select "body", text: /Pengembalian dana/, count: 0
+  end
 end
