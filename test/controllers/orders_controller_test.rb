@@ -454,4 +454,23 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       assert_no_match(/#{rahasia}/, response.body, "catatan internal #{keputusan} bocor")
     end
   end
+
+  # ---- permintaan retur yang kedaluwarsa (retur tahap 6) ----
+
+  test "permintaan kedaluwarsa menampilkan teksnya tanpa tombol aksi dan tanpa tautan ajukan ulang" do
+    pesanan = buat_pesanan_selesai
+    retur = buat_permintaan_retur(pesanan)
+    retur.approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-KEDALUWARSA")
+    travel_to(retur.reload.ship_back_deadline + 1.hour) { retur.expire }
+
+    get order_path(pesanan)
+
+    assert_response :success
+    assert_select "body", text: /Permintaan kedaluwarsa karena barang tidak dikirim balik sebelum batas waktu\./
+    assert_select "body", text: /Kedaluwarsa/
+    assert_not ada_tombol_batal_retur?(pesanan)
+    assert_not ada_form_resi?(pesanan)
+    assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+    assert_no_match(/RAHASIA-KEDALUWARSA/, response.body)
+  end
 end

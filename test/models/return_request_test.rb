@@ -835,4 +835,170 @@ class ReturnRequestTest < ActiveSupport::TestCase
       hapus_permintaan
     end
   end
+
+  # ---- kedaluwarsa: expirable dan expire (tahap 6, Task 1) ----
+
+  def buat_disetujui_pada_awal
+    buat_disetujui(waktu: Time.zone.local(2026, 12, 1, 10, 0, 0))
+  end
+
+  test "expirable memuat permintaan approved yang batas kirim baliknya sudah lewat" do
+    permintaan = buat_disetujui_pada_awal
+
+    travel_to(permintaan.ship_back_deadline + 1.second) do
+      assert_includes ReturnRequest.expirable, permintaan
+    end
+  end
+
+  test "expirable tidak memuat permintaan yang batasnya belum lewat" do
+    permintaan = buat_disetujui_pada_awal
+
+    travel_to(permintaan.ship_back_deadline - 1.second) do
+      assert_not_includes ReturnRequest.expirable, permintaan
+    end
+  end
+
+  test "tepat pada batas waktu permintaan belum masuk expirable" do
+    permintaan = buat_disetujui_pada_awal
+
+    travel_to(permintaan.ship_back_deadline) do
+      assert_not_includes ReturnRequest.expirable, permintaan
+    end
+  end
+
+  test "expirable tidak memuat status selain approved walau batasnya sudah lewat" do
+    status_selain(:approved).each do |status|
+      permintaan = buat_permintaan(status: status)
+      permintaan.update_columns(ship_back_deadline: 1.day.ago)
+
+      assert_not_includes ReturnRequest.expirable, permintaan, "status #{status} tidak boleh ikut"
+      hapus_permintaan
+    end
+  end
+
+  test "expire mengubah permintaan approved yang terlambat menjadi expired dan mengisi resolved_at" do
+    permintaan = buat_disetujui_pada_awal
+    sekarang   = permintaan.ship_back_deadline + 1.hour
+
+    travel_to(sekarang) { assert permintaan.expire, permintaan.errors.full_messages.to_sentence }
+
+    permintaan.reload
+    assert permintaan.expired?
+    assert_equal sekarang, permintaan.resolved_at
+  end
+
+  test "expire sebelum batas waktu ditolak" do
+    permintaan = buat_disetujui_pada_awal
+
+    travel_to(permintaan.ship_back_deadline - 1.minute) do
+      assert_not permintaan.expire
+    end
+
+    assert_includes permintaan.errors[:base], "Batas kirim balik belum lewat."
+    assert permintaan.reload.approved?
+    assert_nil permintaan.resolved_at
+  end
+
+  test "expire tepat pada batas waktu ditolak" do
+    permintaan = buat_disetujui_pada_awal
+
+    travel_to(permintaan.ship_back_deadline) { assert_not permintaan.expire }
+
+    assert permintaan.reload.approved?
+  end
+
+  test "expire dari status selain approved ditolak" do
+    status_selain(:approved).each do |status|
+      permintaan = buat_permintaan(status: status)
+      permintaan.update_columns(ship_back_deadline: 1.day.ago) # batas lewat: yang menolak harus status, bukan waktu
+
+      assert_not permintaan.expire, "expire harus false untuk #{status}"
+
+      assert_includes permintaan.errors[:base], "Permintaan ini sudah diproses."
+      assert_equal status.to_s, permintaan.reload.status
+      hapus_permintaan
+    end
+  end
+
+  test "expire tidak mengisi catatan, tidak membuat refund, dan tidak mengubah stok atau status pesanan" do
+    permintaan = buat_disetujui_pada_awal
+
+    assert_no_difference -> { Refund.count } do
+      travel_to(permintaan.ship_back_deadline + 1.hour) { permintaan.expire }
+    end
+
+    assert_nil permintaan.reload.admin_note
+    assert_nil permintaan.refund_id
+    assert_equal 3, @produk.reload.stock
+    assert @order.reload.completed?
+  end
+
+  test "objek basi: job tidak bisa meng-expire permintaan yang baru dikirim balik" do
+    permintaan = buat_disetujui_pada_awal
+    basi = ReturnRequest.find(permintaan.id)
+
+    travel_to(permintaan.ship_back_deadline - 1.minute) do
+      assert permintaan.ship_back(courier: "JNE", tracking_number: "RESI1")
+    end
+
+    travel_to(permintaan.ship_back_deadline + 1.hour) do
+      assert_not basi.expire, "objek basi masih mengira statusnya approved"
+    end
+
+    assert permintaan.reload.shipped_back?
+    assert_nil permintaan.resolved_at
+  end
+
+  test "objek basi: resi sesudah permintaan kedaluwarsa ditolak" do
+    permintaan = buat_disetujui_pada_awal
+    basi = ReturnRequest.find(permintaan.id)
+
+    travel_to(permintaan.ship_back_deadline + 1.hour) { permintaan.expire }
+
+    travel_to(permintaan.ship_back_deadline - 1.minute) do
+      assert_not basi.ship_back(courier: "JNE", tracking_number: "RESI1")
+    end
+
+    assert permintaan.reload.expired?
+    assert_nil permintaan.return_tracking_number
+  end
+
+  test "dari expired tidak ada transisi keluar" do
+    permintaan = buat_disetujui_pada_awal
+    travel_to(permintaan.ship_back_deadline + 1.hour) { permintaan.expire }
+    permintaan.reload
+
+    assert_not permintaan.cancel
+    assert_not permintaan.approve
+    assert_not permintaan.reject(admin_note: "x")
+    assert_not permintaan.ship_back(courier: "JNE", tracking_number: "R1")
+    assert_not permintaan.accept(admin_note: "x")
+    assert_not permintaan.reject_item(admin_note: "x")
+    assert_not permintaan.mark_not_received(admin_note: "x")
+    assert_not permintaan.expire
+
+    assert permintaan.reload.expired?
+  end
+
+  test "pesanan dengan permintaan expired tidak bisa diajukan retur lagi" do
+    permintaan = buat_disetujui_pada_awal
+    travel_to(permintaan.ship_back_deadline + 1.hour) { permintaan.expire }
+
+    assert_equal "Pesanan ini sudah punya permintaan pengembalian.", @order.reload.return_blocker
+  end
+
+  # ---- menunggu_admin (tahap 6, Task 2) ----
+
+  test "menunggu_admin memuat requested dan shipped_back saja" do
+    ReturnRequest.statuses.each_key do |status|
+      permintaan = buat_permintaan(status: status.to_sym)
+
+      if %w[requested shipped_back].include?(status)
+        assert_includes ReturnRequest.menunggu_admin, permintaan, "#{status} menunggu admin"
+      else
+        assert_not_includes ReturnRequest.menunggu_admin, permintaan, "#{status} tidak menunggu admin"
+      end
+      hapus_permintaan
+    end
+  end
 end

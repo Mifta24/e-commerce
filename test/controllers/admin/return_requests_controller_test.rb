@@ -303,4 +303,195 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   def hapus_retur
     ReturnRequest.where(order: @order).delete_all
   end
+
+  # ---- daftar permintaan retur (tahap 6, Task 2) ----
+
+  # satu permintaan per status; @retur (requested) sudah ada dari setup
+  def siapkan_satu_per_status
+    daftar = { "requested" => [ @order, @retur ] }
+    (ReturnRequest.statuses.keys - [ "requested" ]).each do |status|
+      pesanan = buat_pesanan_selesai
+      daftar[status] = [ pesanan, buat_permintaan_retur(pesanan, status: status.to_sym) ]
+    end
+    daftar
+  end
+
+  def tautan_pesanan(pesanan) = admin_order_path(pesanan)
+
+  def ada_tautan_pesanan?(pesanan)
+    css_select("a[href='#{tautan_pesanan(pesanan)}']").any?
+  end
+
+  def baris_status
+    css_select("tbody .badge").map { |badge| badge.text.strip }
+  end
+
+  test "admin melihat daftar semua permintaan retur" do
+    daftar = siapkan_satu_per_status
+
+    get admin_return_requests_path
+
+    assert_response :success
+    assert_select "h1", text: /Permintaan Retur/
+    daftar.each do |status, (pesanan, _)|
+      assert ada_tautan_pesanan?(pesanan), "permintaan #{status} harus ada di daftar"
+    end
+    assert_select "body", text: /Budi/
+    assert_select "body", text: /Barang rusak/
+
+    # setiap baris punya tautan "Lihat" ke halaman pesanannya
+    tujuan_lihat = css_select("a").select { |a| a.text.strip == "Lihat" }.map { |a| a["href"] }.sort
+    assert_equal daftar.values.map { |(pesanan, _)| tautan_pesanan(pesanan) }.sort, tujuan_lihat
+  end
+
+  test "filter status hanya menampilkan permintaan berstatus itu" do
+    daftar = siapkan_satu_per_status
+
+    daftar.each_key do |status|
+      get admin_return_requests_path(status: status)
+
+      assert_response :success
+      daftar.each do |lain, (pesanan, _)|
+        if lain == status
+          assert ada_tautan_pesanan?(pesanan), "filter #{status} harus memuat permintaan #{lain}"
+        else
+          assert_not ada_tautan_pesanan?(pesanan), "filter #{status} tidak boleh memuat permintaan #{lain}"
+        end
+      end
+    end
+  end
+
+  test "baris pada filter memakai badge status yang sesuai" do
+    siapkan_satu_per_status
+    pesanan = buat_pesanan_selesai
+    buat_permintaan_retur(pesanan, status: :approved) # dua permintaan approved
+
+    get admin_return_requests_path(status: "approved")
+
+    assert_equal [ "Disetujui", "Disetujui" ], baris_status
+  end
+
+  test "ada tautan filter untuk semua status" do
+    get admin_return_requests_path
+
+    ReturnRequest.statuses.each_key do |status|
+      assert css_select("a[href*='status=#{status}']").any?, "tautan filter #{status} harus ada"
+    end
+  end
+
+  test "filter yang tidak dikenal diabaikan dan menampilkan semua tanpa error" do
+    daftar = siapkan_satu_per_status
+
+    [ { status: "ngawur" }, { status: [ "x" ] }, { status: { foo: "bar" } }, { status: "" } ].each do |param|
+      get admin_return_requests_path(param)
+
+      assert_response :success, "param #{param.inspect}"
+      daftar.each_value { |(pesanan, _)| assert ada_tautan_pesanan?(pesanan) }
+    end
+  end
+
+  test "halaman yang tidak masuk akal tidak membuat error" do
+    [ "abc", "-5", "0", "99999" ].each do |halaman|
+      get admin_return_requests_path(page: halaman)
+
+      assert_response :success, "page=#{halaman}"
+    end
+  end
+
+  test "urutan terbaru dulu" do
+    lama = buat_pesanan_selesai
+    buat_permintaan_retur(lama).update_columns(created_at: 3.days.ago)
+    baru = buat_pesanan_selesai
+    buat_permintaan_retur(baru)
+
+    get admin_return_requests_path
+
+    assert response.body.index(tautan_pesanan(baru)) < response.body.index(tautan_pesanan(lama)),
+           "permintaan terbaru harus tampil sebelum yang lama"
+  end
+
+  test "paginasi 20 per halaman" do
+    20.times { buat_permintaan_retur(buat_pesanan_selesai) } # ditambah @retur: total 21
+
+    get admin_return_requests_path
+    halaman_1 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
+
+    get admin_return_requests_path(page: 2)
+    halaman_2 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
+
+    assert_equal 20, halaman_1
+    assert_equal 1, halaman_2
+  end
+
+  test "daftar kosong menampilkan keterangan" do
+    hapus_retur
+
+    get admin_return_requests_path
+
+    assert_response :success
+    assert_match(/Belum ada permintaan retur\./, response.body)
+  end
+
+  test "catatan internal tidak tampil di daftar" do
+    @retur.update_columns(internal_note: "RAHASIA-DAFTAR")
+
+    get admin_return_requests_path
+
+    assert_response :success
+    assert_no_match(/RAHASIA-DAFTAR/, response.body)
+  end
+
+  test "pelanggan biasa dialihkan dari daftar retur" do
+    sign_out
+    sign_in_as @user
+
+    get admin_return_requests_path
+
+    assert_redirected_to root_path
+  end
+
+  test "daftar retur tanpa login diarahkan ke halaman login" do
+    sign_out
+
+    get admin_return_requests_path
+
+    assert_redirected_to new_session_path
+  end
+
+  # ---- sidebar ----
+
+  def tautan_retur_sidebar
+    css_select("nav.admin-nav a").find { |a| a.text.include?("Retur") }
+  end
+
+  test "sidebar menampilkan tautan Retur dengan jumlah yang menunggu tindakan" do
+    buat_permintaan_retur(buat_pesanan_selesai)                         # requested (2 dengan @retur)
+    buat_permintaan_retur(buat_pesanan_selesai, status: :shipped_back)  # menunggu admin
+    buat_permintaan_retur(buat_pesanan_selesai, status: :approved)      # menunggu pelanggan: tidak dihitung
+    buat_permintaan_retur(buat_pesanan_selesai, status: :accepted)      # selesai: tidak dihitung
+
+    get admin_root_path
+
+    tautan = tautan_retur_sidebar
+    assert_not_nil tautan, "tautan Retur harus ada di sidebar"
+    assert_equal admin_return_requests_path, tautan["href"]
+    assert_equal "3", tautan.at_css(".badge")&.text&.strip
+  end
+
+  test "tanpa permintaan yang menunggu, lencana tidak tampil tapi tautan tetap ada" do
+    @retur.update_columns(status: ReturnRequest.statuses[:accepted])
+
+    get admin_root_path
+
+    tautan = tautan_retur_sidebar
+    assert_not_nil tautan
+    assert_nil tautan.at_css(".badge")
+  end
+
+  test "tautan Retur aktif di halaman daftar" do
+    get admin_return_requests_path
+
+    aktif = css_select("nav.admin-nav a.active").map { |a| a.text.strip }
+    assert aktif.any? { |teks| teks.include?("Retur") }, "tautan Retur harus aktif, aktif sekarang: #{aktif.inspect}"
+  end
 end

@@ -78,10 +78,9 @@ Rails.application.routes.draw do
         patch :confirm
         patch :reject
       end
-     
     end
 
-     resources :return_requests, only: [] do
+     resources :return_requests, only: :index do
        member do
           patch :approve
           patch :reject

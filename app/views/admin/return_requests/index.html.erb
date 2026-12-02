@@ -1,0 +1,49 @@
+<% content_for :title, "Permintaan Retur | E Commerce" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Admin · <%= @return_requests.total_count %> permintaan</p>
+    <h1 class="section-title"><strong>Permintaan Retur</strong></h1>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <%= link_to "Semua", admin_return_requests_path, class: "filter-pill #{'active' if @status.blank?}" %>
+  <% ReturnRequest.statuses.each_key do |status| %>
+    <%= link_to ReturnRequestsHelper::RETURN_STATUS.fetch(status)[:label], admin_return_requests_path(status: status),
+          class: "filter-pill #{'active' if @status == status}" %>
+  <% end %>
+</div>
+
+<% if @return_requests.any? %>
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>No.</th>
+        <th>Pesanan</th>
+        <th>Pelanggan</th>
+        <th>Alasan</th>
+        <th>Status</th>
+        <th>Diajukan</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @return_requests.each do |retur| %>
+        <tr>
+          <td>#<%= retur.id %></td>
+          <td><%= link_to "##{retur.order_id}", admin_order_path(retur.order) %></td>
+          <td><%= retur.user.name %></td>
+          <td><%= retur.reason %></td>
+          <td><%= return_request_status_badge(retur) %></td>
+          <td><%= retur.created_at.strftime("%d-%m-%Y %H:%M") %></td>
+          <td class="text-end"><%= link_to "Lihat", admin_order_path(retur.order) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="text-center text-body-secondary py-5">Belum ada permintaan retur.</p>
+<% end %>
+
+<%= paginate @return_requests %>

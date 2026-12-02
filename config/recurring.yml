@@ -22,4 +22,8 @@ production:
   auto_complete_shipped_orders:
     class: AutoCompleteShippedOrdersJob
     schedule: every hour
+    # tiap jam, ubah permintaan retur yang disetujui tapi tidak dikirim balik sebelum batas waktu menjadi kedaluwarsa
+  expire_return_requests:
+    class: ExpireReturnRequestsJob
+    schedule: every hour
 

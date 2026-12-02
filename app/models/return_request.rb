@@ -9,6 +9,12 @@ class ReturnRequest < ApplicationRecord
   enum :status, { requested: 0, approved: 1, shipped_back: 2, accepted: 3, rejected: 4,
                   item_rejected: 5, expired: 6, canceled: 7, not_received: 8 }
 
+  # Scope untuk mengambil semua permintaan retur yang bisa kedaluwarsa
+  scope :expirable, -> { approved.where(ship_back_deadline: ...Time.current) }
+
+  # dua status yang menunggu keputusan admin
+  scope :menunggu_admin, -> { where(status: %i[requested shipped_back]) }
+
   validates :reason, inclusion: { in: REASONS }
   validates :description, presence: true, if: -> { reason == "Lainnya" }
   validate :photos_must_be_valid
@@ -17,48 +23,48 @@ class ReturnRequest < ApplicationRecord
 
 
   # requested -> approved
-def approve(admin_note: nil, internal_note: nil)
-  transisi(dari: %i[requested]) do
-    sekarang = Time.current
-    update!(status: :approved, approved_at: sekarang,
-            ship_back_deadline: sekarang + Rails.configuration.x.returns.ship_back_days.days,
-            admin_note: admin_note.to_s.strip.presence, internal_note: internal_note.to_s.strip.presence)
-  end
-end
-
-# requested -> rejected; catatan untuk pelanggan wajib
-def reject(admin_note:, internal_note: nil)
-  catatan = admin_note.to_s.strip
-  if catatan.blank?
-    errors.add(:admin_note, "wajib diisi saat menolak")
-    return false
+  def approve(admin_note: nil, internal_note: nil)
+    transisi(dari: %i[requested]) do
+      sekarang = Time.current
+      update!(status: :approved, approved_at: sekarang,
+              ship_back_deadline: sekarang + Rails.configuration.x.returns.ship_back_days.days,
+              admin_note: admin_note.to_s.strip.presence, internal_note: internal_note.to_s.strip.presence)
+    end
   end
 
-  transisi(dari: %i[requested]) do
-    update!(status: :rejected, admin_note: catatan, internal_note: internal_note.to_s.strip.presence, resolved_at: Time.current)
-  end
-end
-
-# requested / approved -> canceled
-def cancel
-  transisi(dari: %i[requested approved]) { update!(status: :canceled, resolved_at: Time.current) }
-end
-
-# approved -> shipped_back
-def ship_back(courier:, tracking_number:)
-  resi = tracking_number.to_s.strip
-  errors.add(:return_courier, "tidak valid") unless Order::COURIERS.include?(courier)
-  errors.add(:return_tracking_number, "wajib diisi") if resi.blank?
-  return false if errors.any?
-
-  transisi(dari: %i[approved]) do
-    if ship_back_deadline < Time.current
-      errors.add(:base, "Batas pengiriman barang sudah lewat.")
-      next false
+  # requested -> rejected; catatan untuk pelanggan wajib
+  def reject(admin_note:, internal_note: nil)
+    catatan = admin_note.to_s.strip
+    if catatan.blank?
+      errors.add(:admin_note, "wajib diisi saat menolak")
+      return false
     end
 
-    update!(status: :shipped_back, shipped_back_at: Time.current, return_courier: courier, return_tracking_number: resi)
+    transisi(dari: %i[requested]) do
+      update!(status: :rejected, admin_note: catatan, internal_note: internal_note.to_s.strip.presence, resolved_at: Time.current)
     end
+  end
+
+  # requested / approved -> canceled
+  def cancel
+    transisi(dari: %i[requested approved]) { update!(status: :canceled, resolved_at: Time.current) }
+  end
+
+  # approved -> shipped_back
+  def ship_back(courier:, tracking_number:)
+    resi = tracking_number.to_s.strip
+    errors.add(:return_courier, "tidak valid") unless Order::COURIERS.include?(courier)
+    errors.add(:return_tracking_number, "wajib diisi") if resi.blank?
+    return false if errors.any?
+
+    transisi(dari: %i[approved]) do
+      if ship_back_deadline < Time.current
+        errors.add(:base, "Batas pengiriman barang sudah lewat.")
+        next false
+      end
+
+      update!(status: :shipped_back, shipped_back_at: Time.current, return_courier: courier, return_tracking_number: resi)
+      end
   end
 
 
@@ -112,6 +118,19 @@ def ship_back(courier:, tracking_number:)
               admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
     end
   end
+
+  # approved -> expired: barang tidak dikirim balik sampai batas waktu
+  def expire
+    transisi(dari: %i[approved]) do
+      unless ship_back_deadline < Time.current
+        errors.add(:base, "Batas kirim balik belum lewat.")
+        next false
+      end
+
+      update!(status: :expired, resolved_at: Time.current)
+    end
+  end
+
   private
 
   # validasi bahwa catatan pemeriksaan wajib diisi untuk keputusan pemeriksaan (accept, reject_item, not_received)
