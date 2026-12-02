@@ -12,4 +12,6 @@
   <%= admin_nav_link "Lihat toko", "shop", root_path, aktif: false %>
   <%= admin_nav_link "Diskusi", "chat-dots", admin_comments_path,
       aktif: controller_path == "admin/comments" %>
+      <%= admin_nav_link "Retur", "arrow-return-left", admin_return_requests_path,
+      aktif: controller_path == "admin/return_requests", badge: ReturnRequest.menunggu_admin.count %>
 </nav>

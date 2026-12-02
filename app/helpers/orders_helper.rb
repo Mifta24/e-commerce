@@ -11,7 +11,11 @@ module OrdersHelper
   PAYMENT_STATUS = {
     "submitted" => { label: "Menunggu verifikasi", color: "warning" },
     "confirmed" => { label: "Dikonfirmasi",        color: "success" },
-    "rejected"  => { label: "Ditolak",             color: "danger" }
+    "rejected"  => { label: "Ditolak",             color: "danger" },
+    "waiting"  => { label: "Menunggu pembayaran", color: "warning" },
+    "failed"   => { label: "Gagal",               color: "danger" },
+    "expired"  => { label: "Kedaluwarsa",         color: "secondary" },
+    "canceled" => { label: "Dibatalkan",          color: "secondary" }
   }.freeze
 
   def order_status_label(status)
@@ -35,5 +39,4 @@ module OrdersHelper
     style = ORDER_STATUS.fetch(order.status)
     tag.span(style[:label], class: "badge text-bg-#{style[:color]}")
   end
-
 end

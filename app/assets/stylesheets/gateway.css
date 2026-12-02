@@ -1,0 +1,55 @@
+/* Halaman bayar gateway tiruan (PayTiruan). Sengaja terpisah dari tema toko: ini "milik penyedia pembayaran". */
+.gw-body { background: #f1f2f7; min-height: 100vh; font-family: "Inter", system-ui, sans-serif; color: var(--ink); }
+.gw-wrap { max-width: 30rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+
+.gw-brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.gw-logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
+.gw-logo .bi { color: #2f6fed; }
+.gw-badge { font-size: .7rem; font-weight: 600; padding: .2rem .65rem; border-radius: 999px; background: var(--pastel-yellow); }
+
+.gw-card { background: #fff; border-radius: 1.25rem; box-shadow: 0 8px 30px rgba(20, 20, 43, .08); overflow: hidden; }
+.gw-summary { padding: 1.5rem 1.5rem 1.25rem; background: linear-gradient(135deg, #14142b, #2a2a4a); color: #fff; }
+.gw-label { margin: 0; font-size: .85rem; opacity: .75; }
+.gw-amount { margin: .25rem 0 .5rem; font-size: 2rem; font-weight: 700; letter-spacing: -.03em; }
+.gw-invoice { margin: 0; font-size: .8rem; opacity: .75; }
+.gw-invoice code { color: #fff; background: rgba(255, 255, 255, .12); padding: .1rem .4rem; border-radius: .4rem; }
+
+.gw-form { padding: 1.25rem 1.5rem 0; }
+.gw-section { font-size: .8rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; margin-bottom: .75rem; }
+
+.gw-method { display: block; border: 1.5px solid var(--line); border-radius: 1rem; margin-bottom: .6rem; cursor: pointer; transition: border-color .15s, background .15s; }
+.gw-method:hover { border-color: #c9c9d6; }
+.gw-method input { position: absolute; opacity: 0; pointer-events: none; }
+.gw-method-head { display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; }
+.gw-method-head > .bi { font-size: 1.35rem; width: 1.75rem; text-align: center; }
+.gw-method-name { flex: 1; font-weight: 600; font-size: .95rem; line-height: 1.2; }
+.gw-method-name small { display: block; font-weight: 400; font-size: .75rem; color: var(--ink-soft); margin-top: .15rem; }
+.gw-radio { width: 1.15rem; height: 1.15rem; border: 2px solid #c9c9d6; border-radius: 50%; position: relative; }
+.gw-method-detail { display: none; padding: 0 1rem 1rem 3.6rem; font-size: .8rem; color: var(--ink-soft); }
+.gw-method:has(input:checked) { border-color: var(--ink); background: #fafafd; }
+.gw-method:has(input:checked) .gw-radio { border-color: var(--ink); }
+.gw-method:has(input:checked) .gw-radio::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--ink); }
+.gw-method:has(input:checked) .gw-method-detail { display: block; }
+.gw-method:has(input:focus-visible) { box-shadow: 0 0 0 .2rem rgba(20, 20, 43, .15); }
+
+.gw-detail-label { display: block; font-size: .72rem; margin-bottom: .2rem; }
+.gw-va { display: block; font-size: 1.1rem; font-weight: 600; letter-spacing: .06em; color: var(--ink); font-variant-numeric: tabular-nums; margin-bottom: .4rem; }
+.gw-detail-hint { display: block; line-height: 1.45; }
+.gw-qr { display: grid; place-items: center; width: 7.5rem; height: 7.5rem; margin-bottom: .6rem; border: 1.5px dashed #c9c9d6; border-radius: .75rem; font-size: 4.5rem; color: var(--ink); background: #fff; }
+
+.gw-pay { display: block; width: 100%; margin: 1.25rem 0 0; padding: .9rem; border: 0; border-radius: 999px; background: #2f6fed; color: #fff; font-weight: 600; font-size: 1rem; transition: background .15s; }
+.gw-pay:hover { background: #2559c4; }
+.gw-pay:focus-visible { outline: 0; box-shadow: 0 0 0 .25rem rgba(47, 111, 237, .35); }
+
+.gw-result { text-align: center; padding: 2.5rem 1.5rem 1.5rem; }
+.gw-result .bi { font-size: 3.5rem; }
+.gw-result h1 { font-size: 1.25rem; font-weight: 700; margin: .75rem 0 .35rem; }
+.gw-result p { color: var(--ink-soft); font-size: .9rem; margin: 0; }
+.gw-result--ok .bi { color: #1a9d5c; }
+.gw-result--bad .bi { color: #d92d20; }
+.gw-result--warn .bi { color: #d9a000; }
+
+.gw-back { display: block; text-align: center; padding: 1rem 1.5rem 1.4rem; font-size: .88rem; color: var(--ink-soft); text-decoration: none; }
+.gw-back:hover { color: var(--ink); text-decoration: underline; }
+
+.gw-footnote { margin-top: 1rem; text-align: center; font-size: .75rem; color: var(--ink-soft); }

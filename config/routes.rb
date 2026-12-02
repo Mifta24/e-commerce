@@ -9,8 +9,15 @@ Rails.application.routes.draw do
   resources :orders, only: %i[index show new create] do  
     member do
       patch :cancel
+      patch :receive
+    end
+   resource :return_request, only: %i[new create] do
+      patch :cancel
+      patch :ship_back
     end
     resources :payments, only: :create
+    resource :online_payment, only: :create
+    resource :invoice, only: :show
   end
   resource :profile, only: %i[show edit update]
   resource :password_change, only: %i[edit update]
@@ -27,6 +34,18 @@ Rails.application.routes.draw do
     end
 
     resource :registration, only: %i[new create]
+
+  # Callback dari gateway pembayaran (POST /webhooks/payments). Diamankan tanda tangan, bukan login.
+  namespace :webhooks do
+    resources :payments, only: :create
+  end
+
+  # Gateway pembayaran tiruan (hanya untuk belajar): tidak pernah terpasang di production.
+  if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
+    namespace :fake_gateway do
+      resources :charges, only: %i[show update], param: :external_id
+    end
+  end
     
 
   # Halaman admin: semua URL diawali /admin dan memakai controller di app/controllers/admin/
@@ -35,6 +54,12 @@ Rails.application.routes.draw do
     resources :categories, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail kategori
     resources :products, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail produk
     resources :customers, only: %i[index show]
+    resources :refunds, only: [] do
+      member do
+        patch :complete
+        post :retry
+      end
+    end
     resources :comments, only: :index do
       member do
         patch :hide
@@ -55,6 +80,16 @@ Rails.application.routes.draw do
         patch :reject
       end
     end
+
+     resources :return_requests, only: :index do
+       member do
+          patch :approve
+          patch :reject
+          patch :accept
+          patch :reject_item
+          patch :not_received
+        end
+      end
   end
 
 

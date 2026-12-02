@@ -18,4 +18,12 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+    # untuk auto complete shipped orders, misal jika auto_complete_days = 7, maka pesanan yang sudah dikirim lebih dari 7 hari akan otomatis diselesaikan
+  auto_complete_shipped_orders:
+    class: AutoCompleteShippedOrdersJob
+    schedule: every hour
+    # tiap jam, ubah permintaan retur yang disetujui tapi tidak dikirim balik sebelum batas waktu menjadi kedaluwarsa
+  expire_return_requests:
+    class: ExpireReturnRequestsJob
+    schedule: every hour
 

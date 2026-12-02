@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -105,6 +105,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
     t.index ["user_id"], name: "index_conversations_on_user_id", unique: true
   end
 
+  create_table "fake_gateway_charges", force: :cascade do |t|
+    t.string "external_id", null: false
+    t.integer "amount", null: false
+    t.integer "status", default: 0, null: false
+    t.string "return_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_fake_gateway_charges_on_external_id", unique: true
+  end
+
   create_table "favorites", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "product_id", null: false
@@ -157,6 +167,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
     t.string "courier"
     t.string "tracking_number"
     t.datetime "shipped_at"
+    t.datetime "completed_at"
+    t.string "invoice_number"
+    t.index ["invoice_number"], name: "index_orders_on_invoice_number", unique: true
     t.index ["user_id"], name: "index_orders_on_user_id"
     t.check_constraint "total >= 0", name: "orders_total_non_negative"
   end
@@ -164,15 +177,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
   create_table "payments", force: :cascade do |t|
     t.bigint "order_id", null: false
     t.integer "amount", null: false
-    t.string "sender_name", null: false
-    t.string "sender_bank", null: false
+    t.string "sender_name"
+    t.string "sender_bank"
     t.integer "status", default: 0, null: false
     t.text "note"
     t.datetime "reviewed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "channel", default: 0, null: false
+    t.string "external_id"
+    t.string "pay_url"
+    t.string "failure_reason"
+    t.datetime "paid_at"
+    t.index ["external_id"], name: "index_payments_on_external_id", unique: true, where: "(external_id IS NOT NULL)"
     t.index ["order_id"], name: "index_payments_on_order_id"
-    t.index ["order_id"], name: "index_payments_one_active_per_order", unique: true, where: "(status = ANY (ARRAY[0, 1]))"
+    t.index ["order_id"], name: "index_payments_one_active_per_order", unique: true, where: "(status = ANY (ARRAY[0, 1, 3]))"
     t.check_constraint "amount >= 0", name: "payments_amount_not_negative"
   end
 
@@ -200,6 +219,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
     t.index ["user_id"], name: "index_ratings_on_user_id"
   end
 
+  create_table "refunds", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "payment_id", null: false
+    t.integer "amount", null: false
+    t.integer "status", default: 0, null: false
+    t.string "reason"
+    t.text "note"
+    t.string "external_id"
+    t.datetime "submitted_at"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_refunds_on_external_id", unique: true, where: "(external_id IS NOT NULL)"
+    t.index ["order_id"], name: "index_refunds_on_order_id"
+    t.index ["payment_id"], name: "index_refunds_on_payment_id"
+    t.index ["payment_id"], name: "index_refunds_one_active_per_payment", unique: true, where: "(status = ANY (ARRAY[0, 1]))"
+  end
+
+  create_table "return_requests", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "status", default: 0, null: false
+    t.string "reason", null: false
+    t.text "description"
+    t.text "admin_note"
+    t.text "internal_note"
+    t.string "return_courier"
+    t.string "return_tracking_number"
+    t.datetime "approved_at"
+    t.datetime "ship_back_deadline"
+    t.datetime "shipped_back_at"
+    t.datetime "received_at"
+    t.datetime "resolved_at"
+    t.bigint "refund_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_return_requests_on_order_id"
+    t.index ["order_id"], name: "index_return_requests_one_open_per_order", unique: true, where: "(status <> 7)"
+    t.index ["refund_id"], name: "index_return_requests_on_refund_id"
+    t.index ["user_id"], name: "index_return_requests_on_user_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -218,6 +279,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
     t.integer "role", default: 0, null: false
     t.string "phone"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
+  create_table "webhook_events", force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.string "payment_external_id"
+    t.text "payload"
+    t.integer "outcome"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["payment_external_id"], name: "index_webhook_events_on_payment_external_id"
+    t.index ["provider", "event_id"], name: "index_webhook_events_on_provider_and_event_id", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -241,5 +316,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100100) do
   add_foreign_key "products", "categories"
   add_foreign_key "ratings", "products"
   add_foreign_key "ratings", "users"
+  add_foreign_key "refunds", "orders"
+  add_foreign_key "refunds", "payments"
+  add_foreign_key "return_requests", "orders"
+  add_foreign_key "return_requests", "refunds"
+  add_foreign_key "return_requests", "users"
   add_foreign_key "sessions", "users"
 end
