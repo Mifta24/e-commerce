@@ -68,6 +68,12 @@ class Order < ApplicationRecord
   }
 
   validates :recipient_name, :phone, :street, :city, :province, :postal_code, presence: true
+  validates :invoice_number, uniqueness: true, allow_nil: true
+
+  # Nomor invoice diberikan sekali, saat pesanan pertama kali berstatus paid, lewat jalur mana pun
+  # (konfirmasi admin, webhook gateway, dst). Setelah itu tidak berubah lagi, termasuk bila pesanan dibatalkan.
+  # after_save, bukan before_save: nomornya memakai id, yang baru ada setelah pesanan baru pertama kali disimpan.
+  after_save :assign_invoice_number, if: -> { paid? && invoice_number.blank? }
   # hanya diperiksa saat admin menandai pesanan dikirim (save dengan context: :ship)
   validate :shipping_info_present, on: :ship
 
@@ -234,7 +240,15 @@ end
     end
   end
 
+  # Invoice hanya ada untuk pesanan yang pernah dibayar. Pesanan pending hanya punya "ringkasan pesanan".
+  def invoiced? = invoice_number.present?
+
   private
+
+  # Format: INV/20261202/000123 (tanggal dibayar zona Jakarta + id pesanan, jadi unik tanpa penghitung terpisah)
+  def assign_invoice_number
+    update_column(:invoice_number, format("INV/%s/%06d", Time.current.strftime("%Y%m%d"), id))
+  end
 
   # Dipakai di callback complete
   def finish_shipped

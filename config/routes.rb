@@ -17,6 +17,7 @@ Rails.application.routes.draw do
     end
     resources :payments, only: :create
     resource :online_payment, only: :create
+    resource :invoice, only: :show
   end
   resource :profile, only: %i[show edit update]
   resource :password_change, only: %i[edit update]

@@ -10,6 +10,13 @@
   <div class="fs-5"><%= order_status_badge(@order) %></div>
 </div>
 
+<% if @order.invoiced? %>
+  <p class="mb-4">
+    <span class="text-body-secondary small">Invoice <%= @order.invoice_number %></span> &middot;
+    <%= link_to "Lihat / cetak invoice", order_invoice_path(@order), class: "btn-text" %>
+  </p>
+<% end %>
+
 <% if @order.shipped_at %>
   <div class="form-card mb-4">
     <h2 class="h5">Pengiriman</h2>
