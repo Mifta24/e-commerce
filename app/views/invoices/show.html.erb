@@ -16,6 +16,17 @@
     </div>
   </div>
 
+  <div class="mb-4">
+    <% if @order.canceled? %>
+      <span class="badge text-bg-secondary fs-6">Dibatalkan</span>
+    <% elsif @order.pending? %>
+      <span class="badge text-bg-warning fs-6">Belum dibayar</span>
+      <div class="small text-body-secondary mt-1">Bayar sebelum <%= @order.payment_deadline.strftime("%d-%m-%Y %H:%M") %></div>
+    <% else %>
+      <span class="badge text-bg-success fs-6">Lunas</span>
+    <% end %>
+  </div>
+
   <% if @order.canceled? %>
     <div class="alert alert-secondary">Pesanan ini sudah dibatalkan<%= "; dana dikembalikan atau sedang diproses." if @order.refunds.any? %></div>
   <% end %>
