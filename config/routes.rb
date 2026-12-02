@@ -82,9 +82,12 @@ Rails.application.routes.draw do
     end
 
      resources :return_requests, only: [] do
-        member do
+       member do
           patch :approve
           patch :reject
+          patch :accept
+          patch :reject_item
+          patch :not_received
         end
       end
   end

@@ -394,4 +394,64 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_not ada_form_resi?(selesai)
     assert_not ada_tombol_batal_retur?(selesai)
   end
+
+  # ---- status akhir pemeriksaan di halaman pelanggan (retur tahap 5) ----
+
+  def pastikan_tanpa_aksi_pelanggan(pesanan)
+    assert_not ada_tombol_batal_retur?(pesanan), "tombol Batalkan permintaan tidak boleh ada"
+    assert_not ada_form_resi?(pesanan), "form resi tidak boleh ada"
+    assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+  end
+
+  test "barang layak: pelanggan melihat dana dikembalikan, catatan toko, dan bagian Pengembalian dana" do
+    pesanan = buat_pesanan_selesai
+    buat_retur_dikirim_balik(pesanan).accept(admin_note: "Barang dalam kondisi baik")
+
+    get order_path(pesanan)
+
+    assert_select "body", text: /Barang diterima\. Dana dikembalikan lewat refund\./
+    assert_select "body", text: /Catatan toko/
+    assert_select "body", text: /Barang dalam kondisi baik/
+    assert_select "h2", text: /Pengembalian dana/
+    pastikan_tanpa_aksi_pelanggan(pesanan)
+  end
+
+  test "barang tidak layak: pelanggan diberi tahu barang diperiksa dan tidak layak, bukan tidak sampai" do
+    pesanan = buat_pesanan_selesai
+    buat_retur_dikirim_balik(pesanan).reject_item(admin_note: "Layar retak karena jatuh")
+
+    get order_path(pesanan)
+
+    assert_select "body", text: /Barang sudah diperiksa dan dinyatakan tidak layak\./
+    assert_select "body", text: /Layar retak karena jatuh/
+    assert_no_match(/tidak sampai/i, response.body)
+    assert_no_match(/Dana dikembalikan/, response.body)
+    pastikan_tanpa_aksi_pelanggan(pesanan)
+  end
+
+  test "barang tidak sampai: pelanggan diberi tahu paket tidak tiba, tanpa kata diperiksa atau tidak layak" do
+    pesanan = buat_pesanan_selesai
+    buat_retur_dikirim_balik(pesanan).mark_not_received(admin_note: "Paket tidak pernah tiba di gudang")
+
+    get order_path(pesanan)
+
+    assert_select "body", text: /Barang tidak sampai ke toko\./
+    assert_select "body", text: /Paket tidak pernah tiba di gudang/
+    assert_no_match(/diperiksa/i, response.body)
+    assert_no_match(/tidak layak/i, response.body)
+    assert_no_match(/Dana dikembalikan/, response.body)
+    pastikan_tanpa_aksi_pelanggan(pesanan)
+  end
+
+  test "catatan internal tidak bocor pada ketiga status akhir pemeriksaan" do
+    { accept: "RAHASIA-LAYAK", reject_item: "RAHASIA-TIDAK-LAYAK", mark_not_received: "RAHASIA-TIDAK-SAMPAI" }.each do |keputusan, rahasia|
+      pesanan = buat_pesanan_selesai
+      buat_retur_dikirim_balik(pesanan).public_send(keputusan, admin_note: "Catatan untuk pelanggan", internal_note: rahasia)
+
+      get order_path(pesanan)
+
+      assert_response :success
+      assert_no_match(/#{rahasia}/, response.body, "catatan internal #{keputusan} bocor")
+    end
+  end
 end

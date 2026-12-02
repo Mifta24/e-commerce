@@ -9,6 +9,12 @@
   <p class="mb-1">Kurir <%= return_request.return_courier %>, resi <%= return_request.return_tracking_number %></p>
 <% elsif return_request.rejected? %>
   <p class="mb-1"><strong>Permintaan ditolak.</strong></p>
+  <% elsif return_request.accepted? %>
+  <p class="mb-1"><strong>Barang diterima. Dana dikembalikan lewat refund.</strong></p>
+<% elsif return_request.item_rejected? %>
+  <p class="mb-1"><strong>Barang sudah diperiksa dan dinyatakan tidak layak.</strong></p>
+<% elsif return_request.not_received? %>
+  <p class="mb-1"><strong>Barang tidak sampai ke toko.</strong></p>
 <% end %>
 <% if return_request.admin_note.present? %>
   <p class="mb-1">Catatan toko: <%= return_request.admin_note %></p>

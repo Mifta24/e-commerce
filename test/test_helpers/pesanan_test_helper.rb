@@ -35,4 +35,12 @@ module PesananTestHelper
     pembayaran = pesanan.payments.confirmed.first or raise "pesanan tidak punya pembayaran confirmed"
     Refund.request!(payment: pembayaran, reason: "Uji").tap { |refund| refund.update!(status: status) unless status == :requested }
   end
+
+  # permintaan retur yang sudah disetujui dan resi pengiriman baliknya sudah diisi (status shipped_back)
+  def buat_retur_dikirim_balik(pesanan, kurir: "SiCepat", resi: "SCP12345")
+    buat_permintaan_retur(pesanan).tap do |retur|
+      retur.approve
+      retur.ship_back(courier: kurir, tracking_number: resi)
+    end
+  end
 end

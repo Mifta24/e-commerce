@@ -153,4 +153,53 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: /Retur/
     assert_select "body", text: /Dibatalkan/
   end
+
+  # ---- pemeriksaan barang di halaman admin (tahap 5) ----
+
+  def siapkan_retur_dikirim
+    pesanan = buat_pesanan_selesai(user: @user, produk: @produk)
+    [ pesanan, buat_retur_dikirim_balik(pesanan) ]
+  end
+
+  def path_pemeriksaan(retur)
+    [ accept_admin_return_request_path(retur), reject_item_admin_return_request_path(retur), not_received_admin_return_request_path(retur) ]
+  end
+
+  test "permintaan shipped_back menampilkan kurir, resi, dan tiga tombol pemeriksaan" do
+    pesanan, retur = siapkan_retur_dikirim
+
+    get admin_order_path(pesanan)
+
+    assert_response :success
+    assert_select "body", text: /SiCepat/
+    assert_select "body", text: /SCP12345/
+    path_pemeriksaan(retur).each { |path| assert ada_aksi?(path), "aksi #{path} harus ada" }
+    assert_select "textarea[name=admin_note], input[name=admin_note]"
+    assert_select "textarea[name=internal_note], input[name=internal_note]"
+  end
+
+  test "tombol pemeriksaan tidak muncul untuk status selain shipped_back" do
+    (ReturnRequest.statuses.keys - [ "shipped_back" ]).each do |status|
+      pesanan, retur = siapkan_retur(status: status.to_sym)
+
+      get admin_order_path(pesanan)
+
+      assert_response :success
+      path_pemeriksaan(retur).each { |path| assert_not ada_aksi?(path), "#{path} tidak boleh tampil untuk #{status}" }
+    end
+  end
+
+  test "kurir, resi, dan catatan tetap tampil setelah permintaan diputuskan" do
+    pesanan, retur = siapkan_retur_dikirim
+    retur.accept(admin_note: "Barang layak", internal_note: "Kondisi mulus")
+
+    get admin_order_path(pesanan)
+
+    assert_select "body", text: /SiCepat/
+    assert_select "body", text: /SCP12345/
+    assert_select "body", text: /Barang layak/
+    assert_select "body", text: /Kondisi mulus/
+    assert_select "body", text: /Diterima, dana dikembalikan/
+    path_pemeriksaan(retur).each { |path| assert_not ada_aksi?(path) }
+  end
 end

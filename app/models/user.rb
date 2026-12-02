@@ -10,7 +10,7 @@ class User < ApplicationRecord
   # menambahkan relasi many-to-many antara User dan Product melalui model Favorite. Dengan ini, kita bisa mengakses produk favorit pengguna melalui user.favorite_products
   has_many :favorite_products, through: :favorites, source: :product 
   has_many :return_requests, dependent: :restrict_with_error
-  
+
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :name, presence: true
   # validasi untuk memastikan bahwa password memiliki panjang minimal 6 karakter, tetapi hanya diterapkan saat membuat pengguna baru atau saat mengubah password. Jika password tidak diisi, validasi ini diabaikan.
@@ -20,6 +20,8 @@ class User < ApplicationRecord
 
   enum :role, { customer: 0, admin: 1 }
 
+  laku = Order.statuses.values_at(*Order::LAKU).join(",")
+  refund_aktif = Refund.statuses.values_at(*Order::REFUND_AKTIF).join(",")
   # true kalau user punya pesanan completed yang berisi produk ini
   def sudah_membeli?(product)
     orders.completed.joins(:order_items).exists?(order_items: { product_id: product.id })
@@ -42,7 +44,7 @@ class User < ApplicationRecord
       .group("users.id")
       .select("users.*",
         "COUNT (orders.id) AS jumlah_pesanan",
-        "COALESCE(SUM(orders.total) FILTER (WHERE orders.status IN (#{laku})), 0) AS total_belanja",
+        "COALESCE(SUM(orders.total) FILTER (WHERE orders.status IN (#{laku}) AND NOT EXISTS (SELECT 1 FROM refunds WHERE refunds.order_id = orders.id AND refunds.status IN (#{refund_aktif}))), 0) AS total_belanja",
         "MAX(orders.created_at) AS pesanan_terakhir"
       )
   }

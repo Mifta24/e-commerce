@@ -9,9 +9,11 @@ class Order < ApplicationRecord
   # konstanta untuk daftar kurir yang tersedia. Konstanta ini digunakan untuk membatasi pilihan kurir yang dapat dipilih saat mengirimkan pesanan. Dengan mendefinisikan daftar kurir sebagai konstanta, kita dapat dengan mudah mengelola dan memperbarui daftar kurir yang tersedia di seluruh aplikasi.
   COURIERS = [ "JNE", "J&T Express", "SiCepat", "AnterAja", "Pos Indonesia", "Ninja Xpress" ].freeze
 
+  # Pesanan yang uangnya sudah atau sedang dikembalikan. Refund failed belum mengeluarkan uang, jadi tidak ikut.
+  REFUND_AKTIF = %w[requested succeeded].freeze
   # Status pesanan yang dianggap penjualan: sudah dibayar
   LAKU = %w[paid shipped completed].freeze
-  scope :laku, -> { where(status: LAKU) }
+  scope :laku, -> { where(status: LAKU).where.not(id: Refund.where(status: REFUND_AKTIF).select(:order_id)) }
 
   # Pesanan dalam N hari terakhir, dihitung per tanggal kalender: hari ini + (N - 1) hari sebelumnya,
   # mulai pukul 00:00. Jadi periode 7 hari = tepat 7 batang di grafik.

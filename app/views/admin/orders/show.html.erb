@@ -166,6 +166,20 @@
         <p class="mb-1">Batas kirim balik: <%= retur.ship_back_deadline.strftime("%d-%m-%Y %H:%M") %></p>
       <% end %>
 
+      <% if retur.return_tracking_number.present? %>
+        <p class="mb-1">Pengiriman balik: <%= retur.return_courier %>, resi <%= retur.return_tracking_number %><%= " (dikirim #{retur.shipped_back_at.strftime('%d-%m-%Y %H:%M')})" if retur.shipped_back_at %></p>
+      <% end %>
+
+      <% if retur.shipped_back? %>
+        <%= form_with url: accept_admin_return_request_path(retur), method: :patch do |form| %>
+          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib)" %>
+          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)" %>
+          <%= form.submit "Barang layak, refund", class: "btn btn-ink" %>
+          <%= form.submit "Barang tidak layak", formaction: reject_item_admin_return_request_path(retur), class: "btn btn-outline-danger" %>
+          <%= form.submit "Barang tidak sampai", formaction: not_received_admin_return_request_path(retur), class: "btn btn-outline-secondary" %>
+        <% end %>
+      <% end %>
+
       <% if retur.requested? %>
         <%= form_with url: approve_admin_return_request_path(retur), method: :patch do |form| %>
           <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib saat menolak)" %>
