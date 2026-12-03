@@ -34,7 +34,8 @@
       <%= render "favorites/button", product: @product %>
       <span class="small text-body-secondary">Simpan ke favorit</span>
     </div>
-
+    <%= link_to "Tanya penjual", conversation_path(product_id: @product.id),
+      class: "btn btn-outline-secondary rounded-pill px-4 mb-4" %>
     <% if @product.description.present? %>
       <p class="text-body-secondary mb-4"><%= simple_format(@product.description) %></p>
     <% end %>

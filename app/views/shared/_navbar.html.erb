@@ -24,7 +24,11 @@
             <% end %>
           </div>
         </div>
-
+        <%# Chat %>
+        <%# Chat: pembeli ke chatnya sendiri, admin ke inbox %>
+        <%= link_to (admin? ? admin_conversations_path : conversation_path), class: "btn", title: "Chat", aria: { label: "Chat" } do %>
+          <i class="bi bi-chat-dots"></i>
+        <% end %>
         <%# Favorit %>
         <% jumlah_favorit = favorites_by_product.size %>
         <%= link_to favorites_path, class: "btn position-relative", title: "Favorit", aria: { label: "Favorit" } do %>

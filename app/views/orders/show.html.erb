@@ -55,6 +55,9 @@
   </tbody>
 </table>
 
+<%= link_to "Tanya soal pesanan ini", conversation_path(order_id: @order.id),
+      class: "btn btn-outline-secondary rounded-pill px-4 mb-4" %>
+      
 <p><strong>Total: <%= rupiah(@order.total) %></strong></p>
 <%= render "orders/payment", order: @order %>
 

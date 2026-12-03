@@ -5,7 +5,7 @@ class MessagesController < ApplicationController
 
   def create
     percakapan = Conversation.untuk(current_user)
-    atribut = params.expect(message: [:body])
+    atribut = params.expect(message: [ :body ])
     konteks = Message.cari_konteks(current_user, product_id: params[:product_id], order_id: params[:order_id])
 
     pesan = percakapan.messages.new(body: atribut[:body], user: current_user, context: konteks)

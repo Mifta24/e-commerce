@@ -11,7 +11,7 @@ class User < ApplicationRecord
   has_one :conversation, dependent: :destroy
   has_many :messages, dependent: :destroy
   # menambahkan relasi many-to-many antara User dan Product melalui model Favorite. Dengan ini, kita bisa mengakses produk favorit pengguna melalui user.favorite_products
-  has_many :favorite_products, through: :favorites, source: :product 
+  has_many :favorite_products, through: :favorites, source: :product
   has_many :return_requests, dependent: :restrict_with_error
 
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
@@ -33,8 +33,8 @@ class User < ApplicationRecord
   # searcfh untuk namaatau emailo customer
   def self.search(keyword)
     return all if keyword.blank?
-    #sanitize_sql_like digunakan untuk membuat pola pencarian yang aman dengan menghindari karakter khusus yang dapat memengaruhi query SQL. 
-    #seperti karakter wildcard % atau yang digunakan dalam LIKE query. Dengan menggunakan sanitize_sql_like, kita dapat memastikan bahwa input pengguna tidak akan menyebabkan masalah keamanan atau kesalahan sintaks SQL.
+    # sanitize_sql_like digunakan untuk membuat pola pencarian yang aman dengan menghindari karakter khusus yang dapat memengaruhi query SQL.
+    # seperti karakter wildcard % atau yang digunakan dalam LIKE query. Dengan menggunakan sanitize_sql_like, kita dapat memastikan bahwa input pengguna tidak akan menyebabkan masalah keamanan atau kesalahan sintaks SQL.
     pola="%#{sanitize_sql_like(keyword.strip)}%"
     where("users.name ILIKE :q OR users.email_address ILIKE :q", q: pola)
   end

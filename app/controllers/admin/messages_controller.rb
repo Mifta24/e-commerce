@@ -1,8 +1,7 @@
 class Admin::MessagesController < Admin::BaseController
-
   before_action :set_conversation, only: :create
   def create
-    atribut = params.expect(message: [:body])
+    atribut = params.expect(message: [ :body ])
 
     pesan = @percakapan.messages.new(body: atribut[:body], user: current_user)
     if pesan.save
@@ -19,7 +18,7 @@ class Admin::MessagesController < Admin::BaseController
     else
       respond_to do |format|
         format.turbo_stream do
-          render turbo_stream: turbo_stream.update("chat-error", "Gagal mengirim pesan."), status: :unprocessable_content
+          render turbo_stream: turbo_stream.update("chat-error", pesan.errors.full_messages.to_sentence), status: :unprocessable_content
         end
         format.html { redirect_to admin_conversation_path(@percakapan), alert: pesan.errors.full_messages.to_sentence }
        end
@@ -27,7 +26,7 @@ class Admin::MessagesController < Admin::BaseController
   end
 
   private
-  def set_conversation  
+  def set_conversation
     @percakapan = Conversation.find(params[:conversation_id])
   end
 end

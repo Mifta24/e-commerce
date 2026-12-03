@@ -5,8 +5,8 @@ Rails.application.routes.draw do
   resources :addresses
   resource :session
   resources :passwords, param: :token
-  resources :categories , only: %i[index show]
-  resources :orders, only: %i[index show new create] do  
+  resources :categories, only: %i[index show]
+  resources :orders, only: %i[index show new create] do
     member do
       patch :cancel
       patch :receive
@@ -51,7 +51,7 @@ Rails.application.routes.draw do
       resources :charges, only: %i[show update], param: :external_id
     end
   end
-    
+
 
   # Halaman admin: semua URL diawali /admin dan memakai controller di app/controllers/admin/
   namespace :admin do
