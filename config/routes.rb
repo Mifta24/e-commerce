@@ -71,7 +71,7 @@ Rails.application.routes.draw do
         patch :restore
       end
     end
-    # Admin  dapat percakapan dan pesan dengan user, tapi tidak dapat membuat pesan baru (karena admin tidak perlu mengirim pesan
+    # inbox chat admin: lihat percakapan dan balas
     resources :conversations, only: %i[index show] do
       resources :messages, only: :create
     end
