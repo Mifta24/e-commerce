@@ -69,4 +69,16 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to admin_conversations_path
   end
+
+  # --- real-time ---
+  test "halaman admin berlangganan stream percakapan yang dibuka saja" do
+    sign_in_as @admin
+
+    get admin_conversation_path(@chat_budi)
+
+    assert_select "turbo-cable-stream-source[signed-stream-name=?]", Turbo::StreamsChannel.signed_stream_name(@chat_budi)
+    assert_select "turbo-cable-stream-source", 1
+    assert_select "[data-controller=chat] #messages[data-chat-target=daftar]"
+    assert_select "[data-controller=chat] form[data-chat-target=form][data-action*=?]", "turbo:submit-end->chat#reset"
+  end
 end

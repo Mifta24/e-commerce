@@ -9,10 +9,27 @@ class MessagesController < ApplicationController
     konteks = Message.cari_konteks(current_user, product_id: params[:product_id], order_id: params[:order_id])
 
     pesan = percakapan.messages.new(body: atribut[:body], user: current_user, context: konteks)
+    #  jika pesan di simpan
     if pesan.save
-      redirect_to conversation_path, notice: "Berhasil mengirim pesan."
+      # respond_to block untuk mendukung Turbo Streams dan HTML biasa
+      respond_to do |format|
+        format.turbo_stream do # untuk Turbo Streams: broadcast ke semua peserta percakapan, supaya mereka bisa menerima pesan baru secara real-time
+          # render turbo_stream: turbo_stream.append("chat-messages", partial: "messages/message", locals: { pesan: pesan })
+          render turbo_stream: [
+            turbo_stream.update("chat-error", ""),        # bersihkan error lama
+            turbo_stream.remove("chat-konteks"),          # lepas chip "Tentang: ..."
+            turbo_stream.remove("chat-konteks-field")     # lepas id produk/pesanan
+          ]
+        end
+        format.html { redirect_to conversation_path, notice: "Berhasil mengirim pesan." }
+      end
     else
-      redirect_to conversation_path, alert: pesan.errors.full_messages.to_sentence
+      respond_to do |format|
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.update("chat-error", pesan.errors.full_messages.to_sentence), status: :unprocessable_content
+        end
+        format.html { redirect_to conversation_path, alert: pesan.errors.full_messages.to_sentence }
+       end
     end
   end
 end

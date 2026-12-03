@@ -1,6 +1,9 @@
 require "test_helper"
+require "turbo/broadcastable/test_helper"
 
 class MessageTest < ActiveSupport::TestCase
+  include Turbo::Broadcastable::TestHelper
+
   setup do
     @pembeli = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @lain = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
@@ -96,5 +99,42 @@ class MessageTest < ActiveSupport::TestCase
     kirim.save!
 
     assert_equal kirim.reload.created_at, @percakapan.reload.last_message_at
+  end
+
+  # --- real-time ---
+  test "pesan baru disiarkan sekali ke stream percakapannya" do
+    assert_turbo_stream_broadcasts @percakapan, count: 1 do
+      pesan.save!
+    end
+  end
+
+  test "siaran menambahkan gelembung ke daftar messages" do
+    siaran = capture_turbo_stream_broadcasts(@percakapan) { pesan(body: "Halo siaran").save! }
+
+    assert_equal "append", siaran.first["action"]
+    assert_equal "messages", siaran.first["target"]
+    assert_includes siaran.first.to_html, "Halo siaran"
+  end
+
+  test "pesan di percakapan lain tidak disiarkan ke percakapan ini" do
+    percakapan_lain = Conversation.untuk(@lain)
+
+    assert_no_turbo_stream_broadcasts @percakapan do
+      percakapan_lain.messages.create!(user: @lain, body: "rahasia")
+    end
+  end
+
+  test "pesan yang gagal disimpan tidak disiarkan" do
+    assert_no_turbo_stream_broadcasts @percakapan do
+      pesan(body: "   ").save
+    end
+  end
+
+  test "isi script di dalam siaran tetap berupa teks" do
+    siaran = capture_turbo_stream_broadcasts(@percakapan) { pesan(body: "<script>alert(1)</script>").save! }
+    html = siaran.first.to_html
+
+    assert_includes html, "&lt;script&gt;"
+    assert_not_includes html, "<script>"
   end
 end

@@ -110,4 +110,39 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_request
   end
+
+  # --- real-time: jawaban untuk Turbo ---
+  test "kirim lewat turbo_stream tidak merender pesannya, cukup disiarkan" do
+    sign_in_as @pembeli
+
+    post conversation_messages_path, params: { message: { body: "jangan tampil dua kali" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_not_includes response.body, "jangan tampil dua kali"
+    assert_select "turbo-stream[action=update][target=chat-error]"
+  end
+
+  test "kirim berhasil lewat turbo_stream melepas konteks dari form" do
+    sign_in_as @pembeli
+
+    post conversation_messages_path, params: { message: { body: "Ada ukuran L?" }, product_id: @produk.id }, as: :turbo_stream
+
+    assert_equal @produk, Message.last.context
+    assert_select "turbo-stream[action=remove][target=chat-konteks]"
+    assert_select "turbo-stream[action=remove][target=chat-konteks-field]"
+  end
+
+  test "gagal lewat turbo_stream dijawab 422 beserta alasannya, konteks dipertahankan" do
+    sign_in_as @pembeli
+
+    assert_no_difference "Message.count" do
+      post conversation_messages_path, params: { message: { body: "  " }, product_id: @produk.id }, as: :turbo_stream
+    end
+
+    assert_response :unprocessable_content
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Body/
+    assert_select "turbo-stream[action=remove]", false
+  end
 end

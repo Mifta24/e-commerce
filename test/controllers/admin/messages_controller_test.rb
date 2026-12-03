@@ -59,4 +59,25 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_session_path
   end
+
+  # --- real-time: jawaban untuk Turbo ---
+  test "balasan lewat turbo_stream tidak merender pesannya" do
+    sign_in_as @admin
+
+    post admin_conversation_messages_path(@percakapan), params: { message: { body: "balasan sekali saja" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_not_includes response.body, "balasan sekali saja"
+    assert_select "turbo-stream[action=update][target=chat-error]"
+  end
+
+  test "balasan kosong lewat turbo_stream dijawab 422 beserta alasannya" do
+    sign_in_as @admin
+
+    post admin_conversation_messages_path(@percakapan), params: { message: { body: "  " } }, as: :turbo_stream
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Body/
+  end
 end

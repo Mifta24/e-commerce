@@ -87,4 +87,29 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Masih ada stok?"
     assert_includes response.body, "tidak tersedia"
   end
+
+  # --- real-time ---
+  test "halaman hanya berlangganan stream percakapan sendiri" do
+    milik_sendiri = Conversation.untuk(@pembeli)
+    milik_lain = Conversation.untuk(@lain)
+    sign_in_as @pembeli
+
+    get conversation_path
+
+    assert_select "turbo-cable-stream-source[signed-stream-name=?]", Turbo::StreamsChannel.signed_stream_name(milik_sendiri)
+    assert_select "turbo-cable-stream-source", 1
+    assert_not_includes response.body, Turbo::StreamsChannel.signed_stream_name(milik_lain)
+  end
+
+  test "halaman terhubung ke controller Stimulus chat" do
+    sign_in_as @pembeli
+
+    get conversation_path(product_id: @produk.id)
+
+    assert_select "[data-controller=chat] #messages[data-chat-target=daftar]"
+    assert_select "[data-controller=chat] form[data-chat-target=form][data-action*=?]", "turbo:submit-end->chat#reset"
+    assert_select "form #chat-error"
+    assert_select "#chat-konteks.chat-konteks"
+    assert_select "form #chat-konteks-field input[type=hidden][name=product_id]"
+  end
 end

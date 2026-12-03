@@ -1,10 +1,17 @@
-<%= form_with url: url, scope: :message, class: "chat-form d-flex gap-2 mt-3" do |form| %>
-  <% if konteks.is_a?(Product) %>
-    <%= hidden_field_tag :product_id, konteks.id %>
-  <% elsif konteks.is_a?(Order) %>
-    <%= hidden_field_tag :order_id, konteks.id %>
-  <% end %>
-  <%= form.text_area :body, rows: 2, maxlength: Message::MAX_BODY, required: true,
-        class: "form-control", placeholder: "Tulis pesan..." %>
-  <%= form.submit "Kirim", class: "btn btn-ink align-self-end" %>
+<%= form_with  data: { chat_target: "form", action: "turbo:submit-end->chat#reset" }, url: url, scope: :message, class: "chat-form mt-3" do |form| %>
+  <div id="chat-error" class="text-danger small mb-1"></div>
+
+  <div id="chat-konteks-field">
+    <% if konteks.is_a?(Product) %>
+      <%= hidden_field_tag :product_id, konteks.id %>
+    <% elsif konteks.is_a?(Order) %>
+      <%= hidden_field_tag :order_id, konteks.id %>
+    <% end %>
+  </div>
+
+  <div class="d-flex gap-2">
+    <%= form.text_area :body, rows: 2, maxlength: Message::MAX_BODY, required: true,
+          class: "form-control", placeholder: "Tulis pesan..." %>
+    <%= form.submit "Kirim", class: "btn btn-ink align-self-end" %>
+  </div>
 <% end %>

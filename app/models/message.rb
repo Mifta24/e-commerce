@@ -15,6 +15,8 @@ class Message < ApplicationRecord
   validate :konteks_sah, on: :create
 
   after_create_commit :perbarui_percakapan
+  # untuk ActionCable: broadcast ke channel percakapan, supaya semua peserta percakapan bisa menerima pesan baru secara real-time
+  after_create_commit {broadcast_append_to conversation}
 
   # "admin" atau "customer": dipakai CSS untuk menentukan sisi gelembung
   def peran
