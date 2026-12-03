@@ -1,0 +1,8 @@
+<div id="<%= dom_id(message) %>" class="bubble bubble-<%= message.peran %>">
+  <small class="bubble-nama fw-semibold"><%= message.user.admin? ? "Toko" : message.user.name %></small>
+  <% if message.context_type.present? %>
+    <small class="bubble-konteks d-block text-body-secondary">Tentang: <%= nama_konteks(message.context) %></small>
+  <% end %>
+  <%= simple_format(h(message.body)) %>
+  <small class="bubble-waktu text-body-secondary"><%= message.created_at.strftime("%d-%m-%Y %H:%M") %></small>
+</div>

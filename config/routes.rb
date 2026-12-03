@@ -20,6 +20,11 @@ Rails.application.routes.draw do
     resource :invoice, only: :show
   end
   resource :profile, only: %i[show edit update]
+
+  resource :conversation, only: :show do
+    resources :messages, only: :create
+  end
+
   resource :password_change, only: %i[edit update]
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
