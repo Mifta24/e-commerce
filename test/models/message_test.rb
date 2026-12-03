@@ -137,4 +137,34 @@ class MessageTest < ActiveSupport::TestCase
     assert_includes html, "&lt;script&gt;"
     assert_not_includes html, "<script>"
   end
+
+  test "siaran yang gagal tidak menggagalkan penyimpanan pesan" do
+    # tiru Redis mati: setiap siaran melempar error koneksi
+    ActionCable.server.define_singleton_method(:broadcast) { |*| raise Errno::ECONNREFUSED }
+    kirim = pesan
+
+    assert_nothing_raised { kirim.save! }
+    assert kirim.persisted?
+    assert_not_nil @percakapan.reload.last_message_at
+  ensure
+    ActionCable.server.singleton_class.remove_method(:broadcast)
+  end
+
+  test "alasan penolakan berbahasa Indonesia" do
+    kosong = pesan(body: "  ")
+    panjang = pesan(body: "a" * 1001)
+    kosong.valid?
+    panjang.valid?
+
+    assert_includes kosong.errors.full_messages, "Pesan tidak boleh kosong"
+    assert_includes panjang.errors.full_messages, "Pesan maksimal 1000 karakter"
+  end
+
+  test "baris baru dari browser (CRLF) dihitung satu karakter" do
+    # textarea menghitung baris baru sebagai 1, tetapi browser mengirimnya sebagai \r\n
+    kirim = pesan(body: ("a" * 495) + ("\r\n" * 10) + ("b" * 495))
+
+    assert kirim.save, kirim.errors.full_messages.to_sentence
+    assert_not_includes kirim.body, "\r"
+  end
 end

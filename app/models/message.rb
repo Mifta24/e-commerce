@@ -7,16 +7,19 @@ class Message < ApplicationRecord
   belongs_to :user # pengirim
   belongs_to :context, polymorphic: true, optional: true
 
-  normalizes :body, with: ->(teks) { teks.strip }
+  # browser mengirim baris baru sebagai \r\n; samakan dulu supaya dihitung satu karakter
+  normalizes :body, with: ->(teks) { teks.gsub("\r\n", "\n").strip }
 
-  validates :body, presence: true, length: { maximum: MAX_BODY }
+  validates :body,
+  presence: { message: "tidak boleh kosong" },
+  length: { maximum: MAX_BODY, too_long: "maksimal %{count} karakter" }
   validate :pengirim_sah
   # konteks hanya diperiksa saat pesan dibuat: produk/pesanan boleh terhapus belakangan
   validate :konteks_sah, on: :create
 
   after_create_commit :perbarui_percakapan
   # untuk ActionCable: broadcast ke channel percakapan, supaya semua peserta percakapan bisa menerima pesan baru secara real-time
-  after_create_commit { broadcast_append_to conversation }
+  after_create_commit :siarkan
 
   # "admin" atau "customer": dipakai CSS untuk menentukan sisi gelembung
   def peran
@@ -58,5 +61,11 @@ class Message < ApplicationRecord
 
   def perbarui_percakapan
     conversation.update_column(:last_message_at, created_at)
+  end
+
+  def siarkan
+    broadcast_append_to conversation
+  rescue StandardError => e
+    Rails.logger.error("Gagal menyiarkan pesan #{id}: #{e.message}")
   end
 end

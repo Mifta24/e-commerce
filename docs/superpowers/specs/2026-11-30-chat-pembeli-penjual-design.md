@@ -64,7 +64,7 @@ Konteks toko: toko tunggal. "Penjual" = user ber-peran `admin` (semua admin berb
 
 ### Real-time (Turbo Streams + Action Cable)
 - Halaman chat (pembeli dan admin) memuat `turbo_stream_from conversation`, dan daftar pesan di elemen dengan id tetap (mis. `messages`).
-- `create` tidak menambahkan pesan sendiri ke halaman; pesan datang lewat siaran, sehingga pengirim juga menerimanya dari siaran (tidak ganda). Respons `create` hanya mengosongkan form.
+- Respons `create` menambahkan pesan itu ke layar pengirim (supaya tetap tampil bila WebSocket atau Redis mati) dengan `id` elemen yang sama seperti siaran, sehingga Turbo mengganti, bukan menggandakan, salinan yang datang lewat siaran. (Diubah setelah review akhir, disetujui pemilik.)
 - **Posisi gelembung** (kiri/kanan) tidak boleh bergantung pada siapa yang melihat, karena siaran berisi HTML yang sama untuk semua pelanggan. Gelembung diberi kelas berdasarkan peran pengirim (`bubble-customer` / `bubble-admin`), dan wadah halaman memberi `data-viewer="customer|admin"`; CSS menentukan sisi. Tanpa JavaScript.
 - Satu controller Stimulus kecil: menggulir daftar ke pesan terbaru saat halaman dibuka dan saat pesan baru masuk; mengosongkan textarea setelah kirim berhasil.
 - Isi pesan dirender `simple_format(h(body))`, tidak pernah `raw`/`html_safe`.

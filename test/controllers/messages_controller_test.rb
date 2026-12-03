@@ -112,14 +112,17 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   # --- real-time: jawaban untuk Turbo ---
-  test "kirim lewat turbo_stream tidak merender pesannya, cukup disiarkan" do
+  test "kirim lewat turbo_stream menampilkan gelembung ke pengirim dengan id yang sama seperti siaran" do
     sign_in_as @pembeli
 
-    post conversation_messages_path, params: { message: { body: "jangan tampil dua kali" } }, as: :turbo_stream
+    post conversation_messages_path, params: { message: { body: "tetap tampil walau koneksi putus" } }, as: :turbo_stream
 
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_not_includes response.body, "jangan tampil dua kali"
+    assert_turbo_stream action: "append", target: "messages"
+    # id yang sama membuat Turbo mengganti, bukan menggandakan, salinan dari siaran
+    assert_includes response.body, %(id="message_#{Message.last.id}")
+    assert_equal 1, response.body.scan("tetap tampil walau koneksi putus").size
     assert_select "turbo-stream[action=update][target=chat-error]"
   end
 
@@ -142,7 +145,50 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_select "turbo-stream[action=update][target=chat-error]", text: /Body/
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan tidak boleh kosong/
     assert_select "turbo-stream[action=remove]", false
+    assert_select "turbo-stream[action=append]", false
+  end
+
+  test "Redis mati: pesan tetap tersimpan dan pengirim tidak mendapat error server" do
+    sign_in_as @pembeli
+    ActionCable.server.define_singleton_method(:broadcast) { |*| raise Errno::ECONNREFUSED }
+
+    assert_difference "Message.count", 1 do
+      post conversation_messages_path, params: { message: { body: "Halo" } }, as: :turbo_stream
+    end
+
+    assert_response :success
+  ensure
+    ActionCable.server.singleton_class.remove_method(:broadcast)
+  end
+
+  test "kena batas kirim lewat turbo_stream dijawab 429 di kotak error, bukan pindah halaman" do
+    sign_in_as @pembeli
+    # cache test tidak menyimpan apa pun; tiru hitungan yang sudah melewati batas
+    MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 11 }
+
+    assert_no_difference "Message.count" do
+      post conversation_messages_path, params: { message: { body: "Halo" } }, as: :turbo_stream
+    end
+
+    assert_response :too_many_requests
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Terlalu banyak pesan/
+  ensure
+    MessagesController.cache_store.singleton_class.remove_method(:increment)
+  end
+
+  test "kena batas kirim tanpa turbo tetap diarahkan dengan peringatan" do
+    sign_in_as @pembeli
+    MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 11 }
+
+    assert_no_difference "Message.count" do
+      post conversation_messages_path, params: { message: { body: "Halo" } }
+    end
+
+    assert_redirected_to conversation_path
+    assert_match(/Terlalu banyak pesan/, flash[:alert])
+  ensure
+    MessagesController.cache_store.singleton_class.remove_method(:increment)
   end
 end
