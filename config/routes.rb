@@ -71,6 +71,10 @@ Rails.application.routes.draw do
         patch :restore
       end
     end
+    # Admin  dapat percakapan dan pesan dengan user, tapi tidak dapat membuat pesan baru (karena admin tidak perlu mengirim pesan
+    resources :conversations, only: %i[index show] do
+      resources :messages, only: :create
+    end
     resources :orders, only: %i[index show] do
       member do # member block untuk menambahkan route yang memerluka n ID pesanan
         patch :ship

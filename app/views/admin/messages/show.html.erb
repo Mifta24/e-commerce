@@ -1,0 +1,15 @@
+<p><%= link_to "← Semua chat", admin_conversations_path, class: "btn-text" %></p>
+
+<div class="chat" data-viewer="admin">
+  <h1 class="section-title mb-1"><strong><%= @conversation.user.name %></strong></h1>
+  <p class="text-body-secondary small">
+    <%= @conversation.user.email_address %> ·
+    <%= link_to "Lihat pelanggan & pesanannya", admin_customer_path(@conversation.user) %>
+  </p>
+
+  <div id="messages" class="chat-messages">
+    <%= render partial: "messages/message", collection: @pesan %>
+  </div>
+
+  <%= render "messages/form", url: admin_conversation_messages_path(@conversation), konteks: nil %>
+</div>
