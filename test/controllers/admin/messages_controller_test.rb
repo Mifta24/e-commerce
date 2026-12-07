@@ -95,4 +95,40 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
   ensure
     ActionCable.server.singleton_class.remove_method(:broadcast)
   end
+
+  # --- photo attachment ---
+  test "admin replies with a photo" do
+    sign_in_as @admin
+
+    assert_difference "@conversation.messages.count", 1 do
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Ini fotonya", photo: uploaded_photo } }
+    end
+
+    message = @conversation.messages.last
+    assert_equal @admin, message.user
+    assert message.photo.attached?
+  end
+
+  test "admin photo through turbo_stream is shown to the sender via the photo route only" do
+    sign_in_as @admin
+
+    post admin_conversation_messages_path(@conversation), params: { message: { body: "", photo: uploaded_photo } }, as: :turbo_stream
+
+    assert_response :success
+    assert_includes response.body, message_photo_path(@conversation.messages.last, ukuran: "kecil")
+    assert_not_includes response.body, "rails/active_storage"
+  end
+
+  test "admin GIF is rejected with 422" do
+    sign_in_as @admin
+
+    assert_no_difference "Message.count" do
+      post admin_conversation_messages_path(@conversation),
+           params: { message: { body: "gif", photo: uploaded_photo(content: "GIF89a" + ("x" * 30), type: "image/gif", name: "a.gif") } },
+           as: :turbo_stream
+    end
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Foto harus berformat/
+  end
 end

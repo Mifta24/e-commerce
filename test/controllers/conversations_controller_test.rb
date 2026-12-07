@@ -112,4 +112,37 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#chat-context.chat-context"
     assert_select "form #chat-context-field input[type=hidden][name=product_id]"
   end
+
+  # --- photo attachment ---
+  test "a photo message shows a small image linking to the original, without Active Storage addresses" do
+    message = create_photo_message(conversation: Conversation.for_user(@buyer), user: @buyer, body: "Ini bukti")
+    sign_in_as @buyer
+
+    get conversation_path
+
+    assert_select "#message_#{message.id} a[target=_blank][href=?]", message_photo_path(message) do
+      assert_select "img.bubble-photo[src=?]", message_photo_path(message, ukuran: "kecil")
+    end
+    assert_not_includes response.body, "rails/active_storage"
+  end
+
+  test "a photo-only message has no empty text paragraph" do
+    message = create_photo_message(conversation: Conversation.for_user(@buyer), user: @buyer)
+    sign_in_as @buyer
+
+    get conversation_path
+
+    assert_select "#message_#{message.id} img.bubble-photo"
+    assert_select "#message_#{message.id} p", false
+  end
+
+  test "the form can upload a photo and text is no longer required" do
+    sign_in_as @buyer
+
+    get conversation_path
+
+    assert_select "form[enctype=?]", "multipart/form-data"
+    assert_select "input[type=file][name=?][accept*=?]", "message[photo]", "image/png"
+    assert_select "textarea[required]", false
+  end
 end

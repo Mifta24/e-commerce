@@ -3,6 +3,11 @@
   <% if message.context_type.present? %>
     <small class="bubble-context d-block text-body-secondary">Tentang: <%= context_label(message.context) %></small>
   <% end %>
-  <%= simple_format(h(message.body)) %>
+  <% if message.photo.attached? %>
+    <%= link_to message_photo_path(message), target: "_blank", rel: "noopener" do %>
+      <%= image_tag message_photo_path(message, ukuran: "kecil"), alt: "Foto dari #{message.user.name}", class: "bubble-photo", loading: "lazy" %>
+    <% end %>
+  <% end %>
+  <%= simple_format(h(message.body)) if message.body.present? %>
   <small class="bubble-time text-body-secondary"><%= message.created_at.strftime("%d-%m-%Y %H:%M") %></small>
 </div>

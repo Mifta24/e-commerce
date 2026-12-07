@@ -5,10 +5,10 @@ class MessagesController < ApplicationController
 
   def create
     conversation = Conversation.for_user(current_user)
-    attributes = params.expect(message: [ :body ])
+    attributes = params.expect(message: [ :body, :photo ])
     context = Message.find_context(current_user, product_id: params[:product_id], order_id: params[:order_id])
 
-    message = conversation.messages.new(body: attributes[:body], user: current_user, context: context)
+    message = conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user, context: context)
     # if the message was saved
     if message.save
       # respond_to block to support both Turbo Streams and plain HTML

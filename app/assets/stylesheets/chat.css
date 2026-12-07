@@ -5,6 +5,7 @@
 }
 .bubble { max-width: 75%; padding: .5rem .75rem; border-radius: .75rem; background: var(--bs-secondary-bg); }
 .bubble p { margin: 0; }
+.bubble-photo { display: block; max-width: 100%; max-height: 240px; border-radius: .5rem; }
 /* The bubble side depends on the sender's role AND on who is viewing the page. */
 [data-viewer="customer"] .bubble-customer,
 [data-viewer="admin"] .bubble-admin { align-self: flex-end; background: var(--bs-primary-bg-subtle); }

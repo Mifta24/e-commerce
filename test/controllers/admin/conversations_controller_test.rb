@@ -81,4 +81,16 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller=chat] #messages[data-chat-target=list]"
     assert_select "[data-controller=chat] form[data-chat-target=form][data-action*=?]", "turbo:submit-end->chat#reset"
   end
+
+  # --- photo attachment ---
+  test "admin page shows the buyer's photo through the photo route and has a photo field" do
+    message = create_photo_message(conversation: @chat_budi, user: @budi)
+    sign_in_as @admin
+
+    get admin_conversation_path(@chat_budi)
+
+    assert_select "#message_#{message.id} img.bubble-photo[src=?]", message_photo_path(message, ukuran: "kecil")
+    assert_not_includes response.body, "rails/active_storage"
+    assert_select "input[type=file][name=?]", "message[photo]"
+  end
 end

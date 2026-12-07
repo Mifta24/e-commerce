@@ -36,7 +36,7 @@ Hal yang tersirat dari spec tapi mudah terlewat; tiap baris punya tesnya di task
 | File | Tugas |
 |------|-------|
 | `app/models/message.rb` (ubah) | `has_one_attached :photo`, varian `:small`, validasi foto, teks boleh kosong bila ada foto |
-| `test/test_helpers/foto_test_helper.rb` (baru), `test/test_helper.rb` (ubah) | PNG kecil dan pembuat berkas unggahan untuk tes |
+| `test/test_helpers/photo_test_helper.rb` (baru), `test/test_helper.rb` (ubah) | PNG kecil dan pembuat berkas unggahan untuk tes |
 | `config/routes.rb` (ubah), `app/controllers/message_photos_controller.rb` (baru) | Penyaji foto dengan pemeriksaan akses |
 | `app/controllers/messages_controller.rb`, `app/controllers/admin/messages_controller.rb` (ubah) | Menerima `message[photo]` |
 | `app/views/messages/_form.html.erb`, `_message.html.erb` (ubah), `app/assets/stylesheets/chat.css` (ubah) | Pilih foto dan tampilkan di gelembung |
@@ -51,12 +51,12 @@ Jalankan tes per file: `bin/rails test <file>`. Cabang kerja: `fitur/lampiran-ch
 **Konsep:** *Active Storage* (`has_one_attached`, `blob`, `content_type`, `byte_size`), *varian* gambar, dan kenapa tipe isi dicek di server walau form sudah memakai `accept`.
 
 **Files:**
-- Create: `test/test_helpers/foto_test_helper.rb`
-- Modify: `app/models/message.rb`, `test/test_helper.rb` (sertakan `FotoTestHelper` di `ActiveSupport::TestCase`), `test/models/message_test.rb`
+- Create: `test/test_helpers/photo_test_helper.rb`
+- Modify: `app/models/message.rb`, `test/test_helper.rb` (sertakan `PhotoTestHelper` di `ActiveSupport::TestCase`), `test/models/message_test.rb`
 
 **Interfaces:**
 - Produces: `Message::PHOTO_TYPES = %w[image/jpeg image/png image/webp]`, `Message::MAX_PHOTO = 5.megabytes`; `Message#photo` (attachment, varian `:small`); teks `body` boleh `""` bila ada foto (nilai `nil` dinormalkan menjadi `""`, karena kolom `body` `NOT NULL`).
-- Helper tes `FotoTestHelper`: konstanta `PNG_KECIL` (Base64 PNG 1x1 yang sama dengan `return_requests_controller_test.rb`), `foto_unggahan(isi: PNG_KECIL, tipe: "image/png", nama: "bukti.png") -> Rack::Test::UploadedFile`, dan `buat_pesan_foto(percakapan:, user:, body: "", **foto) -> Message` (membuat pesan dengan `photo: foto_unggahan(**foto)`).
+- Helper tes `PhotoTestHelper`: konstanta `SMALL_PNG` (Base64 PNG 1x1 yang sama dengan `return_requests_controller_test.rb`), `uploaded_photo(isi: SMALL_PNG, tipe: "image/png", nama: "bukti.png") -> Rack::Test::UploadedFile`, dan `create_photo_message(percakapan:, user:, body: "", **foto) -> Message` (membuat pesan dengan `photo: uploaded_photo(**foto)`).
 
 - [ ] **Step 1: Tulis tes yang gagal** di `message_test.rb` (memakai `pesan(...)` dan `@percakapan` yang sudah ada; `photo:` ditambahkan ke helper `pesan` sebagai argumen):
   - pesan hanya-foto (`body: ""`) sah; foto + teks sah; `body: nil` dengan foto tersimpan sebagai `""`.
@@ -66,7 +66,7 @@ Jalankan tes per file: `bin/rails test <file>`. Cabang kerja: `fitur/lampiran-ch
   - foto `5.megabytes + 1` byte tidak sah (`"Foto maksimal 5 MB"`); tepat `5.megabytes` sah.
   - `message.photo.variant(:small).processed` untuk PNG sungguhan menghasilkan berkas gambar (`.download` tidak kosong).
 - [ ] **Step 2: Jalankan tes, pastikan gagal** (`NoMethodError: photo`). Expected: tes foto gagal, tes lama tetap hijau.
-- [ ] **Step 3: Tulis `FotoTestHelper` dan sertakan di `test_helper.rb`.**
+- [ ] **Step 3: Tulis `PhotoTestHelper` dan sertakan di `test_helper.rb`.**
 - [ ] **Step 4: Ubah `Message`:** `has_one_attached :photo do |a| a.variant :small, resize_to_limit: [ 320, 320 ] end` (deklarasikan **di atas** callback `after_create_commit`); `validates :body` jadi presence hanya `unless: -> { photo.attached? }` dengan pesan `"Pesan atau foto harus diisi"` yang tampil tanpa awalan nama kolom (gunakan `errors.add(:base, ...)` lewat satu `validate`, bukan `presence` dengan `message:`); `validate :foto_sah` meniru `Payment#proof_must_be_valid` dengan `PHOTO_TYPES`/`MAX_PHOTO` dan pesan di atas; `normalizes :body` tetap menangani `\r\n` dan strip, dan `nil` menjadi `""` (opsi `apply_to_nil: true`).
 - [ ] **Step 5: Jalankan** `bin/rails test test/models/message_test.rb test/models/conversation_test.rb` → hijau (tes lama tidak berubah perilakunya; alasan "Pesan tidak boleh kosong" untuk teks kosong tanpa foto **diganti** menjadi "Pesan atau foto harus diisi" — perbarui tes lama dan tes `/Pesan tidak boleh kosong/` di dua file controller).
 - [ ] **Step 6: Commit.** `git add -A && git commit -m "feat: foto pada pesan chat (model dan validasi)"`
@@ -82,11 +82,11 @@ Jalankan tes per file: `bin/rails test <file>`. Cabang kerja: `fitur/lampiran-ch
 - Modify: `config/routes.rb`
 
 **Interfaces:**
-- Consumes: Task 1 (`Message#photo`, varian `:small`, `buat_pesan_foto`, `foto_unggahan`, `PNG_KECIL`).
+- Consumes: Task 1 (`Message#photo`, varian `:small`, `create_photo_message`, `uploaded_photo`, `SMALL_PNG`).
 - Produces: `GET /message_photos/:id` dengan helper `message_photo_path(message, ukuran: "kecil")`; `MessagePhotosController#show`.
 
 - [ ] **Step 1: Tulis tes yang gagal** di `message_photos_controller_test.rb` (setup: admin, `@budi` dengan percakapannya dan pesan berfoto `@pesan`, `@sari` pembeli lain):
-  - pemilik: `get message_photo_path(@pesan)` → 200, `response.media_type == "image/png"`, `response.body == PNG_KECIL`, header `Content-Disposition` diawali `inline`, `X-Content-Type-Options == "nosniff"`, `Cache-Control` memuat `private`.
+  - pemilik: `get message_photo_path(@pesan)` → 200, `response.media_type == "image/png"`, `response.body == SMALL_PNG`, header `Content-Disposition` diawali `inline`, `X-Content-Type-Options == "nosniff"`, `Cache-Control` memuat `private`.
   - `get message_photo_path(@pesan, ukuran: "kecil")` → 200 dan `response.media_type` diawali `image/`.
   - admin → 200 untuk pesan siapa pun.
   - `@sari` → 404 untuk pesan `@budi` (tidak ada isi berkas di `response.body`); tamu → `new_session_path`.
@@ -109,17 +109,17 @@ Jalankan tes per file: `bin/rails test <file>`. Cabang kerja: `fitur/lampiran-ch
 
 **Interfaces:**
 - Consumes: Task 1 (`photo`, validasi), Task 2 (`message_photo_path(message, ukuran: "kecil")`).
-- Produces: `message[photo]` diterima kedua `create`; gelembung berfoto: `<a href=message_photo_path target=_blank rel=noopener><img class="bubble-foto" src=message_photo_path(ukuran: "kecil") alt=... loading=lazy></a>`; teks `<p>` hanya dirender bila `body` ada isi.
+- Produces: `message[photo]` diterima kedua `create`; gelembung berfoto: `<a href=message_photo_path target=_blank rel=noopener><img class="bubble-photo" src=message_photo_path(ukuran: "kecil") alt=... loading=lazy></a>`; teks `<p>` hanya dirender bila `body` ada isi.
 
 - [ ] **Step 1: Tulis tes yang gagal.**
   - `messages_controller_test`: kirim `message[photo]` + teks → `Message.last.photo.attached?`, redirect `conversation_path`; foto saja tanpa teks → tersimpan; `as: :turbo_stream` dengan foto → 200, `assert_turbo_stream action: "append", target: "messages"` dan isi respons memuat `message_photo_path(Message.last, ukuran: "kecil")`; foto `image/gif` → tidak ada pesan baru, 422, `chat-error` berisi `"Foto harus berformat"`; foto di atas 5 MB → 422 `"Foto maksimal 5 MB"`; tanpa teks dan tanpa foto → 422 `"Pesan atau foto harus diisi"`; `message[photo]` yang dikirim bersama `product_id` tetap membawa konteks.
   - `admin/messages_controller_test`: admin mengirim foto → pesan berfoto di percakapan yang dituju; foto GIF ditolak dengan 422 (Turbo); pembeli biasa lewat rute admin tetap ke `root_path` (tidak ada pesan).
-  - `conversations_controller_test`: halaman pembeli dengan pesan berfoto memuat `img.bubble-foto[src=?]` berisi `message_photo_path(pesan, ukuran: "kecil")` dan tautan `a[target=_blank][href=?]` ke `message_photo_path(pesan)`; `response.body` **tidak** memuat `rails/active_storage`; form memuat `enctype="multipart/form-data"`, `input[type=file][name="message[photo]"][accept*="image/png"]`, dan textarea tanpa atribut `required`; pesan tanpa teks tidak menghasilkan `<p></p>` kosong. Hal yang sama untuk halaman admin (`admin_conversation_path`).
-  - `message_test`: `capture_turbo_stream_broadcasts(@percakapan) { buat_pesan_foto(...) }` → HTML siaran memuat `message_photo_path(pesan, ukuran: "kecil")` dan **tidak** memuat `rails/active_storage`.
+  - `conversations_controller_test`: halaman pembeli dengan pesan berfoto memuat `img.bubble-photo[src=?]` berisi `message_photo_path(pesan, ukuran: "kecil")` dan tautan `a[target=_blank][href=?]` ke `message_photo_path(pesan)`; `response.body` **tidak** memuat `rails/active_storage`; form memuat `enctype="multipart/form-data"`, `input[type=file][name="message[photo]"][accept*="image/png"]`, dan textarea tanpa atribut `required`; pesan tanpa teks tidak menghasilkan `<p></p>` kosong. Hal yang sama untuk halaman admin (`admin_conversation_path`).
+  - `message_test`: `capture_turbo_stream_broadcasts(@percakapan) { create_photo_message(...) }` → HTML siaran memuat `message_photo_path(pesan, ukuran: "kecil")` dan **tidak** memuat `rails/active_storage`.
 - [ ] **Step 2: Jalankan tes, pastikan gagal.**
 - [ ] **Step 3: Ubah kedua controller `create`:** `params.expect(message: [ :body, :photo ])` dan teruskan `photo: atribut[:photo]` ke `messages.new`; bentuk respons tidak berubah.
 - [ ] **Step 4: Ubah `_form.html.erb`:** tambahkan `form.file_field :photo, accept: "image/jpeg,image/png,image/webp"` dengan label "Foto (opsional, JPG/PNG/WebP, maks. 5 MB)"; buang `required: true` pada textarea. Letakkan file di bawah textarea; Stimulus `reset` sudah mengosongkannya (`form.reset()`).
-- [ ] **Step 5: Ubah `_message.html.erb`** dan `chat.css`: tampilkan foto di atas teks bila `message.photo.attached?` (struktur di Interfaces; `alt` berisi nama pengirim); teks hanya bila `message.body.present?`. `.bubble-foto { display: block; max-width: 100%; max-height: 240px; border-radius: .5rem; }`.
+- [ ] **Step 5: Ubah `_message.html.erb`** dan `chat.css`: tampilkan foto di atas teks bila `message.photo.attached?` (struktur di Interfaces; `alt` berisi nama pengirim); teks hanya bila `message.body.present?`. `.bubble-photo { display: block; max-width: 100%; max-height: 240px; border-radius: .5rem; }`.
 - [ ] **Step 6: Jalankan tes** → hijau, lalu `bin/rails test` dan bandingkan dengan `main`: kegagalan/error tidak lebih banyak (di `main` saat ini 11 failures, 36 errors).
 - [ ] **Step 7: Uji manual dua arah.** `bin/dev`; jendela pembeli di `/conversation`, jendela incognito admin. Kirim foto dari pembeli: muncul di kedua layar tanpa reload dan **sekali** di sisi pengirim; klik foto → tab baru berisi ukuran asli; form dan pilihan file kosong setelah kirim. Admin membalas dengan foto. Lihat sumber halaman (`Ctrl+U`): tidak ada `rails/active_storage`. Salin alamat foto `/message_photos/<id>` ke jendela lain yang login sebagai pembeli **lain**: harus 404; saat logout: halaman login. Coba kirim file `.gif` dan file lebih dari 5 MB: ketikan tetap ada dan alasan tampil.
 - [ ] **Step 8: Pemeriksaan akhir.** `bin/rubocop` pada file yang diubah, `bundle exec brakeman -q --no-pager` (tidak ada temuan baru di file chat), lalu commit. `git add -A && git commit -m "feat: kirim dan tampilkan foto di chat"`

@@ -1,9 +1,9 @@
 class Admin::MessagesController < Admin::BaseController
   before_action :set_conversation, only: :create
   def create
-    attributes = params.expect(message: [ :body ])
+    attributes = params.expect(message: [ :body, :photo ])
 
-    message = @conversation.messages.new(body: attributes[:body], user: current_user)
+    message = @conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user)
     if message.save
       respond_to do |format|
         format.turbo_stream do # Turbo Streams: append the new message to the sender's own page right away

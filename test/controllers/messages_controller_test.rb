@@ -191,4 +191,74 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
   ensure
     MessagesController.cache_store.singleton_class.remove_method(:increment)
   end
+
+  # --- photo attachment ---
+  test "a photo with text is saved and attached" do
+    sign_in_as @buyer
+
+    assert_difference "Message.count", 1 do
+      post conversation_messages_path, params: { message: { body: "Ini bukti transfernya", photo: uploaded_photo } }
+    end
+
+    message = Message.last
+    assert message.photo.attached?
+    assert_equal "Ini bukti transfernya", message.body
+    assert_redirected_to conversation_path
+  end
+
+  test "a photo without any text is saved" do
+    sign_in_as @buyer
+
+    assert_difference "Message.count", 1 do
+      post conversation_messages_path, params: { message: { body: "", photo: uploaded_photo } }
+    end
+
+    assert Message.last.photo.attached?
+    assert_equal "", Message.last.body
+  end
+
+  test "a photo sent through turbo_stream appears for the sender via the photo route only" do
+    sign_in_as @buyer
+
+    post conversation_messages_path, params: { message: { body: "", photo: uploaded_photo } }, as: :turbo_stream
+
+    assert_response :success
+    assert_turbo_stream action: "append", target: "messages"
+    assert_includes response.body, message_photo_path(Message.last, ukuran: "kecil")
+    assert_not_includes response.body, "rails/active_storage"
+  end
+
+  test "a photo sent with product_id keeps the product context" do
+    sign_in_as @buyer
+
+    post conversation_messages_path, params: { message: { body: "Warna ini ada?", photo: uploaded_photo }, product_id: @product.id }
+
+    assert_equal @product, Message.last.context
+  end
+
+  test "a GIF is rejected with 422 and a reason, no message is created" do
+    sign_in_as @buyer
+
+    assert_no_difference "Message.count" do
+      post conversation_messages_path,
+           params: { message: { body: "ini gif", photo: uploaded_photo(content: "GIF89a" + ("x" * 30), type: "image/gif", name: "a.gif") } },
+           as: :turbo_stream
+    end
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Foto harus berformat/
+  end
+
+  test "a photo over 5 MB is rejected with 422 and a reason" do
+    sign_in_as @buyer
+
+    assert_no_difference "Message.count" do
+      post conversation_messages_path,
+           params: { message: { body: "besar", photo: uploaded_photo(content: "a" * (5.megabytes + 1)) } },
+           as: :turbo_stream
+    end
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Foto maksimal 5 MB/
+  end
 end

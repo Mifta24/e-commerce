@@ -243,4 +243,15 @@ class MessageTest < ActiveSupport::TestCase
 
     assert_not_empty message.photo.variant(:small).processed.download
   end
+
+  test "the broadcast of a photo message uses the photo route, never Active Storage addresses" do
+    message = nil
+    broadcasts = capture_turbo_stream_broadcasts(@conversation) do
+      message = @conversation.messages.create!(user: @buyer, body: "", photo: photo_file)
+    end
+    html = broadcasts.first.to_html
+
+    assert_includes html, Rails.application.routes.url_helpers.message_photo_path(message, ukuran: "kecil")
+    assert_not_includes html, "rails/active_storage"
+  end
 end
