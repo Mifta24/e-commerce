@@ -1,0 +1,4 @@
+:concurrency: 3  # set the number of threads to use for processing jobs
+:queues: # list of queues to process
+  - default # default queue for jobs without a specified queue
+  - mailers # queue for Action Mailer jobs

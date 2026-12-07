@@ -16,6 +16,8 @@ module ECommerce
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
     config.time_zone = "Jakarta"
+    # Set the default queue adapter for Active Job to Sidekiq. This means that all background jobs will be processed by Sidekiq unless specified otherwise.
+    config.active_job.queue_adapter = :sidekiq
 
     # Configuration for the application, engines, and railties goes here.
     #
