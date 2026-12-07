@@ -1,0 +1,7 @@
+Halo <%= @order.recipient_name %>,
+
+Pesanan Anda <%= @order.invoice_number %> sudah kami terima.
+Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %>
+
+Silakan lakukan pembayaran dan unggah bukti transfer sebelum
+<%= l(@order.payment_deadline, format: :long) %>.

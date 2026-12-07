@@ -1,0 +1,5 @@
+<p>Halo <%= @payment.order.recipient_name %>,</p>
+<p>Pembayaran untuk pesanan Anda <strong><%= @payment.order.invoice_number %></strong> tidak dapat kami proses.</p>
+<p>Alasan penolakan: <%= @payment.note %></p>
+<p>Total: <%= number_to_currency(@payment.order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
+<p>Terima kasih telah berbelanja di toko kami.</p>

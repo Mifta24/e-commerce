@@ -1,0 +1,6 @@
+<p>Halo <%= @order.recipient_name %>,</p>
+<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> sudah kami kirim.</p>
+    Kurir: <%= @order.courier %>
+    Nomor resi: <%= @order.tracking_number %>
+<p>Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
+<p>Terima kasih telah berbelanja di toko kami.</p>

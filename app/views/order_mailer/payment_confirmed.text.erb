@@ -1,0 +1,6 @@
+Halo <%= @payment.order.recipient_name %>,
+
+Pembayaran untuk pesanan Anda <%= @payment.order.invoice_number %> sudah kami terima.
+Total: <%= number_to_currency(@payment.order.total, unit: "Rp", delimiter: ".", precision: 0) %>
+
+Terima kasih telah berbelanja di toko kami.
