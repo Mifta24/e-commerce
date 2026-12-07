@@ -1,14 +1,14 @@
 require "test_helper"
 
 class FakeGateway::ChargeTest < ActiveSupport::TestCase
-  test "external_id terisi otomatis dengan awalan ch_" do
+  test "external_id is filled in automatically with the ch_ prefix" do
     charge = FakeGateway::Charge.create!(amount: 10_000)
 
     assert_match(/\Ach_[0-9a-f]{16}\z/, charge.external_id)
     assert charge.unpaid?
   end
 
-  test "pay! mengubah unpaid jadi paid, panggilan kedua mengembalikan false" do
+  test "pay! turns unpaid into paid, and a second call returns false" do
     charge = FakeGateway::Charge.create!(amount: 10_000)
 
     assert_equal true, charge.pay!
@@ -16,43 +16,43 @@ class FakeGateway::ChargeTest < ActiveSupport::TestCase
     assert_equal false, charge.pay!
   end
 
-  test "fail! dan expire! hanya berlaku untuk tagihan unpaid" do
-    gagal = FakeGateway::Charge.create!(amount: 10_000)
-    assert_equal true, gagal.fail!
-    assert gagal.reload.failed?
-    assert_equal false, gagal.fail!
+  test "fail! and expire! only apply to unpaid charges" do
+    failed_charge = FakeGateway::Charge.create!(amount: 10_000)
+    assert_equal true, failed_charge.fail!
+    assert failed_charge.reload.failed?
+    assert_equal false, failed_charge.fail!
 
-    kedaluwarsa = FakeGateway::Charge.create!(amount: 10_000)
-    assert_equal true, kedaluwarsa.expire!
-    assert kedaluwarsa.reload.expired?
+    expired_charge = FakeGateway::Charge.create!(amount: 10_000)
+    assert_equal true, expired_charge.expire!
+    assert expired_charge.reload.expired?
 
-    dibayar = FakeGateway::Charge.create!(amount: 10_000)
-    dibayar.pay!
-    assert_equal false, dibayar.fail!
-    assert_equal false, dibayar.expire!
-    assert dibayar.reload.paid?
+    paid_charge = FakeGateway::Charge.create!(amount: 10_000)
+    paid_charge.pay!
+    assert_equal false, paid_charge.fail!
+    assert_equal false, paid_charge.expire!
+    assert paid_charge.reload.paid?
   end
 
-  test "tagihan yang sudah gagal tidak bisa dibayar lagi" do
+  test "a failed charge can no longer be paid" do
     charge = FakeGateway::Charge.create!(amount: 10_000)
     charge.fail!
 
     assert_equal false, charge.pay!
   end
 
-  test "cancel! hanya berlaku untuk tagihan unpaid" do
+  test "cancel! only applies to unpaid charges" do
     unpaid = FakeGateway::Charge.create!(amount: 10_000)
     assert_equal true, unpaid.cancel!
     assert unpaid.reload.canceled?
     assert_equal false, unpaid.cancel!
 
-    dibayar = FakeGateway::Charge.create!(amount: 10_000)
-    dibayar.pay!
-    assert_equal false, dibayar.cancel!
-    assert dibayar.reload.paid?
+    paid_charge = FakeGateway::Charge.create!(amount: 10_000)
+    paid_charge.pay!
+    assert_equal false, paid_charge.cancel!
+    assert paid_charge.reload.paid?
   end
 
-  test "tagihan yang dibatalkan tidak bisa dibayar" do
+  test "a canceled charge cannot be paid" do
     charge = FakeGateway::Charge.create!(amount: 10_000)
     charge.cancel!
 

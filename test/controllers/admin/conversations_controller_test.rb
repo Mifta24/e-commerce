@@ -6,32 +6,32 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     @budi = User.create!(name: "Budi Pembeli", email_address: "budi@example.com", password: "password")
     @sari = User.create!(name: "Sari Pembeli", email_address: "sari@example.com", password: "password")
 
-    @chat_budi = Conversation.untuk(@budi)
+    @chat_budi = Conversation.for_user(@budi)
     @chat_budi.messages.create!(user: @budi, body: "pesan lama dari budi", created_at: 2.hours.ago)
-    @chat_sari = Conversation.untuk(@sari)
+    @chat_sari = Conversation.for_user(@sari)
     @chat_sari.messages.create!(user: @sari, body: "pesan baru dari sari", created_at: 1.minute.ago)
   end
 
-  test "inbox mengurutkan percakapan dari pesan terbaru" do
+  test "inbox sorts conversations by most recent message" do
     sign_in_as @admin
 
     get admin_conversations_path
 
     assert_response :success
-    tautan = css_select("a[href^='/admin/conversations/']").map { |a| a["href"] }.uniq
-    assert_equal [ admin_conversation_path(@chat_sari), admin_conversation_path(@chat_budi) ], tautan
+    links = css_select("a[href^='/admin/conversations/']").map { |a| a["href"] }.uniq
+    assert_equal [ admin_conversation_path(@chat_sari), admin_conversation_path(@chat_budi) ], links
   end
 
-  test "inbox tidak menampilkan percakapan yang belum punya pesan" do
-    kosong = Conversation.untuk(User.create!(name: "Kosong Pembeli", email_address: "kosong@example.com", password: "password"))
+  test "inbox does not show conversations without messages" do
+    empty_conversation = Conversation.for_user(User.create!(name: "Kosong Pembeli", email_address: "kosong@example.com", password: "password"))
     sign_in_as @admin
 
     get admin_conversations_path
 
-    assert_select "a[href=?]", admin_conversation_path(kosong), false
+    assert_select "a[href=?]", admin_conversation_path(empty_conversation), false
   end
 
-  test "halaman percakapan menampilkan hanya pesan pembeli itu beserta identitasnya" do
+  test "conversation page shows only that buyer's messages along with their identity" do
     sign_in_as @admin
 
     get admin_conversation_path(@chat_budi)
@@ -44,7 +44,7 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", admin_conversation_messages_path(@chat_budi)
   end
 
-  test "pembeli biasa ditolak dari inbox dan percakapan" do
+  test "regular buyer is denied access to the inbox and conversations" do
     sign_in_as @budi
 
     get admin_conversations_path
@@ -54,13 +54,13 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "tamu diarahkan ke login" do
+  test "guest is redirected to login" do
     get admin_conversations_path
 
     assert_redirected_to new_session_path
   end
 
-  test "admin yang membuka chat pembeli dialihkan ke inbox" do
+  test "admin opening the buyer chat is redirected to the inbox" do
     sign_in_as @admin
 
     assert_no_difference "Conversation.count" do
@@ -71,14 +71,14 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # --- real-time ---
-  test "halaman admin berlangganan stream percakapan yang dibuka saja" do
+  test "admin page subscribes only to the stream of the opened conversation" do
     sign_in_as @admin
 
     get admin_conversation_path(@chat_budi)
 
     assert_select "turbo-cable-stream-source[signed-stream-name=?]", Turbo::StreamsChannel.signed_stream_name(@chat_budi)
     assert_select "turbo-cable-stream-source", 1
-    assert_select "[data-controller=chat] #messages[data-chat-target=daftar]"
+    assert_select "[data-controller=chat] #messages[data-chat-target=list]"
     assert_select "[data-controller=chat] form[data-chat-target=form][data-action*=?]", "turbo:submit-end->chat#reset"
   end
 end

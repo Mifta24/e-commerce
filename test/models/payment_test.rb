@@ -2,17 +2,17 @@ require "test_helper"
 
 class PaymentTest < ActiveSupport::TestCase
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order  = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :pending)
   end
 
-  test "pembayaran gateway valid tanpa bukti dan pengirim" do
+  test "a gateway payment is valid without proof and sender" do
     payment = Payment.new(order: @order, channel: :gateway, status: :waiting, amount: 10_000)
     assert payment.valid?
   end
 
-  test "pembayaran manual tetap wajib bukti dan pengirim" do
+  test "a manual payment still requires proof and sender" do
     payment = Payment.new(order: @order, amount: 10_000)
 
     refute payment.valid?
@@ -20,7 +20,7 @@ class PaymentTest < ActiveSupport::TestCase
     assert payment.errors.key?(:sender_name)
   end
 
-  test "settle! mengonfirmasi pembayaran dan melunasi pesanan" do
+  test "settle! confirms the payment and marks the order as paid" do
     payment = Payment.create!(order: @order, channel: :gateway, status: :waiting, amount: 10_000)
 
     payment.settle!
@@ -31,7 +31,7 @@ class PaymentTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  test "dua pembayaran waiting untuk satu pesanan ditolak database" do
+  test "the database rejects two waiting payments for one order" do
     Payment.create!(order: @order, channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_a")
 
     assert_raises(ActiveRecord::RecordNotUnique) do
@@ -39,11 +39,11 @@ class PaymentTest < ActiveSupport::TestCase
     end
   end
 
-  test "external_id yang sama ditolak database, nil boleh berulang" do
-    Payment.create!(order: @order, channel: :gateway, status: :failed, amount: 10_000, external_id: "ch_sama")
+  test "the database rejects a duplicate external_id, while nil may repeat" do
+    Payment.create!(order: @order, channel: :gateway, status: :failed, amount: 10_000, external_id: "ch_same")
 
     assert_raises(ActiveRecord::RecordNotUnique) do
-      Payment.create!(order: @order, channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_sama")
+      Payment.create!(order: @order, channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_same")
     end
 
     assert_nothing_raised do
@@ -52,7 +52,7 @@ class PaymentTest < ActiveSupport::TestCase
     end
   end
 
-  test "start_gateway_payment! membuat pembayaran waiting lengkap dengan id dan url bayar" do
+  test "start_gateway_payment! creates a waiting payment with an id and a pay url" do
     payment = Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1")
 
     assert payment.persisted?
@@ -63,15 +63,15 @@ class PaymentTest < ActiveSupport::TestCase
     assert_equal "/fake_gateway/charges/#{payment.external_id}", payment.pay_url
   end
 
-  test "start_gateway_payment! menandai pembayaran failed bila gateway gagal, lalu pesanan bisa dibayar lagi" do
-    gateway_mati = Class.new do
+  test "start_gateway_payment! marks the payment failed when the gateway fails, after which the order can be paid again" do
+    dead_gateway = Class.new do
       def create_charge(*, **)
-        raise Gateway::Error, "gateway mati"
+        raise Gateway::Error, "gateway down"
       end
     end.new
 
     assert_raises(Gateway::Error) do
-      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_mati)
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: dead_gateway)
     end
 
     payment = @order.payments.last
@@ -80,36 +80,36 @@ class PaymentTest < ActiveSupport::TestCase
     assert @order.reload.awaiting_payment?
   end
 
-  test "start_gateway_payment! menandai failed untuk error apa pun dari gateway dan tidak membocorkan pesannya" do
-    gateway_error_jaringan = Class.new do
+  test "start_gateway_payment! marks the payment failed for any gateway error and does not leak its message" do
+    network_error_gateway = Class.new do
       def create_charge(*, **)
-        raise Errno::ECONNREFUSED, "rahasia internal 10.0.0.5"
+        raise Errno::ECONNREFUSED, "internal secret 10.0.0.5"
       end
     end.new
 
     error = assert_raises(Gateway::Error) do
-      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_error_jaringan)
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: network_error_gateway)
     end
 
     payment = @order.payments.last
     assert payment.failed?
-    assert_not_includes error.message, "rahasia internal"
-    assert_not_includes payment.failure_reason, "rahasia internal"
+    assert_not_includes error.message, "internal secret"
+    assert_not_includes payment.failure_reason, "internal secret"
     assert @order.reload.awaiting_payment?
   end
 
-  test "start_gateway_payment! menandai failed bila hasil dari gateway gagal disimpan" do
-    Payment.create!(order: buat_pesanan(user: @user, produk: @produk, status: :pending),
-                    channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_sudah_dipakai")
+  test "start_gateway_payment! marks the payment failed when the gateway result cannot be saved" do
+    Payment.create!(order: create_order(user: @user, product: @product, status: :pending),
+                    channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_already_used")
 
-    gateway_id_kembar = Class.new do
+    duplicate_id_gateway = Class.new do
       def create_charge(*, **)
-        Gateway::Charge.new(external_id: "ch_sudah_dipakai", pay_url: "/fake_gateway/charges/ch_sudah_dipakai")
+        Gateway::Charge.new(external_id: "ch_already_used", pay_url: "/fake_gateway/charges/ch_already_used")
       end
     end.new
 
     assert_raises(Gateway::Error) do
-      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway_id_kembar)
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: duplicate_id_gateway)
     end
 
     assert @order.payments.last.failed?

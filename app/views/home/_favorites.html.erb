@@ -1,7 +1,7 @@
 <section class="favorites py-5" id="favorites">
   <h2 class="section-title text-center mb-4">Pilihan Favorit</h2>
 
-  <%# Turbo Frame: klik filter hanya mengganti bagian ini, halaman tidak reload. %>
+  <%# Turbo Frame: clicking a filter only replaces this section; the page does not reload. %>
   <%= turbo_frame_tag "favorites_list" do %>
     <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
       <%= link_to "Semua", root_path, class: "filter-pill #{'active' unless @selected_category}" %>

@@ -12,8 +12,8 @@ class CreatePayments < ActiveRecord::Migration[8.1]
       t.timestamps
 
       t.check_constraint "amount >= 0", name: "payments_amount_not_negative"
-      # satu pesanan hanya boleh punya SATU pembayaran yang "aktif"
-      # (submitted atau confirmed). Yang ditolak (2) tidak dihitung.
+      # an order may only have ONE "active" payment
+      # (submitted or confirmed). Rejected ones (2) do not count.
       t.index :order_id, unique: true, where: "status IN (0, 1)",
               name: "index_payments_one_active_per_order"
     end

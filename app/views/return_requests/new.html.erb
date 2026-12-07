@@ -5,7 +5,7 @@
 <%= form_with model: @return_request, url: order_return_request_path(@order), class: "form-card" do |form| %>
   <% if @return_request.errors.any? %>
     <div class="alert alert-danger">
-      <ul class="mb-0"><% @return_request.errors.full_messages.each do |pesan| %><li><%= pesan %></li><% end %></ul>
+      <ul class="mb-0"><% @return_request.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
     </div>
   <% end %>
   <div class="mb-3">

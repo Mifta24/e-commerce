@@ -5,9 +5,9 @@ class Refund < ApplicationRecord
   enum :status, { requested: 0, succeeded: 1, failed: 2 }
   validates :amount, numericality: { only_integer: true, greater_than: 0 }
 
-  # Satu pembayaran hanya boleh punya satu refund aktif. Dipanggil dua kali = refund yang sama.
+  # A payment may only have one active refund. Calling this twice returns the same refund.
   def self.request!(payment:, reason:)
-    raise ArgumentError, "hanya pembayaran confirmed yang bisa direfund" unless payment.confirmed?
+    raise ArgumentError, "only confirmed payments can be refunded" unless payment.confirmed?
 
     payment.refunds.where(status: %i[requested succeeded]).first ||
       create!(order: payment.order, payment: payment, amount: payment.amount, reason: reason)

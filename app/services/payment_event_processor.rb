@@ -1,14 +1,14 @@
 class PaymentEventProcessor
-  # Status pembayaran yang boleh dilunasi: belum selesai atau tadinya dianggap gagal.
-  BISA_DILUNASI = %w[waiting failed expired canceled].freeze
+  # Payment statuses that may be settled: not yet completed, or previously considered failed.
+  SETTLEABLE_STATUSES = %w[waiting failed expired canceled].freeze
 
   def self.call(event)
     case event.type
     when "payment.paid"    then settle(event)
-    when "payment.failed"  then tutup(event, :failed, "Ditolak oleh gateway")
-    when "payment.expired" then tutup(event, :expired, "Tagihan kedaluwarsa")
-    when "refund.succeeded" then selesaikan_refund(event, :succeeded)
-    when "refund.failed"    then selesaikan_refund(event, :failed)
+    when "payment.failed"  then close_payment(event, :failed, "Ditolak oleh gateway")
+    when "payment.expired" then close_payment(event, :expired, "Tagihan kedaluwarsa")
+    when "refund.succeeded" then settle_refund(event, :succeeded)
+    when "refund.failed"    then settle_refund(event, :failed)
     else :ignored
     end
   end
@@ -20,13 +20,13 @@ class PaymentEventProcessor
       payment.order.with_lock do
         payment.reload
 
-        if !BISA_DILUNASI.include?(payment.status)
+        if !SETTLEABLE_STATUSES.include?(payment.status)
           :ignored
         elsif payment.order.pending?
           payment.settle!
           :applied
         else
-          # uang masuk, tapi pesanan sudah dibatalkan: catat lalu kembalikan
+          # the money arrived, but the order was already canceled: record it, then refund
           payment.update!(status: :confirmed, paid_at: Time.current)
           refund = Refund.request!(payment: payment, reason: "Pembayaran diterima setelah pesanan dibatalkan")
           SubmitRefundJob.perform_later(refund.id)
@@ -35,14 +35,14 @@ class PaymentEventProcessor
       end
   end
 
-  def self.tutup(event, status, alasan)
+  def self.close_payment(event, status, reason)
     payment = Payment.find_by(external_id: event.payment_external_id)
     return :ignored unless payment
 
     payment.order.with_lock do
       payment.reload
       if payment.waiting?
-        payment.update!(status: status, failure_reason: alasan)
+        payment.update!(status: status, failure_reason: reason)
         :applied
       else
         :ignored
@@ -50,7 +50,7 @@ class PaymentEventProcessor
     end
   end
 
-  def self.selesaikan_refund(event, status)
+  def self.settle_refund(event, status)
     refund = Refund.find_by(external_id: event.refund_external_id)
     return :ignored unless refund
 
@@ -66,5 +66,5 @@ class PaymentEventProcessor
 
 
     
-  private_class_method :settle, :tutup, :selesaikan_refund
+  private_class_method :settle, :close_payment, :settle_refund
 end

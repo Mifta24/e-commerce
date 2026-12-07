@@ -8,11 +8,10 @@ class OrdersController < ApplicationController
 
   def show
     @order = current_user.orders.find(params[:id])
-    # ambil product id user saat ini
+    # the product of the order's first item
     @product = @order.order_items.first&.product
-    @rating_saya= current_user&.ratings&.find_by(product: @product)
-    @boleh_menilai = current_user&.sudah_membeli?(@product) || false
-    @rating_saya= current_user&.ratings&.find_by(product: @product)
+    @my_rating = current_user&.ratings&.find_by(product: @product)
+    @can_rate = current_user&.purchased?(@product) || false
   end
 
   def new
@@ -28,7 +27,7 @@ class OrdersController < ApplicationController
     else
       order = Order.checkout(user: current_user, cart: current_cart, address: address)
 
-      # Jika pesanan berhasil dibuat, arahkan pengguna ke halaman detail pesanan. Jika gagal, arahkan kembali ke keranjang dengan pesan kesalahan.
+      # If the order was created, send the user to the order detail page. Otherwise go back to the cart with the error message.
       if order.persisted?
         redirect_to order_path(order), notice: "Pesanan berhasil dibuat."
       else
@@ -37,8 +36,8 @@ class OrdersController < ApplicationController
     end
   end
 
-  # Pelanggan hanya boleh membatalkan pesanan yang belum dibayar dan belum
-  # punya bukti bayar yang menunggu verifikasi.
+  # A customer may only cancel an order that is unpaid and has no payment
+  # proof awaiting verification.
   def cancel
     order = current_user.orders.find(params[:id])
 
@@ -49,7 +48,7 @@ class OrdersController < ApplicationController
     end
   end
 
-  # Pelanggan menandai pesanan diterima
+  # The customer marks the order as received
   def receive
     order = current_user.orders.find(params[:id])
 

@@ -1,40 +1,40 @@
 require "test_helper"
 
-# Pintu masuk chat: pengguna tidak perlu mengetik URL /conversation sendiri
+# Chat entry points: users do not need to type the /conversation URL themselves
 class ChatEntryPointsTest < ActionDispatch::IntegrationTest
   setup do
-    @pembeli = User.create!(name: "Budi Pembeli", email_address: "budi@example.com", password: "password")
+    @buyer = User.create!(name: "Budi Pembeli", email_address: "budi@example.com", password: "password")
     @admin = User.create!(name: "Admin Toko", email_address: "admin@example.com", password: "password", role: :admin)
-    @produk = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
+    @product = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
   end
 
-  test "halaman produk menaut ke chat dengan konteks produk itu" do
-    sign_in_as @pembeli
+  test "product page links to the chat with that product's context" do
+    sign_in_as @buyer
 
-    get product_path(@produk)
+    get product_path(@product)
 
-    assert_select "a[href=?]", conversation_path(product_id: @produk.id), text: /Tanya penjual/
+    assert_select "a[href=?]", conversation_path(product_id: @product.id), text: /Tanya penjual/
   end
 
-  test "tamu juga melihat tombol tanya penjual, lalu diminta login saat mengikutinya" do
-    get product_path(@produk)
-    assert_select "a[href=?]", conversation_path(product_id: @produk.id), text: /Tanya penjual/
+  test "guest also sees the ask-seller button, then is asked to log in when following it" do
+    get product_path(@product)
+    assert_select "a[href=?]", conversation_path(product_id: @product.id), text: /Tanya penjual/
 
-    get conversation_path(product_id: @produk.id)
+    get conversation_path(product_id: @product.id)
     assert_redirected_to new_session_path
   end
 
-  test "halaman pesanan menaut ke chat dengan konteks pesanan itu" do
-    pesanan = buat_pesanan(user: @pembeli, produk: @produk)
-    sign_in_as @pembeli
+  test "order page links to the chat with that order's context" do
+    order = create_order(user: @buyer, product: @product)
+    sign_in_as @buyer
 
-    get order_path(pesanan)
+    get order_path(order)
 
-    assert_select "a[href=?]", conversation_path(order_id: pesanan.id), text: /Tanya soal pesanan ini/
+    assert_select "a[href=?]", conversation_path(order_id: order.id), text: /Tanya soal pesanan ini/
   end
 
-  test "ikon chat di navbar pembeli menuju chatnya" do
-    sign_in_as @pembeli
+  test "buyer's navbar chat icon leads to their chat" do
+    sign_in_as @buyer
 
     get root_path
 
@@ -42,7 +42,7 @@ class ChatEntryPointsTest < ActionDispatch::IntegrationTest
     assert_select "nav.site-nav a[href=?]", admin_conversations_path, false
   end
 
-  test "ikon chat di navbar admin menuju inbox" do
+  test "admin's navbar chat icon leads to the inbox" do
     sign_in_as @admin
 
     get root_path
@@ -51,7 +51,7 @@ class ChatEntryPointsTest < ActionDispatch::IntegrationTest
     assert_select "nav.site-nav a[href=?]", conversation_path, false
   end
 
-  test "tamu juga melihat ikon chat di navbar" do
+  test "guest also sees the chat icon in the navbar" do
     get root_path
 
     assert_select "nav.site-nav a[title=Chat][href=?]", conversation_path

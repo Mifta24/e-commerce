@@ -1,5 +1,5 @@
 <% content_for :title, "Pembayaran #{rupiah(@charge.amount)} | PayTiruan" %>
-<% nomor_va = "8808 #{format('%012d', @charge.id).scan(/\d{4}/).join(' ')}" %>
+<% virtual_account_number = "8808 #{format('%012d', @charge.id).scan(/\d{4}/).join(' ')}" %>
 
 <div class="gw-brand">
   <span class="gw-logo"><i class="bi bi-shield-lock-fill"></i> PayTiruan</span>
@@ -26,7 +26,7 @@
         </span>
         <span class="gw-method-detail">
           <span class="gw-detail-label">Nomor virtual account</span>
-          <span class="gw-va"><%= nomor_va %></span>
+          <span class="gw-va"><%= virtual_account_number %></span>
           <span class="gw-detail-hint">Transfer sesuai jumlah di atas lewat ATM atau mobile banking, lalu tekan Bayar.</span>
         </span>
       </label>
@@ -75,16 +75,16 @@
       <% end %>
     <% end %>
   <% else %>
-    <% hasil = {
+    <% result = {
          "paid"     => [ "bi-check-circle-fill", "gw-result--ok",   "Pembayaran berhasil", "Terima kasih, pembayaran Anda sudah kami terima." ],
          "failed"   => [ "bi-x-circle-fill",     "gw-result--bad",  "Pembayaran gagal", "Pembayaran tidak dapat diproses. Silakan coba lagi dari toko." ],
          "expired"  => [ "bi-clock-history",     "gw-result--warn", "Tagihan kedaluwarsa", "Batas waktu pembayaran sudah lewat." ],
          "canceled" => [ "bi-slash-circle-fill", "gw-result--warn", "Tagihan dibatalkan", "Tagihan ini sudah dibatalkan oleh toko." ]
        }.fetch(@charge.status) %>
-    <div class="gw-result <%= hasil[1] %>">
-      <i class="bi <%= hasil[0] %>"></i>
-      <h1><%= hasil[2] %></h1>
-      <p><%= hasil[3] %></p>
+    <div class="gw-result <%= result[1] %>">
+      <i class="bi <%= result[0] %>"></i>
+      <h1><%= result[2] %></h1>
+      <p><%= result[3] %></p>
     </div>
   <% end %>
 

@@ -1,11 +1,11 @@
-# Membangun body + header callback bertanda tangan untuk satu event.
+# Builds the body + signed callback headers for a single event.
 module FakeGateway::WebhookRequest
   Request = Data.define(:body, :headers)
 
   def self.build(charge:, type:, now: Time.current, refund_external_id: nil)
     body = {
-      # id deterministik: kiriman ulang event yang sama membawa id yang sama (kunci idempotensi).
-      # Untuk event refund, id memakai id refund karena satu tagihan bisa punya beberapa event.
+      # deterministic id: re-sending the same event carries the same id (idempotency key).
+      # For refund events, the id uses the refund id because one charge can have several events.
       id: "evt_#{refund_external_id || charge.external_id}_#{type}",
       type: type,
       created_at: now.iso8601,

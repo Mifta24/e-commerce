@@ -3,98 +3,98 @@ require "test_helper"
 class ProductDiscussionsTest < ActionDispatch::IntegrationTest
   setup do
     @user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @penjawab = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
-    @produk = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
+    @responder = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    @product = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
   end
 
-  def tulis(body, user: @user, parent: nil, status: :tampil)
-    Comment.create!(user: user, product: @produk, body: body, parent: parent, status: status)
+  def post_comment(body, user: @user, parent: nil, status: :visible)
+    Comment.create!(user: user, product: @product, body: body, parent: parent, status: status)
   end
 
-  test "menampilkan komentar dan balasannya" do
-    utama = tulis("Ukurannya pas?")
-    tulis("Pas kok, sudah beli", user: @penjawab, parent: utama)
-    get product_url(@produk)
+  test "shows comments and their replies" do
+    top_comment = post_comment("Ukurannya pas?")
+    post_comment("Pas kok, sudah beli", user: @responder, parent: top_comment)
+    get product_url(@product)
     assert_response :success
-    assert_select "#diskusi", /Diskusi \(2\)/
-    assert_select "#diskusi", /Ukurannya pas\?/
-    assert_select "#diskusi", /Pas kok, sudah beli/
+    assert_select "#discussion", /Diskusi \(2\)/
+    assert_select "#discussion", /Ukurannya pas\?/
+    assert_select "#discussion", /Pas kok, sudah beli/
   end
 
-  test "komentar disembunyikan tidak menampilkan isinya tapi balasannya tetap terlihat" do
-    utama = tulis("isi rahasia", status: :disembunyikan)
-    tulis("balasan masih ada", user: @penjawab, parent: utama)
-    get product_url(@produk)
+  test "hidden comment does not show its body but its replies remain visible" do
+    top_comment = post_comment("isi rahasia", status: :hidden)
+    post_comment("balasan masih ada", user: @responder, parent: top_comment)
+    get product_url(@product)
     assert_not_includes response.body, "isi rahasia"
     assert_includes response.body, "disembunyikan oleh admin"
     assert_includes response.body, "balasan masih ada"
   end
 
-  test "jumlah diskusi hanya menghitung yang tampil" do
-    tulis("terlihat")
-    tulis("tersembunyi", status: :disembunyikan)
-    get product_url(@produk)
-    assert_select "#diskusi", /Diskusi \(1\)/
+  test "discussion count only counts visible comments" do
+    post_comment("terlihat")
+    post_comment("tersembunyi", status: :hidden)
+    get product_url(@product)
+    assert_select "#discussion", /Diskusi \(1\)/
   end
 
-  test "isi ber-HTML di-escape" do
-    tulis("<script>alert(1)</script>")
-    get product_url(@produk)
+  test "HTML in the body is escaped" do
+    post_comment("<script>alert(1)</script>")
+    get product_url(@product)
     assert_includes response.body, "&lt;script&gt;"
     assert_not_includes response.body, "<script>alert(1)"
   end
 
-  test "tamu melihat ajakan masuk dan tidak ada form" do
-    get product_url(@produk)
-    assert_select "form[action=?]", product_comments_path(@produk), 0
-    assert_select "#diskusi a[href=?]", new_session_path
+  test "guest sees the login prompt and no form" do
+    get product_url(@product)
+    assert_select "form[action=?]", product_comments_path(@product), 0
+    assert_select "#discussion a[href=?]", new_session_path
   end
 
-  test "pembeli login melihat form" do
+  test "signed-in buyer sees the form" do
     sign_in_as @user
-    get product_url(@produk)
-    assert_select "form[action=?]", product_comments_path(@produk)
+    get product_url(@product)
+    assert_select "form[action=?]", product_comments_path(@product)
   end
 
-  test "balasan juga punya tombol balas dan form-nya menyapa penulisnya" do
-    utama = tulis("Ukurannya pas?")
-    tulis("Pas kok", user: @penjawab, parent: utama)
+  test "replies also have a reply button and its form addresses the author" do
+    top_comment = post_comment("Ukurannya pas?")
+    post_comment("Pas kok", user: @responder, parent: top_comment)
     sign_in_as @user
-    get product_url(@produk)
-    assert_select "#diskusi details", 3                # satu di komentar utama, satu di balasan
-    assert_select "#diskusi details textarea", text: /@Sari/
+    get product_url(@product)
+    assert_select "#discussion details", 3                # one on the top-level comment, one on the reply
+    assert_select "#discussion details textarea", text: /@Sari/
   end
 
-  test "komentar utama dibatasi per halaman dan terbaru dulu" do
-  7.times { |i| tulis("komentar ke-#{i + 1}") }
-  get product_url(@produk)
+  test "top-level comments are paginated, newest first" do
+  7.times { |i| post_comment("komentar ke-#{i + 1}") }
+  get product_url(@product)
   assert_includes response.body, "komentar ke-7"
   assert_not_includes response.body, "komentar ke-2"
-  assert_select "#diskusi a[href*=?]", "reply_page=2"
-  assert_select "#diskusi a[href*=?]", "#diskusi"
+  assert_select "#discussion a[href*=?]", "reply_page=2"
+  assert_select "#discussion a[href*=?]", "#discussion"
 end
 
-test "halaman kedua menampilkan komentar yang lebih lama" do
-  7.times { |i| tulis("komentar ke-#{i + 1}") }
-  get product_url(@produk, reply_page: 2)
+test "second page shows older comments" do
+  7.times { |i| post_comment("komentar ke-#{i + 1}") }
+  get product_url(@product, reply_page: 2)
   assert_includes response.body, "komentar ke-1"
   assert_includes response.body, "komentar ke-2"
   assert_not_includes response.body, "komentar ke-7"
 end
 
-test "balasan dilipat dan menampilkan jumlahnya" do
-  utama = tulis("Tanya")
-  tulis("Jawab 1", user: @penjawab, parent: utama)
-  tulis("Jawab 2", user: @penjawab, parent: utama)
-  get product_url(@produk)
-  assert_select "#diskusi details > summary", /Lihat 2 balasan/
-  assert_select "#diskusi details[open]", 0
+test "replies are collapsed and show their count" do
+  top_comment = post_comment("Tanya")
+  post_comment("Jawab 1", user: @responder, parent: top_comment)
+  post_comment("Jawab 2", user: @responder, parent: top_comment)
+  get product_url(@product)
+  assert_select "#discussion details > summary", /Lihat 2 balasan/
+  assert_select "#discussion details[open]", 0
 end
 
-test "balasan terbuka kalau ada ?buka=id komentar utamanya" do
-  utama = tulis("Tanya")
-  tulis("Jawab", user: @penjawab, parent: utama)
-  get product_url(@produk, buka: utama.id)
-  assert_select "#diskusi details[open] > summary", /Lihat 1 balasan/
+test "replies are expanded when ?open=id of the top-level comment is given" do
+  top_comment = post_comment("Tanya")
+  post_comment("Jawab", user: @responder, parent: top_comment)
+  get product_url(@product, open: top_comment.id)
+  assert_select "#discussion details[open] > summary", /Lihat 1 balasan/
 end
 end

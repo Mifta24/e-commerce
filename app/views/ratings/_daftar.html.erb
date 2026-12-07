@@ -1,6 +1,0 @@
-<%# Pakai: render "ratings/daftar", ulasan: %>
-<% if ulasan.present? %>
-  <h3 class="h6 mb-2">Ulasan pembeli</h3>
-  <%= render partial: "ratings/ulasan", collection: ulasan, as: :rating %>
-  <%= paginate ulasan, param_name: :ulasan_page, params: { anchor: "rating" } %>
-<% end %>

@@ -3,10 +3,10 @@ require "test_helper"
 class ProductsControllerTest < ActionDispatch::IntegrationTest
   setup do
     Product.destroy_all
-    @sepatu = Category.create!(name: "Sepatu")
-    @baju = Category.create!(name: "Baju")
-    @sneakers = Product.create!(name: "Sneakers", description: "Nyaman dipakai", price: 80_000, stock: 3, category: @sepatu)
-    @kemeja = Product.create!(name: "Kemeja", price: 50_000, stock: 0, category: @baju)
+    @shoes = Category.create!(name: "Sepatu")
+    @clothes = Category.create!(name: "Baju")
+    @sneakers = Product.create!(name: "Sneakers", description: "Nyaman dipakai", price: 80_000, stock: 3, category: @shoes)
+    @shirt = Product.create!(name: "Kemeja", price: 50_000, stock: 0, category: @clothes)
   end
 
   test "index shows a card per product with formatted price" do
@@ -22,7 +22,7 @@ class ProductsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index can be filtered by category" do
-    get products_url(category: @sepatu.id)
+    get products_url(category: @shoes.id)
     assert_select ".pick", 1
     assert_select ".pick-name", "Sneakers"
     assert_select ".filter-pill.active", "Sepatu"
@@ -39,7 +39,7 @@ class ProductsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", /Sneakers/
     assert_select ".detail-price", "Rp80.000"
-    assert_select "a[href=?]", category_path(@sepatu)
+    assert_select "a[href=?]", category_path(@shoes)
   end
 
   test "new and edit render the form" do

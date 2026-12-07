@@ -1,10 +1,10 @@
-require "net/http" # dipakai FakeGateway.transport; tidak termuat otomatis di development
+require "net/http" # used by FakeGateway.transport; not autoloaded in development
 
-# Gateway pembayaran tiruan untuk belajar. Berperilaku seperti penyedia pembayaran sungguhan
-# (Midtrans/Xendit): punya tagihan sendiri dan mengirim callback bertanda tangan ke toko.
+# A fake payment gateway for learning. It behaves like a real payment provider
+# (Midtrans/Xendit): it has its own charges and sends signed callbacks to the store.
 module FakeGateway
   def self.table_name_prefix = "fake_gateway_"
 
-  # Cara job mengirim HTTP. Dijadikan atribut supaya tes bisa menggantinya tanpa jaringan.
+  # How the job sends HTTP. Exposed as an attribute so tests can replace it without a network.
   mattr_accessor :transport, default: ->(url, body, headers) { Net::HTTP.post(URI(url), body, headers) }
 end

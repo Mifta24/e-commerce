@@ -3,8 +3,8 @@ require "test_helper"
 class SubmitRefundJobTest < ActiveJob::TestCase
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = buat_pesanan(user: @user, produk: @produk, status: :canceled)
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :canceled)
     @charge  = FakeGateway::Charge.create!(amount: 10_000)
     @charge.pay!
     @payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
@@ -12,16 +12,16 @@ class SubmitRefundJobTest < ActiveJob::TestCase
     @refund  = Refund.request!(payment: @payment, reason: "Pesanan dibatalkan")
   end
 
-  test "memberi external_id pada refund dan meminta gateway mengirim callback refund.succeeded" do
+  test "assigns an external_id to the refund and asks the gateway to send a refund.succeeded callback" do
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob) do
       SubmitRefundJob.perform_now(@refund.id)
     end
 
     assert_match(/\Arf_/, @refund.reload.external_id)
-    assert @refund.requested?, "hasil akhirnya baru diketahui dari callback"
+    assert @refund.requested?, "the final outcome is only known from the callback"
   end
 
-  test "diulang tidak mengirim permintaan kedua ke gateway" do
+  test "a repeat does not send a second request to the gateway" do
     SubmitRefundJob.perform_now(@refund.id)
     external_id = @refund.reload.external_id
 
@@ -31,7 +31,7 @@ class SubmitRefundJobTest < ActiveJob::TestCase
     assert_equal external_id, @refund.reload.external_id
   end
 
-  test "refund yang sudah selesai tidak diproses lagi" do
+  test "a refund that is already finished is not processed again" do
     @refund.update!(status: :succeeded)
 
     assert_no_enqueued_jobs do
@@ -39,8 +39,8 @@ class SubmitRefundJobTest < ActiveJob::TestCase
     end
   end
 
-  test "gateway menolak: dijadwalkan ulang dengan external_id yang sama" do
-    @charge.update!(status: :unpaid) # tagihan belum dibayar di gateway -> refund ditolak
+  test "gateway rejects: rescheduled with the same external_id" do
+    @charge.update!(status: :unpaid) # charge not paid at the gateway -> refund is rejected
 
     SubmitRefundJob.perform_now(@refund.id)
 

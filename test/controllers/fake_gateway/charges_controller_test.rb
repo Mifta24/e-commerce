@@ -7,7 +7,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     @charge = FakeGateway::Charge.create!(amount: 25_000, return_url: "http://www.example.com/orders/7")
   end
 
-  test "halaman tagihan tampil tanpa login dengan jumlah, metode pembayaran, dan tombol bayar" do
+  test "charge page is shown without login with the amount, payment methods, and pay button" do
     get fake_gateway_charge_path(@charge.external_id)
 
     assert_response :success
@@ -17,14 +17,14 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button", text: /Bayar Rp25\.000/
   end
 
-  test "halaman tagihan memakai layout gateway, bukan navbar toko" do
+  test "charge page uses the gateway layout, not the store navbar" do
     get fake_gateway_charge_path(@charge.external_id)
 
     assert_select "nav.site-nav", count: 0
     assert_select ".gw-card"
   end
 
-  test "tagihan yang sudah dibayar menampilkan hasil tanpa form bayar" do
+  test "paid charge shows the result without a pay form" do
     @charge.pay!
 
     get fake_gateway_charge_path(@charge.external_id)
@@ -34,7 +34,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "http://www.example.com/orders/7"
   end
 
-  test "membayar menandai tagihan paid, menjadwalkan callback, dan kembali ke toko" do
+  test "paying marks the charge as paid, schedules the callback, and returns to the store" do
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ @charge.id, "payment.paid" ]) do
       patch fake_gateway_charge_path(@charge.external_id)
     end
@@ -43,7 +43,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to "http://www.example.com/orders/7"
   end
 
-  test "membayar dua kali tidak menjadwalkan callback kedua" do
+  test "paying twice does not schedule a second callback" do
     patch fake_gateway_charge_path(@charge.external_id)
 
     assert_no_enqueued_jobs do
@@ -52,15 +52,15 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to "http://www.example.com/orders/7"
   end
 
-  test "tagihan yang tidak dikenal menghasilkan 404" do
-    get fake_gateway_charge_path("ch_tidakada")
+  test "unknown charge yields 404" do
+    get fake_gateway_charge_path("ch_nonexistent")
 
     assert_response :not_found
   end
 
-  # ---- hasil lain dan kirim ulang (tahap 2) ----
+  # ---- other outcomes and resend (stage 2) ----
 
-  test "halaman tagihan unpaid menawarkan tombol bayar, gagal, dan kedaluwarsa" do
+  test "unpaid charge page offers pay, failed, and expired buttons" do
     get fake_gateway_charge_path(@charge.external_id)
 
     assert_select "button", text: /Bayar berhasil/
@@ -68,7 +68,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button", text: /Kedaluwarsa/
   end
 
-  test "outcome failed menandai tagihan failed dan menjadwalkan callback payment.failed" do
+  test "outcome failed marks the charge as failed and schedules a payment.failed callback" do
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ @charge.id, "payment.failed" ]) do
       patch fake_gateway_charge_path(@charge.external_id), params: { outcome: "failed" }
     end
@@ -77,7 +77,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to "http://www.example.com/orders/7"
   end
 
-  test "outcome expired menandai tagihan expired dan menjadwalkan callback payment.expired" do
+  test "outcome expired marks the charge as expired and schedules a payment.expired callback" do
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ @charge.id, "payment.expired" ]) do
       patch fake_gateway_charge_path(@charge.external_id), params: { outcome: "expired" }
     end
@@ -85,15 +85,15 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert @charge.reload.expired?
   end
 
-  test "outcome yang tidak dikenal tidak mengubah apa pun" do
+  test "unknown outcome changes nothing" do
     assert_no_enqueued_jobs do
-      patch fake_gateway_charge_path(@charge.external_id), params: { outcome: "meledak" }
+      patch fake_gateway_charge_path(@charge.external_id), params: { outcome: "explode" }
     end
 
     assert @charge.reload.unpaid?
   end
 
-  test "halaman tagihan yang sudah diproses menawarkan kirim ulang callback" do
+  test "processed charge page offers resending the callback" do
     @charge.pay!
 
     get fake_gateway_charge_path(@charge.external_id)
@@ -101,7 +101,7 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button", text: /Kirim ulang callback/
   end
 
-  test "resend menjadwalkan callback dengan tipe yang diminta, termasuk yang tidak sesuai status (untuk uji tidak berurutan)" do
+  test "resend schedules a callback of the requested type, even one that does not match the status (to test out-of-order delivery)" do
     @charge.pay!
 
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ @charge.id, "payment.failed" ]) do
@@ -111,9 +111,9 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to fake_gateway_charge_path(@charge.external_id)
   end
 
-  test "resend dengan tipe yang tidak dikenal ditolak tanpa menjadwalkan apa pun" do
+  test "resend with an unknown type is rejected without scheduling anything" do
     assert_no_enqueued_jobs do
-      post resend_fake_gateway_charge_path(@charge.external_id), params: { type: "payment.meledak" }
+      post resend_fake_gateway_charge_path(@charge.external_id), params: { type: "payment.explode" }
     end
 
     assert_redirected_to fake_gateway_charge_path(@charge.external_id)

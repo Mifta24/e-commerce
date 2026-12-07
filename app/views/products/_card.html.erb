@@ -15,6 +15,6 @@
     <%= rupiah(product.price) %>
     <% if product.stock.zero? %><span class="pill-tag pill-tag--danger ms-1">Habis</span><% end %>
   </div>
-  <%# Belum ada keranjang, jadi tombol ini mengarah ke halaman produk. _top supaya tetap jalan di dalam Turbo Frame. %>
+  <%# There is no cart yet, so this button links to the product page. _top keeps it working inside a Turbo Frame. %>
   <%= link_to "Lihat Detail", product_path(product), class: "btn btn-outline-ink btn-sm w-100", data: { turbo_frame: "_top" } %>
 </div>

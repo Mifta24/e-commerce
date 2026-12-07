@@ -1,13 +1,13 @@
-# Data awal untuk development. Aman dijalankan berulang kali (idempotent):
-# data yang sudah ada diperbarui, bukan digandakan.
+# Seed data for development. Safe to run repeatedly (idempotent):
+# existing data is updated, not duplicated.
 #
-#   bin/rails db:seed          # tambah / perbarui data
-#   bin/rails db:reset         # kosongkan database, migrasi ulang, lalu seed
+#   bin/rails db:seed          # add / update data
+#   bin/rails db:reset         # empty the database, re-run migrations, then seed
 
 # ---------------------------------------------------------------------------
-# Kategori + produk
+# Categories + products
 # ---------------------------------------------------------------------------
-# Format tiap produk: [nama, harga (Rp), stok, deskripsi]
+# Format of each product: [name, price (Rp), stock, description]
 CATALOG = {
   "Pakaian" => [
     [ "Kaos Polos Katun", 75_000, 40, "Kaos katun combed 30s yang adem dan nyaman dipakai sehari-hari." ],
@@ -58,7 +58,7 @@ end
 puts "Kategori: #{Category.count}, Produk: #{Product.count}"
 
 # ---------------------------------------------------------------------------
-# Akun contoh (hanya di development, supaya tidak ada password bawaan di production)
+# Sample accounts (development only, so there is no default password in production)
 # ---------------------------------------------------------------------------
 if Rails.env.development?
   DEV_PASSWORD = "password123".freeze

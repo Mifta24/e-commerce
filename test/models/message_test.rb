@@ -5,242 +5,242 @@ class MessageTest < ActiveSupport::TestCase
   include Turbo::Broadcastable::TestHelper
 
   setup do
-    @pembeli = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @lain = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    @buyer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
     @admin = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
-    @produk = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
-    @percakapan = Conversation.untuk(@pembeli)
+    @product = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
+    @conversation = Conversation.for_user(@buyer)
   end
 
-  def pesan(body: "Halo", user: @pembeli, context: nil, foto: nil)
-    @percakapan.messages.new(body: body, user: user, context: context).tap do |kirim|
-      kirim.photo.attach(**foto) if foto
+  def build_message(body: "Halo", user: @buyer, context: nil, photo: nil)
+    @conversation.messages.new(body: body, user: user, context: context).tap do |message|
+      message.photo.attach(**photo) if photo
     end
   end
 
-  # argumen untuk photo.attach; identify: false = percaya tipe yang kita sebutkan (untuk menguji penolakan)
-  def berkas_foto(isi: PNG_KECIL, tipe: "image/png", nama: "a.png", identify: true)
-    { io: StringIO.new(isi), filename: nama, content_type: tipe, identify: identify }
+  # arguments for photo.attach; identify: false = trust the type we state (to test rejection)
+  def photo_file(content: SMALL_PNG, type: "image/png", name: "a.png", identify: true)
+    { io: StringIO.new(content), filename: name, content_type: type, identify: identify }
   end
 
-  test "sah dari pembeli pemilik percakapan" do
-    assert pesan.valid?
+  test "valid from the buyer who owns the conversation" do
+    assert build_message.valid?
   end
 
-  test "sah dari admin" do
-    assert pesan(user: @admin).valid?
+  test "valid from an admin" do
+    assert build_message(user: @admin).valid?
   end
 
-  test "ditolak dari pembeli lain" do
-    assert_not pesan(user: @lain).valid?
+  test "rejected from another buyer" do
+    assert_not build_message(user: @other_user).valid?
   end
 
-  test "ditolak kalau kosong atau hanya spasi" do
-    assert_not pesan(body: "").valid?
-    assert_not pesan(body: "   ").valid?
+  test "rejected when blank or only whitespace" do
+    assert_not build_message(body: "").valid?
+    assert_not build_message(body: "   ").valid?
   end
 
-  test "batas panjang 1000 karakter" do
-    assert pesan(body: "a" * 1000).valid?
-    assert_not pesan(body: "a" * 1001).valid?
+  test "length limit of 1000 characters" do
+    assert build_message(body: "a" * 1000).valid?
+    assert_not build_message(body: "a" * 1001).valid?
   end
 
-  test "body dipangkas spasi tepinya" do
-    assert_equal "halo", pesan(body: "  halo  ").body
+  test "body is stripped of surrounding whitespace" do
+    assert_equal "halo", build_message(body: "  halo  ").body
   end
 
-  test "konteks produk sah" do
-    assert pesan(context: @produk).valid?
+  test "a product context is valid" do
+    assert build_message(context: @product).valid?
   end
 
-  test "konteks pesanan milik pembeli sah" do
-    pesanan = buat_pesanan(user: @pembeli, produk: @produk)
-    assert pesan(context: pesanan).valid?
+  test "an order context owned by the buyer is valid" do
+    order = create_order(user: @buyer, product: @product)
+    assert build_message(context: order).valid?
   end
 
-  test "konteks pesanan milik user lain ditolak" do
-    pesanan = buat_pesanan(user: @lain, produk: @produk)
-    assert_not pesan(context: pesanan).valid?
+  test "an order context owned by another user is rejected" do
+    order = create_order(user: @other_user, product: @product)
+    assert_not build_message(context: order).valid?
   end
 
-  test "konteks selain Product dan Order ditolak" do
-    assert_not pesan(context: @lain).valid?
+  test "a context other than Product or Order is rejected" do
+    assert_not build_message(context: @other_user).valid?
   end
 
-  test "pesan admin tidak boleh membawa konteks" do
-    assert_not pesan(user: @admin, context: @produk).valid?
+  test "an admin message may not carry a context" do
+    assert_not build_message(user: @admin, context: @product).valid?
   end
 
-  test "peran mengembalikan admin atau customer" do
-    assert_equal "admin", pesan(user: @admin).peran
-    assert_equal "customer", pesan.peran
+  test "role returns admin or customer" do
+    assert_equal "admin", build_message(user: @admin).role
+    assert_equal "customer", build_message.role
   end
 
-  test "cari_konteks menemukan produk" do
-    assert_equal @produk, Message.cari_konteks(@pembeli, product_id: @produk.id)
+  test "find_context finds a product" do
+    assert_equal @product, Message.find_context(@buyer, product_id: @product.id)
   end
 
-  test "cari_konteks menemukan pesanan milik pembeli" do
-    pesanan = buat_pesanan(user: @pembeli, produk: @produk)
-    assert_equal pesanan, Message.cari_konteks(@pembeli, order_id: pesanan.id)
+  test "find_context finds an order owned by the buyer" do
+    order = create_order(user: @buyer, product: @product)
+    assert_equal order, Message.find_context(@buyer, order_id: order.id)
   end
 
-  test "cari_konteks mengabaikan pesanan milik user lain" do
-    pesanan = buat_pesanan(user: @lain, produk: @produk)
-    assert_nil Message.cari_konteks(@pembeli, order_id: pesanan.id)
+  test "find_context ignores an order owned by another user" do
+    order = create_order(user: @other_user, product: @product)
+    assert_nil Message.find_context(@buyer, order_id: order.id)
   end
 
-  test "cari_konteks nil kalau id tidak ada atau tidak diisi" do
-    assert_nil Message.cari_konteks(@pembeli, product_id: 0)
-    assert_nil Message.cari_konteks(@pembeli, order_id: 0)
-    assert_nil Message.cari_konteks(@pembeli)
+  test "find_context is nil when the id does not exist or is not given" do
+    assert_nil Message.find_context(@buyer, product_id: 0)
+    assert_nil Message.find_context(@buyer, order_id: 0)
+    assert_nil Message.find_context(@buyer)
   end
 
-  test "cari_konteks mendahulukan product_id" do
-    pesanan = buat_pesanan(user: @pembeli, produk: @produk)
-    assert_equal @produk, Message.cari_konteks(@pembeli, product_id: @produk.id, order_id: pesanan.id)
+  test "find_context prefers product_id" do
+    order = create_order(user: @buyer, product: @product)
+    assert_equal @product, Message.find_context(@buyer, product_id: @product.id, order_id: order.id)
   end
 
-  test "membuat pesan memperbarui last_message_at percakapan" do
-    kirim = pesan
-    kirim.save!
+  test "creating a message updates the conversation last_message_at" do
+    message = build_message
+    message.save!
 
-    assert_equal kirim.reload.created_at, @percakapan.reload.last_message_at
+    assert_equal message.reload.created_at, @conversation.reload.last_message_at
   end
 
   # --- real-time ---
-  test "pesan baru disiarkan sekali ke stream percakapannya" do
-    assert_turbo_stream_broadcasts @percakapan, count: 1 do
-      pesan.save!
+  test "a new message is broadcast once to its conversation stream" do
+    assert_turbo_stream_broadcasts @conversation, count: 1 do
+      build_message.save!
     end
   end
 
-  test "siaran menambahkan gelembung ke daftar messages" do
-    siaran = capture_turbo_stream_broadcasts(@percakapan) { pesan(body: "Halo siaran").save! }
+  test "the broadcast appends a bubble to the messages list" do
+    broadcasts = capture_turbo_stream_broadcasts(@conversation) { build_message(body: "Halo siaran").save! }
 
-    assert_equal "append", siaran.first["action"]
-    assert_equal "messages", siaran.first["target"]
-    assert_includes siaran.first.to_html, "Halo siaran"
+    assert_equal "append", broadcasts.first["action"]
+    assert_equal "messages", broadcasts.first["target"]
+    assert_includes broadcasts.first.to_html, "Halo siaran"
   end
 
-  test "pesan di percakapan lain tidak disiarkan ke percakapan ini" do
-    percakapan_lain = Conversation.untuk(@lain)
+  test "a message in another conversation is not broadcast to this conversation" do
+    other_conversation = Conversation.for_user(@other_user)
 
-    assert_no_turbo_stream_broadcasts @percakapan do
-      percakapan_lain.messages.create!(user: @lain, body: "rahasia")
+    assert_no_turbo_stream_broadcasts @conversation do
+      other_conversation.messages.create!(user: @other_user, body: "secret")
     end
   end
 
-  test "pesan yang gagal disimpan tidak disiarkan" do
-    assert_no_turbo_stream_broadcasts @percakapan do
-      pesan(body: "   ").save
+  test "a message that fails to save is not broadcast" do
+    assert_no_turbo_stream_broadcasts @conversation do
+      build_message(body: "   ").save
     end
   end
 
-  test "isi script di dalam siaran tetap berupa teks" do
-    siaran = capture_turbo_stream_broadcasts(@percakapan) { pesan(body: "<script>alert(1)</script>").save! }
-    html = siaran.first.to_html
+  test "script content inside the broadcast stays as text" do
+    broadcasts = capture_turbo_stream_broadcasts(@conversation) { build_message(body: "<script>alert(1)</script>").save! }
+    html = broadcasts.first.to_html
 
     assert_includes html, "&lt;script&gt;"
     assert_not_includes html, "<script>"
   end
 
-  test "siaran yang gagal tidak menggagalkan penyimpanan pesan" do
-    # tiru Redis mati: setiap siaran melempar error koneksi
+  test "a failed broadcast does not fail saving the message" do
+    # simulate Redis being down: every broadcast raises a connection error
     ActionCable.server.define_singleton_method(:broadcast) { |*| raise Errno::ECONNREFUSED }
-    kirim = pesan
+    message = build_message
 
-    assert_nothing_raised { kirim.save! }
-    assert kirim.persisted?
-    assert_not_nil @percakapan.reload.last_message_at
+    assert_nothing_raised { message.save! }
+    assert message.persisted?
+    assert_not_nil @conversation.reload.last_message_at
   ensure
     ActionCable.server.singleton_class.remove_method(:broadcast)
   end
 
-  test "alasan penolakan berbahasa Indonesia" do
-    kosong = pesan(body: "  ")
-    panjang = pesan(body: "a" * 1001)
-    kosong.valid?
-    panjang.valid?
+  test "rejection reasons are in Indonesian" do
+    blank_message = build_message(body: "  ")
+    too_long_message = build_message(body: "a" * 1001)
+    blank_message.valid?
+    too_long_message.valid?
 
-    assert_includes kosong.errors.full_messages, "Pesan atau foto harus diisi"
-    assert_includes panjang.errors.full_messages, "Pesan maksimal 1000 karakter"
+    assert_includes blank_message.errors.full_messages, "Pesan atau foto harus diisi"
+    assert_includes too_long_message.errors.full_messages, "Pesan maksimal 1000 karakter"
   end
 
-  test "baris baru dari browser (CRLF) dihitung satu karakter" do
-    # textarea menghitung baris baru sebagai 1, tetapi browser mengirimnya sebagai \r\n
-    kirim = pesan(body: ("a" * 495) + ("\r\n" * 10) + ("b" * 495))
+  test "newlines from the browser (CRLF) count as one character" do
+    # a textarea counts a newline as 1, but the browser sends it as \r\n
+    message = build_message(body: ("a" * 495) + ("\r\n" * 10) + ("b" * 495))
 
-    assert kirim.save, kirim.errors.full_messages.to_sentence
-    assert_not_includes kirim.body, "\r"
+    assert message.save, message.errors.full_messages.to_sentence
+    assert_not_includes message.body, "\r"
   end
 
-  # --- lampiran foto ---
-  test "sah dengan foto saja tanpa teks" do
-    kirim = pesan(body: "", foto: berkas_foto)
+  # --- photo attachment ---
+  test "valid with a photo only and no text" do
+    message = build_message(body: "", photo: photo_file)
 
-    assert kirim.valid?, kirim.errors.full_messages.to_sentence
-    kirim.save!
-    assert kirim.reload.photo.attached?
-    assert_equal "", kirim.body
+    assert message.valid?, message.errors.full_messages.to_sentence
+    message.save!
+    assert message.reload.photo.attached?
+    assert_equal "", message.body
   end
 
-  test "sah dengan foto dan teks" do
-    assert pesan(body: "Ini bukti transfernya", foto: berkas_foto).valid?
+  test "valid with a photo and text" do
+    assert build_message(body: "Ini bukti transfernya", photo: photo_file).valid?
   end
 
-  test "teks nil dengan foto tersimpan sebagai string kosong" do
-    kirim = pesan(body: nil, foto: berkas_foto)
+  test "nil text with a photo is stored as an empty string" do
+    message = build_message(body: nil, photo: photo_file)
 
-    kirim.save!
-    assert_equal "", kirim.reload.body
+    message.save!
+    assert_equal "", message.reload.body
   end
 
-  test "tanpa teks dan tanpa foto ditolak dengan alasan yang jelas" do
-    kirim = pesan(body: "   ")
+  test "no text and no photo is rejected with a clear reason" do
+    message = build_message(body: "   ")
 
-    assert_not kirim.valid?
-    assert_includes kirim.errors.full_messages, "Pesan atau foto harus diisi"
+    assert_not message.valid?
+    assert_includes message.errors.full_messages, "Pesan atau foto harus diisi"
   end
 
-  test "teks lebih dari 1000 karakter tetap ditolak walau ada foto" do
-    kirim = pesan(body: "a" * 1001, foto: berkas_foto)
+  test "text over 1000 characters is still rejected even with a photo" do
+    message = build_message(body: "a" * 1001, photo: photo_file)
 
-    assert_not kirim.valid?
-    assert_includes kirim.errors.full_messages, "Pesan maksimal 1000 karakter"
+    assert_not message.valid?
+    assert_includes message.errors.full_messages, "Pesan maksimal 1000 karakter"
   end
 
-  test "GIF dan SVG ditolak" do
+  test "GIF and SVG are rejected" do
     {
       "image/gif" => "g.gif",
       "image/svg+xml" => "s.svg",
       "application/pdf" => "d.pdf"
-    }.each do |tipe, nama|
-      kirim = pesan(foto: berkas_foto(tipe: tipe, nama: nama, identify: false))
+    }.each do |type, name|
+      message = build_message(photo: photo_file(type: type, name: name, identify: false))
 
-      assert_not kirim.valid?, "#{tipe} seharusnya ditolak"
-      assert_includes kirim.errors.full_messages, "Foto harus berformat JPG, PNG, atau WebP"
+      assert_not message.valid?, "#{type} should be rejected"
+      assert_includes message.errors.full_messages, "Foto harus berformat JPG, PNG, atau WebP"
     end
   end
 
-  test "JPG dan WebP diterima" do
-    assert pesan(foto: berkas_foto(tipe: "image/jpeg", nama: "a.jpg", identify: false)).valid?
-    assert pesan(foto: berkas_foto(tipe: "image/webp", nama: "a.webp", identify: false)).valid?
+  test "JPG and WebP are accepted" do
+    assert build_message(photo: photo_file(type: "image/jpeg", name: "a.jpg", identify: false)).valid?
+    assert build_message(photo: photo_file(type: "image/webp", name: "a.webp", identify: false)).valid?
   end
 
-  test "foto lebih dari 5 MB ditolak, tepat 5 MB diterima" do
-    besar = pesan(foto: berkas_foto(isi: "a" * (5.megabytes + 1), identify: false))
-    pas = pesan(foto: berkas_foto(isi: "a" * 5.megabytes, identify: false))
+  test "a photo over 5 MB is rejected, exactly 5 MB is accepted" do
+    large = build_message(photo: photo_file(content: "a" * (5.megabytes + 1), identify: false))
+    exact = build_message(photo: photo_file(content: "a" * 5.megabytes, identify: false))
 
-    assert_not besar.valid?
-    assert_includes besar.errors.full_messages, "Foto maksimal 5 MB"
-    assert pas.valid?, pas.errors.full_messages.to_sentence
+    assert_not large.valid?
+    assert_includes large.errors.full_messages, "Foto maksimal 5 MB"
+    assert exact.valid?, exact.errors.full_messages.to_sentence
   end
 
-  test "foto punya varian small yang bisa dibuat" do
-    kirim = pesan(body: "", foto: berkas_foto)
-    kirim.save!
+  test "the photo has a small variant that can be generated" do
+    message = build_message(body: "", photo: photo_file)
+    message.save!
 
-    assert_not_empty kirim.photo.variant(:small).processed.download
+    assert_not_empty message.photo.variant(:small).processed.download
   end
 end

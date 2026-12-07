@@ -4,20 +4,20 @@ class OrderTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order  = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :pending)
   end
 
-  # pembayaran gateway yang sedang menunggu, lengkap dengan tagihannya di gateway tiruan
-  def buat_tagihan_waiting
+  # a waiting gateway payment, together with its charge in the fake gateway
+  def create_waiting_charge
     @charge  = FakeGateway::Charge.create!(amount: 10_000)
     @payment = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000,
                                        external_id: @charge.external_id, pay_url: "/fake_gateway/charges/#{@charge.external_id}")
   end
 
-  test "cancel membatalkan pembayaran waiting dan tagihannya di gateway" do
-    buat_tagihan_waiting
+  test "cancel cancels the waiting payment and its charge at the gateway" do
+    create_waiting_charge
 
     assert @order.cancel
 
@@ -26,50 +26,50 @@ class OrderTest < ActiveSupport::TestCase
     assert @charge.reload.canceled?
   end
 
-  test "cancel mengembalikan stok produk" do
-    buat_tagihan_waiting
+  test "cancel restores the product stock" do
+    create_waiting_charge
 
     @order.cancel
 
-    assert_equal 4, @produk.reload.stock
+    assert_equal 4, @product.reload.stock
   end
 
-  test "cancel tetap berhasil walau gateway gagal membatalkan tagihan" do
-    buat_tagihan_waiting
-    gateway_mati = Class.new do
+  test "cancel still succeeds even when the gateway fails to cancel the charge" do
+    create_waiting_charge
+    failing_gateway = Class.new do
       def cancel_charge(*)
-        raise Gateway::Error, "gateway mati"
+        raise Gateway::Error, "gateway down"
       end
     end.new
 
-    assert @order.cancel(gateway: gateway_mati)
+    assert @order.cancel(gateway: failing_gateway)
 
     assert @order.reload.canceled?
     assert @payment.reload.canceled?
-    assert @charge.reload.unpaid?, "tagihan di gateway tetap ada; ditangani lewat refund bila nanti dibayar"
+    assert @charge.reload.unpaid?, "the charge at the gateway remains; handled through a refund if it is paid later"
   end
 
-  test "cancel pesanan tanpa pembayaran gateway tidak memanggil gateway sama sekali" do
-    gateway_tidak_boleh_dipanggil = Class.new do
+  test "canceling an order without a gateway payment does not call the gateway at all" do
+    forbidden_gateway = Class.new do
       def cancel_charge(*)
-        raise "tidak boleh dipanggil"
+        raise "must not be called"
       end
     end.new
 
-    assert @order.cancel(gateway: gateway_tidak_boleh_dipanggil)
+    assert @order.cancel(gateway: forbidden_gateway)
     assert @order.reload.canceled?
   end
 
-  test "cancelable_by_customer? benar untuk pesanan baru dan pesanan dengan pembayaran waiting" do
+  test "cancelable_by_customer? is true for a new order and an order with a waiting payment" do
     assert @order.cancelable_by_customer?
 
-    buat_tagihan_waiting
+    create_waiting_charge
     assert @order.reload.cancelable_by_customer?
   end
 
-  test "cancelable_by_customer? salah untuk pembayaran yang sedang diverifikasi admin dan pesanan yang sudah lunas" do
-    buat_tagihan_waiting
-    @payment.update_columns(status: Payment.statuses[:submitted]) # bukti transfer menunggu admin
+  test "cancelable_by_customer? is false for a payment being verified by an admin and for a paid order" do
+    create_waiting_charge
+    @payment.update_columns(status: Payment.statuses[:submitted]) # transfer proof awaiting the admin
     assert_not @order.reload.cancelable_by_customer?
 
     @payment.update_columns(status: Payment.statuses[:confirmed])
@@ -77,9 +77,9 @@ class OrderTest < ActiveSupport::TestCase
     assert_not @order.reload.cancelable_by_customer?
   end
 
-  # ---- refund saat pesanan lunas dibatalkan (tahap 5) ----
+  # ---- refund when a paid order is canceled (stage 5) ----
 
-  def lunasi_dengan(channel)
+  def pay_with(channel)
     @charge  = FakeGateway::Charge.create!(amount: 10_000)
     @charge.pay!
     @payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
@@ -88,8 +88,8 @@ class OrderTest < ActiveSupport::TestCase
     @order.update!(status: :paid)
   end
 
-  test "membatalkan pesanan lunas lewat gateway membuat refund dan menjadwalkan pengirimannya" do
-    lunasi_dengan(:gateway)
+  test "canceling an order paid through the gateway creates a refund and schedules its submission" do
+    pay_with(:gateway)
 
     assert_enqueued_jobs 1, only: SubmitRefundJob do
       assert @order.cancel
@@ -102,8 +102,8 @@ class OrderTest < ActiveSupport::TestCase
     assert @order.reload.canceled?
   end
 
-  test "membatalkan pesanan lunas lewat transfer manual membuat refund tanpa menghubungi gateway" do
-    lunasi_dengan(:manual)
+  test "canceling an order paid by manual transfer creates a refund without contacting the gateway" do
+    pay_with(:manual)
 
     assert_no_enqueued_jobs only: SubmitRefundJob do
       assert @order.cancel
@@ -112,16 +112,16 @@ class OrderTest < ActiveSupport::TestCase
     assert @payment.refunds.last.requested?
   end
 
-  test "membatalkan pesanan yang belum lunas tidak membuat refund" do
-    buat_tagihan_waiting
+  test "canceling an unpaid order creates no refund" do
+    create_waiting_charge
 
     assert_no_difference -> { Refund.count } do
       @order.cancel
     end
   end
 
-  test "membatalkan dua kali tidak membuat refund kedua" do
-    lunasi_dengan(:gateway)
+  test "canceling twice does not create a second refund" do
+    pay_with(:gateway)
     @order.cancel
 
     assert_no_difference -> { Refund.count } do
@@ -129,15 +129,15 @@ class OrderTest < ActiveSupport::TestCase
     end
   end
 
-  # ---- pesanan diterima (retur tahap 1) ----
+  # ---- order received (returns stage 1) ----
 
-  def buat_pesanan_dikirim
+  def create_shipped_order
     @order.update!(status: :shipped, courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
     @order
   end
 
-  test "receive menyelesaikan pesanan shipped dan mencatat waktu selesai" do
-    buat_pesanan_dikirim
+  test "receive completes a shipped order and records the completion time" do
+    create_shipped_order
 
     assert @order.receive
 
@@ -145,29 +145,29 @@ class OrderTest < ActiveSupport::TestCase
     assert_in_delta Time.current, @order.completed_at, 5.seconds
   end
 
-  test "receive tidak berlaku untuk status selain shipped" do
+  test "receive does not apply to statuses other than shipped" do
     %i[pending paid canceled].each do |status|
       @order.update!(status: status)
 
-      assert_not @order.receive, "receive harus false untuk status #{status}"
+      assert_not @order.receive, "receive must be false for status #{status}"
 
       assert_equal status.to_s, @order.reload.status
       assert_nil @order.completed_at
     end
   end
 
-  test "receive dua kali: yang kedua false dan completed_at tidak berubah" do
-    buat_pesanan_dikirim
+  test "receive twice: the second is false and completed_at does not change" do
+    create_shipped_order
     @order.receive
-    pertama = @order.reload.completed_at
+    first_completed_at = @order.reload.completed_at
 
     assert_not @order.receive
 
-    assert_equal pertama, @order.reload.completed_at
+    assert_equal first_completed_at, @order.reload.completed_at
   end
 
-  test "complete oleh admin mengisi completed_at" do
-    buat_pesanan_dikirim
+  test "complete by an admin sets completed_at" do
+    create_shipped_order
 
     assert @order.complete
 
@@ -175,17 +175,17 @@ class OrderTest < ActiveSupport::TestCase
     assert_in_delta Time.current, @order.completed_at, 5.seconds
   end
 
-  test "complete setelah receive ditolak dan tidak mengubah completed_at" do
-    buat_pesanan_dikirim
+  test "complete after receive is rejected and does not change completed_at" do
+    create_shipped_order
     @order.receive
-    pertama = @order.reload.completed_at
+    first_completed_at = @order.reload.completed_at
 
     assert_not @order.complete
 
-    assert_equal pertama, @order.reload.completed_at
+    assert_equal first_completed_at, @order.reload.completed_at
   end
 
-  test "complete tidak berlaku untuk pesanan yang belum dikirim" do
+  test "complete does not apply to an order that has not been shipped" do
     @order.update!(status: :paid)
 
     assert_not @order.complete
@@ -194,208 +194,208 @@ class OrderTest < ActiveSupport::TestCase
     assert_nil @order.completed_at
   end
 
-  test "pelanggan yang sudah menerima barang boleh menilai produk" do
-    buat_pesanan_dikirim
-    assert_not @user.sudah_membeli?(@produk)
+  test "a customer who has received the goods may rate the product" do
+    create_shipped_order
+    assert_not @user.purchased?(@product)
 
     @order.receive
 
-    assert @user.sudah_membeli?(@produk)
+    assert @user.purchased?(@product)
   end
 
-  # ---- penyelesaian otomatis (retur tahap 1) ----
+  # ---- auto-completion (returns stage 1) ----
 
-  test "auto_completable memuat pesanan shipped yang dikirim lebih dari batas hari" do
-    lewat = buat_pesanan_dikirim
-    lewat.update_columns(shipped_at: 8.days.ago)
+  test "auto_completable includes shipped orders shipped more than the limit of days ago" do
+    overdue = create_shipped_order
+    overdue.update_columns(shipped_at: 8.days.ago)
 
-    assert_includes Order.auto_completable, lewat
+    assert_includes Order.auto_completable, overdue
   end
 
-  test "auto_completable tidak memuat pesanan shipped yang belum lewat batas" do
-    belum = buat_pesanan_dikirim
-    belum.update_columns(shipped_at: 6.days.ago)
+  test "auto_completable excludes shipped orders not yet past the limit" do
+    not_overdue = create_shipped_order
+    not_overdue.update_columns(shipped_at: 6.days.ago)
 
-    assert_not_includes Order.auto_completable, belum
+    assert_not_includes Order.auto_completable, not_overdue
   end
 
-  test "auto_completable tidak memuat pesanan shipped tanpa shipped_at" do
+  test "auto_completable excludes shipped orders without shipped_at" do
     @order.update_columns(status: Order.statuses[:shipped], shipped_at: nil)
 
     assert_not_includes Order.auto_completable, @order
   end
 
-  test "auto_completable tidak memuat pesanan paid dan completed" do
+  test "auto_completable excludes paid and completed orders" do
     [ :paid, :completed ].each do |status|
-      pesanan = buat_pesanan(user: @user, produk: @produk, status: status)
-      pesanan.update_columns(shipped_at: 30.days.ago)
+      order = create_order(user: @user, product: @product, status: status)
+      order.update_columns(shipped_at: 30.days.ago)
 
-      assert_not_includes Order.auto_completable, pesanan, "status #{status} tidak boleh ikut"
+      assert_not_includes Order.auto_completable, order, "status #{status} must not be included"
     end
   end
 
-  # ---- syarat mengajukan retur (retur tahap 2) ----
+  # ---- requirements for requesting a return (returns stage 2) ----
 
-  test "return_blocker nil untuk pesanan completed, lunas, dalam batas waktu" do
-    assert_nil buat_pesanan_selesai.return_blocker
+  test "return_blocker is nil for a completed, paid order within the time limit" do
+    assert_nil create_completed_order.return_blocker
   end
 
-  test "return_blocker menolak pesanan yang belum diterima" do
+  test "return_blocker rejects an order that has not been received" do
     %i[pending paid canceled].each do |status|
       @order.update!(status: status)
       assert_equal "Pesanan belum diterima.", @order.return_blocker, "status #{status}"
     end
 
-    buat_pesanan_dikirim
+    create_shipped_order
     assert_equal "Pesanan belum diterima.", @order.return_blocker
   end
 
-  test "return_blocker menolak pesanan completed lama yang completed_at-nya kosong" do
-    pesanan = buat_pesanan_selesai
-    pesanan.update_columns(completed_at: nil)
+  test "return_blocker rejects an old completed order whose completed_at is empty" do
+    order = create_completed_order
+    order.update_columns(completed_at: nil)
 
-    assert_equal "Pesanan belum diterima.", pesanan.return_blocker
+    assert_equal "Pesanan belum diterima.", order.return_blocker
   end
 
-  test "return_blocker menolak pesanan yang lewat batas waktu" do
-    pesanan = buat_pesanan_selesai(completed_at: 8.days.ago)
+  test "return_blocker rejects an order past the time limit" do
+    order = create_completed_order(completed_at: 8.days.ago)
 
-    assert_equal "Batas pengajuan pengembalian sudah lewat.", pesanan.return_blocker
+    assert_equal "Batas pengajuan pengembalian sudah lewat.", order.return_blocker
   end
 
-  test "batas waktu: sampai tepat 7 hari boleh, sedetik sesudahnya ditolak" do
-    diterima = Time.zone.local(2026, 11, 1, 10, 0, 0)
-    pesanan  = buat_pesanan_selesai(completed_at: diterima)
+  test "time limit: up to exactly 7 days is allowed, one second later is rejected" do
+    received_at = Time.zone.local(2026, 11, 1, 10, 0, 0)
+    order = create_completed_order(completed_at: received_at)
 
-    travel_to(diterima + 7.days - 1.second) { assert_nil pesanan.return_blocker }
-    travel_to(diterima + 7.days) { assert_nil pesanan.return_blocker } # tepat 7 hari masih boleh
-    travel_to(diterima + 7.days + 1.second) do
-      assert_equal "Batas pengajuan pengembalian sudah lewat.", pesanan.return_blocker
+    travel_to(received_at + 7.days - 1.second) { assert_nil order.return_blocker }
+    travel_to(received_at + 7.days) { assert_nil order.return_blocker } # exactly 7 days is still allowed
+    travel_to(received_at + 7.days + 1.second) do
+      assert_equal "Batas pengajuan pengembalian sudah lewat.", order.return_blocker
     end
   end
 
-  test "return_blocker menolak pesanan tanpa pembayaran yang lunas" do
-    pesanan = buat_pesanan(user: @user, produk: @produk, status: :completed)
-    pesanan.update!(completed_at: 1.day.ago)
+  test "return_blocker rejects an order without a paid payment" do
+    order = create_order(user: @user, product: @product, status: :completed)
+    order.update!(completed_at: 1.day.ago)
 
-    assert_equal "Pesanan ini tidak punya pembayaran yang lunas.", pesanan.return_blocker
+    assert_equal "Pesanan ini tidak punya pembayaran yang lunas.", order.return_blocker
   end
 
-  test "return_blocker menolak bila dana sudah atau sedang dikembalikan" do
+  test "return_blocker rejects when the money has been or is being refunded" do
     %i[requested succeeded].each do |status|
-      pesanan = buat_pesanan_selesai
-      Refund.request!(payment: pesanan.payments.confirmed.first, reason: "Uji").update!(status: status)
+      order = create_completed_order
+      Refund.request!(payment: order.payments.confirmed.first, reason: "Uji").update!(status: status)
 
-      assert_equal "Dana pesanan ini sudah dikembalikan atau sedang diproses.", pesanan.return_blocker,
-                   "refund #{status} harus memblokir"
+      assert_equal "Dana pesanan ini sudah dikembalikan atau sedang diproses.", order.return_blocker,
+                   "refund #{status} must block"
     end
   end
 
-  test "refund failed tidak memblokir pengajuan" do
-    pesanan = buat_pesanan_selesai
-    Refund.request!(payment: pesanan.payments.confirmed.first, reason: "Uji").update!(status: :failed)
+  test "a failed refund does not block a request" do
+    order = create_completed_order
+    Refund.request!(payment: order.payments.confirmed.first, reason: "Uji").update!(status: :failed)
 
-    assert_nil pesanan.return_blocker
+    assert_nil order.return_blocker
   end
 
-  test "return_blocker menolak pesanan yang sudah punya permintaan" do
-    pesanan = buat_pesanan_selesai
-    buat_permintaan_retur(pesanan)
+  test "return_blocker rejects an order that already has a request" do
+    order = create_completed_order
+    create_return_request(order)
 
-    assert_equal "Pesanan ini sudah punya permintaan pengembalian.", pesanan.return_blocker
+    assert_equal "Pesanan ini sudah punya permintaan pengembalian.", order.return_blocker
   end
 
-  test "permintaan yang dibatalkan tidak memblokir pengajuan baru" do
-    pesanan = buat_pesanan_selesai
-    buat_permintaan_retur(pesanan, status: :canceled)
+  test "a canceled request does not block a new request" do
+    order = create_completed_order
+    create_return_request(order, status: :canceled)
 
-    assert_nil pesanan.return_blocker
+    assert_nil order.return_blocker
   end
 
-  test "return_blocker melaporkan syarat pertama yang gagal sesuai urutan" do
-    pesanan = buat_pesanan(user: @user, produk: @produk, status: :paid) # belum diterima dan belum lunas
+  test "return_blocker reports the first failing requirement in order" do
+    order = create_order(user: @user, product: @product, status: :paid) # not yet received and not yet paid
 
-    assert_equal "Pesanan belum diterima.", pesanan.return_blocker
+    assert_equal "Pesanan belum diterima.", order.return_blocker
   end
 
-  # ---- laporan penjualan mengecualikan pesanan yang direfund (retur tahap 5, Task 3) ----
+  # ---- sales reports exclude refunded orders (returns stage 5, Task 3) ----
 
-  test "laku memuat pesanan paid, shipped, dan completed yang tidak direfund" do
+  test "sold includes paid, shipped, and completed orders that are not refunded" do
     %i[paid shipped completed].each do |status|
-      pesanan = buat_pesanan_selesai
-      pesanan.update_columns(status: Order.statuses[status])
+      order = create_completed_order
+      order.update_columns(status: Order.statuses[status])
 
-      assert_includes Order.laku, pesanan, "status #{status} harus terhitung"
+      assert_includes Order.sold, order, "status #{status} must be counted"
     end
   end
 
-  test "laku tidak memuat pesanan dengan refund requested" do
-    pesanan = buat_pesanan_selesai
-    buat_refund(pesanan, status: :requested)
+  test "sold excludes an order with a requested refund" do
+    order = create_completed_order
+    create_refund(order, status: :requested)
 
-    assert_not_includes Order.laku, pesanan
+    assert_not_includes Order.sold, order
   end
 
-  test "laku tidak memuat pesanan dengan refund succeeded" do
-    pesanan = buat_pesanan_selesai
-    buat_refund(pesanan, status: :succeeded)
+  test "sold excludes an order with a succeeded refund" do
+    order = create_completed_order
+    create_refund(order, status: :succeeded)
 
-    assert_not_includes Order.laku, pesanan
+    assert_not_includes Order.sold, order
   end
 
-  test "laku tetap memuat pesanan dengan refund failed" do
-    pesanan = buat_pesanan_selesai
-    buat_refund(pesanan, status: :failed)
+  test "sold still includes an order with a failed refund" do
+    order = create_completed_order
+    create_refund(order, status: :failed)
 
-    assert_includes Order.laku, pesanan
+    assert_includes Order.sold, order
   end
 
-  test "pesanan dengan refund failed lalu refund requested tidak dihitung" do
-    pesanan = buat_pesanan_selesai
-    buat_refund(pesanan, status: :failed)
-    buat_refund(pesanan, status: :requested)
+  test "an order with a failed refund followed by a requested refund is not counted" do
+    order = create_completed_order
+    create_refund(order, status: :failed)
+    create_refund(order, status: :requested)
 
-    assert_not_includes Order.laku, pesanan
+    assert_not_includes Order.sold, order
   end
 
-  test "refund satu pesanan tidak mengecualikan pesanan lain" do
-    direfund = buat_pesanan_selesai
-    utuh     = buat_pesanan_selesai
-    buat_refund(direfund)
+  test "one order's refund does not exclude another order" do
+    refunded = create_completed_order
+    intact   = create_completed_order
+    create_refund(refunded)
 
-    assert_not_includes Order.laku, direfund
-    assert_includes Order.laku, utuh
+    assert_not_includes Order.sold, refunded
+    assert_includes Order.sold, intact
   end
 
-  test "laku tidak memuat pesanan canceled walau tanpa refund" do
-    pesanan = buat_pesanan_selesai
-    pesanan.update_columns(status: Order.statuses[:canceled])
+  test "sold excludes a canceled order even without a refund" do
+    order = create_completed_order
+    order.update_columns(status: Order.statuses[:canceled])
 
-    assert_not_includes Order.laku, pesanan
+    assert_not_includes Order.sold, order
   end
 
-  test "laku tetap bisa dirangkai dengan dalam_hari dan menjumlahkan total" do
-    utuh     = buat_pesanan_selesai
-    direfund = buat_pesanan_selesai
-    direfund.update_columns(total: 70_000)
-    buat_refund(direfund)
+  test "sold can still be chained with within_days and summing the total" do
+    intact   = create_completed_order
+    refunded = create_completed_order
+    refunded.update_columns(total: 70_000)
+    create_refund(refunded)
 
-    periode = Order.laku.dalam_hari(30)
+    period = Order.sold.within_days(30)
 
-    assert_includes periode, utuh
-    assert_not_includes periode, direfund
-    assert_equal 10_000, periode.sum(:total)
+    assert_includes period, intact
+    assert_not_includes period, refunded
+    assert_equal 10_000, period.sum(:total)
   end
 
-  test "penjualan_per_hari tidak menghitung pesanan yang direfund" do
-    buat_pesanan_selesai
-    direfund = buat_pesanan_selesai
-    direfund.update_columns(total: 70_000)
-    buat_refund(direfund)
+  test "daily_sales does not count refunded orders" do
+    create_completed_order
+    refunded = create_completed_order
+    refunded.update_columns(total: 70_000)
+    create_refund(refunded)
 
-    hari_ini = Order.penjualan_per_hari(7).last
+    today = Order.daily_sales(7).last
 
-    assert_equal 10_000, hari_ini[:total]
-    assert_equal 1, hari_ini[:jumlah]
+    assert_equal 10_000, today[:total]
+    assert_equal 1, today[:count]
   end
 end

@@ -1,30 +1,31 @@
-// Stimulus controller untuk percakapan chat: gulir ke bawah tiap ada pesan baru, dan reset form tiap berhasil mengirim pesan
+// Stimulus controller for the chat conversation: scrolls to the bottom whenever a new message arrives, and resets the form after a message is sent successfully
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["daftar", "form"]
+  static targets = ["list", "form"]
 
-    //   untuk mengawasi daftar pesan: tiap ada gelembung baru, gulir ke bawah
+  // watches the message list: whenever a new bubble is added, scroll to the bottom
   connect() {
-    this.keBawah()
-    // awasi daftar: tiap ada gelembung baru, gulir ke bawah
-    this.pengamat = new MutationObserver(() => this.keBawah())
-    this.pengamat.observe(this.daftarTarget, { childList: true })
+    this.scrollToBottom()
+    this.observer = new MutationObserver(() => this.scrollToBottom())
+    this.observer.observe(this.listTarget, { childList: true })
   }
 
-    //   hentikan pengawasan daftar pesan saat controller dilepas
+  // stop watching the message list when the controller is disconnected
   disconnect() {
-    this.pengamat.disconnect()
+    this.observer.disconnect()
   }
-    //   reset form setelah berhasil mengirim pesan
+
+  // reset the form after a message is sent successfully
   reset(event) {
-    if (!event.detail.success) return // gagal: biarkan ketikan tetap ada
+    if (!event.detail.success) return // failed: keep what the user typed
 
     this.formTarget.reset()
     this.formTarget.querySelector("textarea").focus()
   }
-    //   gulir
-  keBawah() {
-    this.daftarTarget.scrollTop = this.daftarTarget.scrollHeight
+
+  // scroll the message list to the bottom
+  scrollToBottom() {
+    this.listTarget.scrollTop = this.listTarget.scrollHeight
   }
 }

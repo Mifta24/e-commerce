@@ -19,7 +19,7 @@
       <%= link_to @product.category.name, category_path(@product.category), class: "pill-tag mb-3" %>
     <% end %>
     <h1 class="section-title mb-3"><strong><%= @product.name %></strong></h1>
-    <div class="mb-2"><%= render "ratings/ringkasan", product: @product %></div>
+    <div class="mb-2"><%= render "ratings/summary", product: @product %></div>
     <p class="detail-price mb-2"><%= rupiah(@product.price) %></p>
     <p class="mb-4">
       <% if @product.stock.positive? %>
@@ -51,5 +51,5 @@
     </div>  
   </div>
 </section>
-<%= render "comments/section", product: @product, comments: @comments, jumlah: @jumlah_diskusi %>
-<%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya, ulasan: @ulasan %>
+<%= render "comments/section", product: @product, comments: @comments, count: @discussions_count %>
+<%= render "ratings/section", product: @product, can_rate: @can_rate, my_rating: @my_rating, reviews: @reviews %>

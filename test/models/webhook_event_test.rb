@@ -6,7 +6,7 @@ class WebhookEventTest < ActiveSupport::TestCase
                        refund_external_id: nil, occurred_at: Time.current)
   end
 
-  test "claim pertama menyimpan event beserta isinya" do
+  test "the first claim stores the event with its contents" do
     record = WebhookEvent.claim(provider: "fake", event: event, payload: '{"a":1}')
 
     assert_instance_of WebhookEvent, record
@@ -20,7 +20,7 @@ class WebhookEventTest < ActiveSupport::TestCase
     assert_nil record.processed_at
   end
 
-  test "claim untuk event yang sama mengembalikan nil dan tidak menambah baris" do
+  test "claiming the same event again returns nil and adds no row" do
     WebhookEvent.claim(provider: "fake", event: event, payload: "{}")
 
     assert_no_difference -> { WebhookEvent.count } do
@@ -28,23 +28,23 @@ class WebhookEventTest < ActiveSupport::TestCase
     end
   end
 
-  test "event id sama dari provider berbeda dianggap event berbeda" do
+  test "the same event id from a different provider counts as a different event" do
     WebhookEvent.claim(provider: "fake", event: event, payload: "{}")
 
     assert_not_nil WebhookEvent.claim(provider: "midtrans", event: event, payload: "{}")
   end
 
-  test "claim duplikat di dalam transaksi tidak membuat transaksi itu rusak" do
+  test "a duplicate claim inside a transaction does not break that transaction" do
     WebhookEvent.transaction do
       WebhookEvent.claim(provider: "fake", event: event, payload: "{}")
       assert_nil WebhookEvent.claim(provider: "fake", event: event, payload: "{}")
 
-      # kalau transaksi PostgreSQL terlanjur 'aborted', baris berikut melempar error
+      # if the PostgreSQL transaction is already 'aborted', the next line raises an error
       assert_equal 1, WebhookEvent.count
     end
   end
 
-  test "finish! mencatat hasil dan waktu selesai" do
+  test "finish! records the outcome and the finish time" do
     record = WebhookEvent.claim(provider: "fake", event: event, payload: "{}")
 
     record.finish!(:applied)

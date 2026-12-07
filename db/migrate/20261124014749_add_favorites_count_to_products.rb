@@ -2,7 +2,7 @@ class AddFavoritesCountToProducts < ActiveRecord::Migration[8.1]
   def up
     add_column :products, :favorites_count, :integer, default: 0, null: false
 
-    # Isi angka awal dari data yang sudah ada
+    # Fill in the initial count from existing data
     execute <<~SQL
       UPDATE products
       SET favorites_count = (

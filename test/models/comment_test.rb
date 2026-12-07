@@ -3,75 +3,75 @@ require "test_helper"
 class CommentTest < ActiveSupport::TestCase
   setup do
     @user = User.create!(name: "Budi DOng", email_address: "budi@example.com", password: "password")
-   @produk = Product.create!(name: "Produk A", description: "Deskripsi Produk A", price: 10_000, stock: 3)
-@produk2 = Product.create!(name: "Produk B", description: "Deskripsi Produk B", price: 20_000, stock: 3)
+    @product = Product.create!(name: "Produk A", description: "Deskripsi Produk A", price: 10_000, stock: 3)
+    @product2 = Product.create!(name: "Produk B", description: "Deskripsi Produk B", price: 20_000, stock: 3)
   end
 
-  # membuat comment baru; atribut bisa ditimpapertes
-  def newComment(**atribut)
+  # builds a new comment; attributes can be overridden per test
+  def newComment(**attributes)
     Comment.new({
       user: @user,
-      product: @produk,
+      product: @product,
       body: " pas ga???",
       status: 0
-    }.merge(atribut))
+    }.merge(attributes))
   end
 
-  test "valid dengan atribnut lengkap" do
+  test "valid with complete attributes" do
     assert newComment.valid?
   end
 
- test "body wajib diisi termasuk cuma spasi" do
-  komentar = newComment(body: "   ")
-  assert_not komentar.valid?
-  assert_includes komentar.errors[:body], "can't be blank"
-end
-
-test "body max 1000 karakter" do
-  komentar = newComment(body: "a" * 1001)
-  assert_not komentar.valid?
-  assert_includes komentar.errors[:body], "is too long (maximum is 1000 characters)"
-end
-
-  test "status awal tampil" do
-    assert newComment.tampil?
+  test "body is required, including when it is only whitespace" do
+    comment = newComment(body: "   ")
+    assert_not comment.valid?
+    assert_includes comment.errors[:body], "can't be blank"
   end
 
-  test "balasan harus satu produk dengan induknya" do
-    utama = newComment.tap(&:save!) # buat, simpan lalu kembalikan objeknya
-    balasan = newComment(product: @produk2, parent: utama)
-    # assert not untuk memastikan balasan tidak valid karena produk berbeda dengan induknya
-    assert_not balasan.valid?
-    # assert balasan.errors[:parent].any untuk memastikan ada error pada kolom parent karena produk berbeda dengan induknya
-    assert balasan.errors[:parent].any?
+  test "body is at most 1000 characters" do
+    comment = newComment(body: "a" * 1001)
+    assert_not comment.valid?
+    assert_includes comment.errors[:body], "is too long (maximum is 1000 characters)"
   end
 
-  test "balasan ke balasan ditolak" do
-    utama = newComment.tap(&:save!)
-    balasan = newComment(parent: utama).tap(&:save!)
-    # assert_not untuk memastikan balasan ke balasan tidak valid
-    assert_not newComment(parent: balasan).valid?
+  test "initial status is visible" do
+    assert newComment.visible?
   end
 
-  test "scope utama hanya komentar tanpa induk" do
-    utama = newComment.tap(&:save!)
-    newComment(parent: utama).save!
-   # assert_equal untuk memastikan hanya komentar utama yang dikembalikan oleh scope utama
-   assert_equal [ utama ], Comment.utama.to_a
+  test "a reply must belong to the same product as its parent" do
+    top_level = newComment.tap(&:save!) # build, save, then return the object
+    reply = newComment(product: @product2, parent: top_level)
+    # assert_not to make sure the reply is invalid because its product differs from its parent
+    assert_not reply.valid?
+    # assert reply.errors[:parent].any? to make sure the parent field has an error because the product differs from the parent
+    assert reply.errors[:parent].any?
   end
 
-   test "menghapus induk menghapus balasannya" do
-    utama = newComment.tap(&:save!)
-    newComment(parent: utama).save!
+  test "a reply to a reply is rejected" do
+    top_level = newComment.tap(&:save!)
+    reply = newComment(parent: top_level).tap(&:save!)
+    # assert_not to make sure a reply to a reply is invalid
+    assert_not newComment(parent: reply).valid?
+  end
+
+  test "the top_level scope only includes comments without a parent" do
+    top_level = newComment.tap(&:save!)
+    newComment(parent: top_level).save!
+    # assert_equal to make sure only top-level comments are returned by the top_level scope
+    assert_equal [ top_level ], Comment.top_level.to_a
+  end
+
+  test "deleting a parent deletes its replies" do
+    top_level = newComment.tap(&:save!)
+    newComment(parent: top_level).save!
     assert_difference "Comment.count", -2 do
-      utama.destroy
+      top_level.destroy
     end
   end
 
-  test "menghapus produk menghapus komentarnya" do
+  test "deleting a product deletes its comments" do
     newComment.save!
     assert_difference "Comment.count", -1 do
-      @produk.destroy
+      @product.destroy
     end
   end
 end

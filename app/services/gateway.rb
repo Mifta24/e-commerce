@@ -1,10 +1,10 @@
-# Lapisan adapter ke penyedia pembayaran. Sisa aplikasi hanya bicara lewat Gateway.current dan
-# dua struktur ini, tanpa tahu format asli penyedianya. Mengganti ke gateway asli = menulis adapter baru.
+# Adapter layer for the payment provider. The rest of the app only talks through Gateway.current and
+# these two structures, without knowing the provider's real format. Switching to a real gateway = writing a new adapter.
 #
-# Kontrak sebuah adapter:
-#   create_charge(payment, return_url:) -> Gateway::Charge   # membuat tagihan di penyedia
-#   parse_webhook(raw_body, headers)    -> Gateway::Event    # verifikasi tanda tangan + normalisasi;
-#                                                            # melempar Gateway::InvalidSignature / InvalidPayload
+# The contract of an adapter:
+#   create_charge(payment, return_url:) -> Gateway::Charge   # creates a charge at the provider
+#   parse_webhook(raw_body, headers)    -> Gateway::Event    # verifies the signature + normalizes;
+#                                                            # raises Gateway::InvalidSignature / InvalidPayload
 module Gateway
   def self.current
     case Rails.configuration.x.gateway.provider
@@ -13,7 +13,7 @@ module Gateway
     end
   end
 
-  # Gateway tiruan tidak boleh dipakai di production: pelanggan akan mentok di halaman yang tidak ada.
+  # The fake gateway must not be used in production: customers would get stuck on a page that does not exist.
   def self.available?
     !(Rails.configuration.x.gateway.provider == :fake && Rails.env.production?)
   end

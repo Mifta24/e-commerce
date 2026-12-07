@@ -9,10 +9,10 @@
 
 <div class="d-flex flex-wrap gap-2 mb-3">
   <%= link_to "Semua", admin_comments_path, class: "filter-pill #{'active' if @status.blank?}" %>
-  <%= link_to "Tampil", admin_comments_path(status: "tampil"),
-        class: "filter-pill #{'active' if @status == 'tampil'}" %>
-  <%= link_to "Disembunyikan", admin_comments_path(status: "disembunyikan"),
-        class: "filter-pill #{'active' if @status == 'disembunyikan'}" %>
+  <%= link_to "Tampil", admin_comments_path(status: "visible"),
+        class: "filter-pill #{'active' if @status == 'visible'}" %>
+  <%= link_to "Disembunyikan", admin_comments_path(status: "hidden"),
+        class: "filter-pill #{'active' if @status == 'hidden'}" %>
 </div>
 
 <% if @comments.any? %>
@@ -33,19 +33,19 @@
         <% @comments.each do |comment| %>
           <tr>
             <td><%= comment.created_at.strftime("%d-%m-%Y %H:%M") %></td>
-            <td><%= link_to comment.product.name, product_path(comment.product, anchor: "diskusi") %></td>
+            <td><%= link_to comment.product.name, product_path(comment.product, anchor: "discussion") %></td>
             <td><%= comment.user.name %></td>
             <td><%= truncate(comment.body, length: 120) %></td>
             <td><%= comment.parent_id ? "Balasan" : "Utama" %></td>
             <td>
-              <% if comment.disembunyikan? %>
+              <% if comment.hidden? %>
                 <span class="pill-tag pill-tag--danger">Disembunyikan</span>
               <% else %>
                 <span class="pill-tag pill-tag--muted">Tampil</span>
               <% end %>
             </td>
             <td class="text-end">
-              <% if comment.disembunyikan? %>
+              <% if comment.hidden? %>
                 <%= button_to "Tampilkan", restore_admin_comment_path(comment), method: :patch,
                       class: "btn btn-sm btn-ink" %>
               <% else %>

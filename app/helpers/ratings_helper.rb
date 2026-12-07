@@ -1,18 +1,18 @@
 module RatingsHelper
 
-  # samarkan nama
-  def samarkan_nama(nama)
-    nama = nama.to_s.strip
-    # ambil 1 huruf pertama kalau nama <= 2 huruf, ambil 2 huruf pertama kalau nama > 2 huruf. Tambahkan "***" di belakangnya.
-    awal = nama.length <= 2 ? nama[0,1] : nama[0,2]
-    "#{awal}***"
+  # mask a name
+  def mask_name(name)
+    name = name.to_s.strip
+    # take the first letter if the name has <= 2 letters, the first 2 letters if it has more. Append "***".
+    prefix = name.length <= 2 ? name[0,1] : name[0,2]
+    "#{prefix}***"
   end
 
- # bintang(4) => "★★★★☆"; nil dianggap 0
-  def bintang(nilai)
-    # to_i digunakan untuk mengonversi nilai yang diterima menjadi bilangan bulat. Jika nilai adalah nil, maka akan dikonversi menjadi 0.
-    n = nilai.to_i.clamp(0, 5) # kalau nil dianggap 0, dibatasi 0..5
-    # "★" * n + "☆" * (5 - n) digunakan untuk membuat representasi visual dari rating bintang.
+ # star_rating(4) => "★★★★☆"; nil is treated as 0
+  def star_rating(value)
+    # to_i converts the given value to an integer; nil becomes 0.
+    n = value.to_i.clamp(0, 5) # nil is treated as 0, clamped to 0..5
+    # "★" * n + "☆" * (5 - n) builds the visual representation of the star rating.
     # "★" * n + "☆" * (5 - n) => "★★★★☆"
     "★" * n + "☆" * (5 - n)
   end

@@ -1,5 +1,5 @@
-# Mengirim callback dari gateway tiruan ke toko. Seperti gateway asli: bila penerima
-# gagal atau tidak bisa dihubungi, coba lagi dengan jeda yang makin lama.
+# Sends callbacks from the fake gateway to the store. Like a real gateway: if the receiver
+# fails or cannot be reached, retry with increasing delays.
 class FakeGateway::DeliverWebhookJob < ApplicationJob
   queue_as :default
 
@@ -11,6 +11,6 @@ class FakeGateway::DeliverWebhookJob < ApplicationJob
     request = FakeGateway::WebhookRequest.build(charge: charge, type: type, refund_external_id: refund_external_id)
 
     response = FakeGateway.transport.call(Rails.configuration.x.gateway.webhook_url, request.body, request.headers)
-    raise FakeGateway::DeliveryError, "penerima membalas #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+    raise FakeGateway::DeliveryError, "receiver replied with #{response.code}" unless response.is_a?(Net::HTTPSuccess)
  end
 end

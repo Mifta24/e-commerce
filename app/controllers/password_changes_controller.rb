@@ -16,7 +16,7 @@ class PasswordChangesController < ApplicationController
       flash.now[:alert] = "Password baru tidak boleh kosong."
       render :edit, status: :unprocessable_content
     elsif @user.update(password_params)
-      # keluarkan login di perangkat lain, sisakan yang sedang dipakai
+      # sign out other devices, keep the current session
       @user.sessions.where.not(id: Current.session.id).destroy_all
       redirect_to profile_path, notice: "Password berhasil diubah."
     else

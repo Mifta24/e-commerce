@@ -15,7 +15,7 @@ class PaymentsController < ApplicationController
       end
     end
   rescue ActiveRecord::RecordNotUnique
-    # tombol kirim ditekan dua kali, atau dua tab sekaligus
+    # the submit button was pressed twice, or two tabs at once
     redirect_to order_path(order), alert: "Bukti pembayaran sudah dikirim."
   end
 

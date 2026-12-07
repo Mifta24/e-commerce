@@ -1,35 +1,35 @@
-<%# Satu komentar. balasan: true berarti ini balasan (tidak boleh dibalas lagi) %>
-<% balasan = local_assigns.fetch(:balasan, false) %>
-<article class="<%= balasan ? 'ms-4 mt-3' : 'py-3 border-bottom' %>">
+<%# A single comment. reply: true means this is a reply (it cannot be replied to again) %>
+<% reply = local_assigns.fetch(:reply, false) %>
+<article class="<%= reply ? 'ms-4 mt-3' : 'py-3 border-bottom' %>">
   <p class="small text-body-secondary mb-1">
     <strong><%= comment.user.name %></strong> · <%= comment.created_at.strftime("%d-%m-%Y %H:%M") %>
   </p>
 
-  <% if comment.disembunyikan? %>
+  <% if comment.hidden? %>
     <p class="fst-italic text-body-secondary mb-2">(komentar disembunyikan oleh admin)</p>
   <% else %>
-    <%# h() meng-escape HTML; jangan pernah pakai raw / html_safe untuk isi komentar %>
+    <%# h() escapes HTML; never use raw / html_safe for comment content %>
     <%= simple_format(h(comment.body), { class: "mb-2" }) %>
   <% end %>
 
   <% if current_user %>
   <details class="mb-2">
     <summary class="btn-text">Balas</summary>
-    <%# kalau ini balasan, form diisi "@nama" supaya jelas yang dituju siapa %>
+    <%# if this is a reply, the form is prefilled with "@name" so it is clear who is being addressed %>
     <%= render "comments/form", product: product, parent: comment,
-          sapa: (comment.user.name if balasan) %>
+          mention: (comment.user.name if reply) %>
   </details>
 <% end %>
 
-<%# hanya komentar utama yang memuat daftar balasannya (satu tingkat) %>
-<%# unless diapkai untuk mengecualikan balasan dari render ulang %>
-<% unless balasan %>
+<%# only top-level comments render their list of replies (one level deep) %>
+<%# unless is used to exclude replies from being rendered again %>
+<% unless reply %>
   <% if comment.replies.any? %>
-    <%# terbuka otomatis kalau baru saja membalas komentar ini (?buka=id) %>
-    <details class="mt-2" <%= "open" if params[:buka].to_i == comment.id %>>
+    <%# opens automatically right after replying to this comment (?open=id) %>
+    <details class="mt-2" <%= "open" if params[:open].to_i == comment.id %>>
       <summary class="btn-text">Lihat <%= comment.replies.size %> balasan</summary>
       <%= render partial: "comments/comment", collection: comment.replies, as: :comment,
-            locals: { product: product, balasan: true } %>
+            locals: { product: product, reply: true } %>
     </details>
   <% end %>
 <% end %>

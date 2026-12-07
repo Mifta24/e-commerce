@@ -1,11 +1,11 @@
 class Admin::ConversationsController < Admin::BaseController
   def index
-    # hanya yang sudah punya pesan, terbaru di atas
+    # only conversations that already have messages, newest first
     @conversations = Conversation.where.not(last_message_at: nil).includes(:user).order(last_message_at: :desc)
   end
 
   def show
     @conversation = Conversation.find(params[:id])
-    @pesan = @conversation.pesan_tampil
+    @messages = @conversation.recent_messages
   end
 end

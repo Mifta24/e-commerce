@@ -1,6 +1,6 @@
-# Induk semua controller admin. Karena semuanya mewarisi class ini,
-# pengaman admin tidak mungkin terlupa di salah satunya.
+# Base class for all admin controllers. Because they all inherit from it,
+# the admin guard cannot be forgotten in any one of them.
 class Admin::BaseController < ApplicationController
   before_action :require_admin
-  layout "admin" #semua view admin menggunakan layout admin
+  layout "admin" # all admin views use the admin layout
 end

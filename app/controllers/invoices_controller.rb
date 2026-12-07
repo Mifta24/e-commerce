@@ -1,7 +1,7 @@
 class InvoicesController < ApplicationController
   layout "invoice"
 
-  # Hanya pemilik pesanan; pesanan yang belum pernah dibayar belum punya invoice.
+  # Only the order owner; an order that has never been paid has no invoice yet.
   def show
     @order = current_user.orders.find(params[:order_id])
 

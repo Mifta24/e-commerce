@@ -34,19 +34,19 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
     resources :products, only: %i[index show] do
-      # Menambahkan route untuk membuat komentar pada produk
+      # Adds the route for creating comments on a product
       resources :comments, only: :create
       resource :rating, only: %i[create update]
     end
 
     resource :registration, only: %i[new create]
 
-  # Callback dari gateway pembayaran (POST /webhooks/payments). Diamankan tanda tangan, bukan login.
+  # Callback from the payment gateway (POST /webhooks/payments). Secured by a signature, not by login.
   namespace :webhooks do
     resources :payments, only: :create
   end
 
-  # Gateway pembayaran tiruan (hanya untuk belajar): tidak pernah terpasang di production.
+  # Fake payment gateway (for learning only): never mounted in production.
   if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
     namespace :fake_gateway do
       resources :charges, only: %i[show update], param: :external_id
@@ -54,11 +54,11 @@ Rails.application.routes.draw do
   end
 
 
-  # Halaman admin: semua URL diawali /admin dan memakai controller di app/controllers/admin/
+  # Admin pages: all URLs start with /admin and use controllers in app/controllers/admin/
   namespace :admin do
     root "dashboard#show"
-    resources :categories, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail kategori
-    resources :products, except: :show  # menyediakan semua route kecuali show, karena admin tidak perlu melihat detail produk
+    resources :categories, except: :show  # all routes except show, because admins do not need a category detail page
+    resources :products, except: :show  # all routes except show, because admins do not need a product detail page
     resources :customers, only: %i[index show]
     resources :refunds, only: [] do
       member do
@@ -72,12 +72,12 @@ Rails.application.routes.draw do
         patch :restore
       end
     end
-    # inbox chat admin: lihat percakapan dan balas
+    # admin chat inbox: view conversations and reply
     resources :conversations, only: %i[index show] do
       resources :messages, only: :create
     end
     resources :orders, only: %i[index show] do
-      member do # member block untuk menambahkan route yang memerluka n ID pesanan
+      member do # member block adds routes that need an order ID
         patch :ship
         patch :complete
         patch :cancel

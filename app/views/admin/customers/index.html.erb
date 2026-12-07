@@ -12,8 +12,8 @@
     <%= form.search_field :q, value: params[:q], placeholder: "Cari nama atau email...", class: "form-control" %>
   </div>
   <div class="col-6 col-md-3">
-    <%= form.select :urut,
-          options_for_select([ [ "Belanja terbanyak", "belanja" ] ], params[:urut]),
+    <%= form.select :sort,
+          options_for_select([ [ "Belanja terbanyak", "spending" ] ], params[:sort]),
           { include_blank: "Terbaru mendaftar" }, class: "form-select" %>
   </div>
   <div class="col-6 col-md-3 d-flex gap-2">
@@ -45,9 +45,9 @@
             </td>
             <td><%= customer.email_address %></td>
             <td><%= customer.created_at.strftime("%d-%m-%Y") %></td>
-            <td class="text-end"><%= customer.jumlah_pesanan %></td>
-            <td class="text-end"><%= rupiah(customer.total_belanja) %></td>
-            <td><%= customer.pesanan_terakhir&.strftime("%d-%m-%Y") || "-" %></td>
+            <td class="text-end"><%= customer.order_count %></td>
+            <td class="text-end"><%= rupiah(customer.total_spent) %></td>
+            <td><%= customer.last_order_at&.strftime("%d-%m-%Y") || "-" %></td>
             <td class="text-end"><%= link_to "Lihat", admin_customer_path(customer) %></td>
           </tr>
         <% end %>

@@ -5,30 +5,30 @@ class ProductTest < ActiveSupport::TestCase
   #   assert true
   # end
 
-  # ---- produk terlaris tidak menghitung pesanan yang direfund (retur tahap 5, Task 3) ----
+  # ---- best-selling product ignores refunded orders (returns stage 5, Task 3) ----
 
-  test "top_of_the_month tidak menghitung penjualan dari pesanan yang direfund" do
-    pembeli  = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    laris    = Product.create!(name: "Produk Laris", price: 10_000, stock: 50)
-    biasa    = Product.create!(name: "Produk Biasa", price: 10_000, stock: 50)
+  test "top_of_the_month does not count sales from refunded orders" do
+    buyer    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    popular  = Product.create!(name: "Produk Laris", price: 10_000, stock: 50)
+    ordinary = Product.create!(name: "Produk Biasa", price: 10_000, stock: 50)
 
-    direfund = buat_pesanan_selesai(user: pembeli, produk: laris)
-    direfund.order_items.first.update_columns(quantity: 5)
-    buat_refund(direfund)
-    buat_pesanan_selesai(user: pembeli, produk: biasa)
+    refunded = create_completed_order(user: buyer, product: popular)
+    refunded.order_items.first.update_columns(quantity: 5)
+    create_refund(refunded)
+    create_completed_order(user: buyer, product: ordinary)
 
-    assert_equal biasa, Product.top_of_the_month
+    assert_equal ordinary, Product.top_of_the_month
   end
 
-  test "top_of_the_month tetap memilih produk dengan penjualan terbanyak bila tidak ada refund" do
-    pembeli = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    laris   = Product.create!(name: "Produk Laris", price: 10_000, stock: 50)
-    biasa   = Product.create!(name: "Produk Biasa", price: 10_000, stock: 50)
+  test "top_of_the_month still picks the product with the most sales when there are no refunds" do
+    buyer   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    popular = Product.create!(name: "Produk Laris", price: 10_000, stock: 50)
+    ordinary = Product.create!(name: "Produk Biasa", price: 10_000, stock: 50)
 
-    pesanan = buat_pesanan_selesai(user: pembeli, produk: laris)
-    pesanan.order_items.first.update_columns(quantity: 5)
-    buat_pesanan_selesai(user: pembeli, produk: biasa)
+    order = create_completed_order(user: buyer, product: popular)
+    order.order_items.first.update_columns(quantity: 5)
+    create_completed_order(user: buyer, product: ordinary)
 
-    assert_equal laris, Product.top_of_the_month
+    assert_equal popular, Product.top_of_the_month
   end
 end

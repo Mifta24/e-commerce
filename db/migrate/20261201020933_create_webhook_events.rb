@@ -6,7 +6,7 @@ class CreateWebhookEvents < ActiveRecord::Migration[8.1]
       t.string   :event_type,          null: false
       t.string   :payment_external_id
       t.text     :payload
-      t.integer  :outcome   # 0 applied, 1 ignored; kosong selama belum selesai diproses
+      t.integer  :outcome   # 0 applied, 1 ignored; blank until processing has finished
       t.datetime :processed_at
       t.timestamps
     end

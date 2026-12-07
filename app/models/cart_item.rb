@@ -11,7 +11,7 @@ class CartItem < ApplicationRecord
   
   private
   def quantity_within_stock
-    # kembalikan jika product atau quantity nil, karena validasi ini hanya relevan jika keduanya ada
+    # Skip if product or quantity is nil, since this validation only applies when both are present
    return unless product && quantity  
    errors.add(:base, "#{product.name}: stok tersedia hanya #{product.stock}") if quantity > product.stock
   end

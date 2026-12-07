@@ -6,14 +6,14 @@ class AddGatewayFieldsToPayments < ActiveRecord::Migration[8.1]
     add_column :payments, :failure_reason, :string
     add_column :payments, :paid_at, :datetime
 
-    # id tagihan di gateway: unik bila terisi (pembayaran manual tidak punya)
+    # charge id at the gateway: unique when present (manual payments have none)
     add_index :payments, :external_id, unique: true, where: "external_id IS NOT NULL"
 
-    # pembayaran gateway tidak punya pengirim
+    # gateway payments have no sender
     change_column_null :payments, :sender_name, true
     change_column_null :payments, :sender_bank, true
 
-    # status aktif sekarang: submitted (0), confirmed (1), waiting (3)
+    # active statuses now: submitted (0), confirmed (1), waiting (3)
     remove_index :payments, name: "index_payments_one_active_per_order"
     add_index :payments, :order_id, unique: true, where: "status IN (0, 1, 3)",
               name: "index_payments_one_active_per_order"

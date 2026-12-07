@@ -1,11 +1,11 @@
 <%= form_with  data: { chat_target: "form", action: "turbo:submit-end->chat#reset" }, url: url, scope: :message, class: "chat-form mt-3" do |form| %>
   <div id="chat-error" class="text-danger small mb-1"></div>
 
-  <div id="chat-konteks-field">
-    <% if konteks.is_a?(Product) %>
-      <%= hidden_field_tag :product_id, konteks.id %>
-    <% elsif konteks.is_a?(Order) %>
-      <%= hidden_field_tag :order_id, konteks.id %>
+  <div id="chat-context-field">
+    <% if context.is_a?(Product) %>
+      <%= hidden_field_tag :product_id, context.id %>
+    <% elsif context.is_a?(Order) %>
+      <%= hidden_field_tag :order_id, context.id %>
     <% end %>
   </div>
 

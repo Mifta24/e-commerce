@@ -7,10 +7,10 @@
     <%= link_to "Lihat pelanggan & pesanannya", admin_customer_path(@conversation.user) %>
   </p>
 
-  <div id="messages" class="chat-messages" data-chat-target="daftar">
-    <%= render partial: "messages/message", collection: @pesan %>
+  <div id="messages" class="chat-messages" data-chat-target="list">
+    <%= render partial: "messages/message", collection: @messages %>
   </div>
 
-  <%= render "messages/form", url: admin_conversation_messages_path(@conversation), konteks: nil %>
+  <%= render "messages/form", url: admin_conversation_messages_path(@conversation), context: nil %>
 </div>
 <%= turbo_stream_from @conversation %>

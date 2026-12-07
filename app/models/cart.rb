@@ -4,18 +4,18 @@ class Cart < ApplicationRecord
   has_many :products, through: :cart_items
   has_secure_token :token
 
-  # tambah product ke cart, jika product sudah ada di cart, maka quantity akan ditambah
+  # Add a product to the cart; if the product is already in the cart, its quantity is increased
   def add_product(product, quantity = 1)
     item = cart_items.find_or_initialize_by(product: product)
     item.quantity = item.persisted? ? item.quantity + quantity : quantity
     item.save
     item
-    # kalau ada duplicate, akan ada ActiveRecord::RecordNotUnique, maka kita bisa retry
+    # A duplicate raises ActiveRecord::RecordNotUnique, so we can retry
   rescue ActiveRecord::RecordNotUnique
     retry
   end
 
-  # pindahi semua item dari cart lain ke cart ini, lalu hapus cart lain
+  # Move all items from another cart into this one, then delete the other cart
   def absorb(other_cart)
     other_cart.cart_items.find_each do |item|
       add_product(item.product, item.quantity)

@@ -1,12 +1,12 @@
-# Pelanggan hanya dilihat (tidak ada ubah/hapus): menghapus pengguna atau mengubah peran
-# terlalu berisiko, dan pesanan lama harus tetap punya pemilik.
+# Customers are read-only (no edit/delete): deleting users or changing roles
+# is too risky, and existing orders must keep their owner.
 class Admin::CustomersController < Admin::BaseController
   def index
-    # customer saja, bukan admin
-    @customers = User.where.not(role: 1). search(params[:q]).dengan_statistik
+    # customers only, not admins
+    @customers = User.where.not(role: 1).search(params[:q]).with_stats
     @customers =
-      if params[:urut] == "belanja"
-        @customers.order("total_belanja DESC", "users.id")
+      if params[:sort] == "spending"
+        @customers.order("total_spent DESC", "users.id")
       else
         @customers.order("users.created_at DESC", "users.id DESC")
       end
@@ -14,9 +14,9 @@ class Admin::CustomersController < Admin::BaseController
   end
 
   def show
-    @customer = User.dengan_statistik.find(params[:id])
+    @customer = User.with_stats.find(params[:id])
     @addresses = @customer.addresses.order(:id)
     @orders = @customer.orders.includes(:payments).order(created_at: :desc, id: :desc)
-    @jumlah_favorit = @customer.favorites.count
+    @favorites_count = @customer.favorites.count
   end
 end

@@ -42,15 +42,15 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
   test "favorite picks can be filtered by category" do
     Product.destroy_all
-    sepatu = Category.create!(name: "Sepatu")
-    baju = Category.create!(name: "Baju")
-    Product.create!(name: "Sneakers", price: 1000, stock: 1, category: sepatu)
-    Product.create!(name: "Kemeja", price: 1000, stock: 1, category: baju)
+    shoes = Category.create!(name: "Sepatu")
+    clothes = Category.create!(name: "Baju")
+    Product.create!(name: "Sneakers", price: 1000, stock: 1, category: shoes)
+    Product.create!(name: "Kemeja", price: 1000, stock: 1, category: clothes)
 
     get root_url
     assert_select ".pick", 2
 
-    get root_url(category: sepatu.id)
+    get root_url(category: shoes.id)
     assert_select ".pick", 1
     assert_select ".pick-name", "Sneakers"
     assert_select ".filter-pill.active", "Sepatu"

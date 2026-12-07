@@ -22,13 +22,13 @@
         <tr>
           <td><%= link_to category.name, category_path(category) %></td>
           <td class="text-end">
-            <%= link_to category.jumlah_produk, admin_products_path(category: category.id) %>
+            <%= link_to category.product_count, admin_products_path(category: category.id) %>
           </td>
           <td class="text-end text-nowrap">
             <%= link_to "Edit", edit_admin_category_path(category), class: "me-2" %>
             <%= button_to "Hapus", admin_category_path(category), method: :delete,
                   class: "btn btn-link btn-sm text-danger p-0 align-baseline",
-                  form: { class: "d-inline", data: { turbo_confirm: pesan_hapus_kategori(category) } } %>
+                  form: { class: "d-inline", data: { turbo_confirm: category_delete_message(category) } } %>
           </td>
         </tr>
       <% end %>

@@ -2,12 +2,12 @@ require "test_helper"
 
 class MessagesControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @pembeli = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @lain = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
-    @produk = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
+    @buyer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    @product = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
   end
 
-  test "tamu diarahkan ke login dan tidak ada pesan terbentuk" do
+  test "guest is redirected to login and no message is created" do
     assert_no_difference "Message.count" do
       post conversation_messages_path, params: { message: { body: "Halo" } }
     end
@@ -15,64 +15,64 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
-  test "pesan dibuat atas nama pembeli di percakapannya sendiri" do
-    sign_in_as @pembeli
+  test "message is created for the buyer in their own conversation" do
+    sign_in_as @buyer
 
     assert_difference "Message.count", 1 do
       post conversation_messages_path, params: { message: { body: "Halo toko" } }
     end
 
-    pesan = Message.last
-    assert_equal "Halo toko", pesan.body
-    assert_equal @pembeli, pesan.user
-    assert_equal Conversation.find_by(user: @pembeli), pesan.conversation
+    message = Message.last
+    assert_equal "Halo toko", message.body
+    assert_equal @buyer, message.user
+    assert_equal Conversation.find_by(user: @buyer), message.conversation
     assert_redirected_to conversation_path
-    assert_nil flash[:alert], "pengiriman yang berhasil tidak boleh membawa pesan error"
+    assert_nil flash[:alert], "a successful send must not carry an error message"
   end
 
-  test "user_id dan conversation_id dari form diabaikan" do
-    percakapan_lain = Conversation.untuk(@lain)
-    sign_in_as @pembeli
+  test "user_id and conversation_id from the form are ignored" do
+    other_conversation = Conversation.for_user(@other_user)
+    sign_in_as @buyer
 
     post conversation_messages_path,
-         params: { message: { body: "Halo", user_id: @lain.id, conversation_id: percakapan_lain.id } }
+         params: { message: { body: "Halo", user_id: @other_user.id, conversation_id: other_conversation.id } }
 
-    pesan = Message.last
-    assert_equal @pembeli, pesan.user
-    assert_equal Conversation.find_by(user: @pembeli), pesan.conversation
-    assert_equal 0, percakapan_lain.messages.count
+    message = Message.last
+    assert_equal @buyer, message.user
+    assert_equal Conversation.find_by(user: @buyer), message.conversation
+    assert_equal 0, other_conversation.messages.count
   end
 
-  test "product_id yang valid menjadi konteks pesan" do
-    sign_in_as @pembeli
+  test "valid product_id becomes the message context" do
+    sign_in_as @buyer
 
-    post conversation_messages_path, params: { message: { body: "Ada ukuran L?" }, product_id: @produk.id }
+    post conversation_messages_path, params: { message: { body: "Ada ukuran L?" }, product_id: @product.id }
 
-    assert_equal @produk, Message.last.context
+    assert_equal @product, Message.last.context
   end
 
-  test "order_id milik pembeli menjadi konteks pesan" do
-    pesanan = buat_pesanan(user: @pembeli, produk: @produk)
-    sign_in_as @pembeli
+  test "buyer's order_id becomes the message context" do
+    order = create_order(user: @buyer, product: @product)
+    sign_in_as @buyer
 
-    post conversation_messages_path, params: { message: { body: "Kapan dikirim?" }, order_id: pesanan.id }
+    post conversation_messages_path, params: { message: { body: "Kapan dikirim?" }, order_id: order.id }
 
-    assert_equal pesanan, Message.last.context
+    assert_equal order, Message.last.context
   end
 
-  test "order_id milik user lain diabaikan, pesan tetap terkirim tanpa konteks" do
-    pesanan_lain = buat_pesanan(user: @lain, produk: @produk)
-    sign_in_as @pembeli
+  test "another user's order_id is ignored, the message is still sent without context" do
+    other_order = create_order(user: @other_user, product: @product)
+    sign_in_as @buyer
 
     assert_difference "Message.count", 1 do
-      post conversation_messages_path, params: { message: { body: "Halo" }, order_id: pesanan_lain.id }
+      post conversation_messages_path, params: { message: { body: "Halo" }, order_id: other_order.id }
     end
 
     assert_nil Message.last.context
   end
 
-  test "product_id yang tidak ada diabaikan, pesan tetap terkirim tanpa konteks" do
-    sign_in_as @pembeli
+  test "nonexistent product_id is ignored, the message is still sent without context" do
+    sign_in_as @buyer
 
     assert_difference "Message.count", 1 do
       post conversation_messages_path, params: { message: { body: "Halo" }, product_id: 0 }
@@ -81,8 +81,8 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_nil Message.last.context
   end
 
-  test "pesan kosong atau hanya spasi tidak tersimpan" do
-    sign_in_as @pembeli
+  test "empty or whitespace-only message is not saved" do
+    sign_in_as @buyer
 
     assert_no_difference "Message.count" do
       post conversation_messages_path, params: { message: { body: "   " } }
@@ -92,8 +92,8 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert flash[:alert].present?
   end
 
-  test "pesan lebih dari 1000 karakter tidak tersimpan" do
-    sign_in_as @pembeli
+  test "message longer than 1000 characters is not saved" do
+    sign_in_as @buyer
 
     assert_no_difference "Message.count" do
       post conversation_messages_path, params: { message: { body: "a" * 1001 } }
@@ -103,44 +103,44 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert flash[:alert].present?
   end
 
-  test "tanpa parameter message dijawab 400, bukan error server" do
-    sign_in_as @pembeli
+  test "missing message parameter is answered with 400, not a server error" do
+    sign_in_as @buyer
 
     post conversation_messages_path
 
     assert_response :bad_request
   end
 
-  # --- real-time: jawaban untuk Turbo ---
-  test "kirim lewat turbo_stream menampilkan gelembung ke pengirim dengan id yang sama seperti siaran" do
-    sign_in_as @pembeli
+  # --- real-time: responses for Turbo ---
+  test "sending via turbo_stream shows the bubble to the sender with the same id as the broadcast" do
+    sign_in_as @buyer
 
     post conversation_messages_path, params: { message: { body: "tetap tampil walau koneksi putus" } }, as: :turbo_stream
 
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
     assert_turbo_stream action: "append", target: "messages"
-    # id yang sama membuat Turbo mengganti, bukan menggandakan, salinan dari siaran
+    # the same id makes Turbo replace, not duplicate, the copy from the broadcast
     assert_includes response.body, %(id="message_#{Message.last.id}")
     assert_equal 1, response.body.scan("tetap tampil walau koneksi putus").size
     assert_select "turbo-stream[action=update][target=chat-error]"
   end
 
-  test "kirim berhasil lewat turbo_stream melepas konteks dari form" do
-    sign_in_as @pembeli
+  test "successful send via turbo_stream removes the context from the form" do
+    sign_in_as @buyer
 
-    post conversation_messages_path, params: { message: { body: "Ada ukuran L?" }, product_id: @produk.id }, as: :turbo_stream
+    post conversation_messages_path, params: { message: { body: "Ada ukuran L?" }, product_id: @product.id }, as: :turbo_stream
 
-    assert_equal @produk, Message.last.context
-    assert_select "turbo-stream[action=remove][target=chat-konteks]"
-    assert_select "turbo-stream[action=remove][target=chat-konteks-field]"
+    assert_equal @product, Message.last.context
+    assert_select "turbo-stream[action=remove][target=chat-context]"
+    assert_select "turbo-stream[action=remove][target=chat-context-field]"
   end
 
-  test "gagal lewat turbo_stream dijawab 422 beserta alasannya, konteks dipertahankan" do
-    sign_in_as @pembeli
+  test "failure via turbo_stream is answered with 422 and the reason, context is kept" do
+    sign_in_as @buyer
 
     assert_no_difference "Message.count" do
-      post conversation_messages_path, params: { message: { body: "  " }, product_id: @produk.id }, as: :turbo_stream
+      post conversation_messages_path, params: { message: { body: "  " }, product_id: @product.id }, as: :turbo_stream
     end
 
     assert_response :unprocessable_content
@@ -150,8 +150,8 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[action=append]", false
   end
 
-  test "Redis mati: pesan tetap tersimpan dan pengirim tidak mendapat error server" do
-    sign_in_as @pembeli
+  test "Redis down: the message is still saved and the sender gets no server error" do
+    sign_in_as @buyer
     ActionCable.server.define_singleton_method(:broadcast) { |*| raise Errno::ECONNREFUSED }
 
     assert_difference "Message.count", 1 do
@@ -163,9 +163,9 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     ActionCable.server.singleton_class.remove_method(:broadcast)
   end
 
-  test "kena batas kirim lewat turbo_stream dijawab 429 di kotak error, bukan pindah halaman" do
-    sign_in_as @pembeli
-    # cache test tidak menyimpan apa pun; tiru hitungan yang sudah melewati batas
+  test "rate-limited send via turbo_stream is answered with 429 in the error box, not a page redirect" do
+    sign_in_as @buyer
+    # the test cache stores nothing; simulate a count that is already over the limit
     MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 11 }
 
     assert_no_difference "Message.count" do
@@ -178,8 +178,8 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     MessagesController.cache_store.singleton_class.remove_method(:increment)
   end
 
-  test "kena batas kirim tanpa turbo tetap diarahkan dengan peringatan" do
-    sign_in_as @pembeli
+  test "rate-limited send without Turbo is still redirected with a warning" do
+    sign_in_as @buyer
     MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 11 }
 
     assert_no_difference "Message.count" do

@@ -5,7 +5,7 @@ class AutoCompleteShippedOrdersJob < ApplicationJob
     Order.auto_completable.find_each do |order|
       order.complete
     rescue => e
-      Rails.logger.error("Gagal menyelesaikan pesanan #{order.id}: #{e.message}")
+      Rails.logger.error("Failed to complete order #{order.id}: #{e.message}")
     end
   end
 end

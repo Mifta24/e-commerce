@@ -1,10 +1,10 @@
 module ApplicationHelper
-  # Format harga ke Rupiah, contoh: 42000 => "Rp42.000"
+  # Formats a price in Rupiah, e.g.: 42000 => "Rp42.000"
   def rupiah(amount)
     "Rp#{number_with_delimiter(amount, delimiter: '.')}"
   end
 
-  # Warna pastel yang stabil per record (berdasarkan id), dipakai sebagai latar gambar placeholder.
+  # A pastel tone that is stable per record (based on its id), used as the background of placeholder images.
   def tone_for(record)
     %w[pink yellow lilac][record.id.to_i % 3]
   end

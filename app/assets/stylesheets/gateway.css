@@ -1,4 +1,4 @@
-/* Halaman bayar gateway tiruan (PayTiruan). Sengaja terpisah dari tema toko: ini "milik penyedia pembayaran". */
+/* Pay page of the fake gateway (PayTiruan). Deliberately separate from the store theme: it "belongs to the payment provider". */
 .gw-body { background: #f1f2f7; min-height: 100vh; font-family: "Inter", system-ui, sans-serif; color: var(--ink); }
 .gw-wrap { max-width: 30rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
 

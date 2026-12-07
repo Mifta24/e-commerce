@@ -3,24 +3,24 @@ require "test_helper"
 class Admin::CommentsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
-    @pelanggan = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
-    @tampil = Comment.create!(user: @pelanggan, product: @produk, body: "komentar terlihat")
-    @tersembunyi = Comment.create!(user: @pelanggan, product: @produk, body: "komentar kasar", status: :disembunyikan)
+    @customer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
+    @visible_comment = Comment.create!(user: @customer, product: @product, body: "komentar terlihat")
+    @hidden_comment = Comment.create!(user: @customer, product: @product, body: "komentar kasar", status: :hidden)
   end
 
-  test "tamu diarahkan ke login" do
+  test "guest is redirected to login" do
     get admin_comments_url
     assert_redirected_to new_session_url
   end
 
-  test "pelanggan biasa ditolak dari index" do
-    sign_in_as @pelanggan
+  test "regular customer is denied access to the index" do
+    sign_in_as @customer
     get admin_comments_url
     assert_redirected_to root_url
   end
 
-  test "admin melihat daftar termasuk isi komentar yang disembunyikan" do
+  test "admin sees the list including the body of hidden comments" do
     sign_in_as @admin
     get admin_comments_url
     assert_response :success
@@ -28,36 +28,36 @@ class Admin::CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "komentar kasar"
   end
 
-  test "filter status hanya menampilkan yang cocok" do
+  test "status filter shows only matching comments" do
     sign_in_as @admin
-    get admin_comments_url(status: "disembunyikan")
+    get admin_comments_url(status: "hidden")
     assert_includes response.body, "komentar kasar"
     assert_not_includes response.body, "komentar terlihat"
   end
 
-  test "admin menyembunyikan lalu menampilkan kembali" do
+  test "admin hides then shows again" do
     sign_in_as @admin
-    patch hide_admin_comment_url(@tampil)
-    assert @tampil.reload.disembunyikan?
-    patch restore_admin_comment_url(@tampil)
-    assert @tampil.reload.tampil?
+    patch hide_admin_comment_url(@visible_comment)
+    assert @visible_comment.reload.hidden?
+    patch restore_admin_comment_url(@visible_comment)
+    assert @visible_comment.reload.visible?
   end
 
-  test "pelanggan biasa tidak bisa hide atau restore" do
-    sign_in_as @pelanggan
-    patch hide_admin_comment_url(@tampil)
-    assert @tampil.reload.tampil?
-    patch restore_admin_comment_url(@tersembunyi)
-    assert @tersembunyi.reload.disembunyikan?
+  test "regular customer cannot hide or restore" do
+    sign_in_as @customer
+    patch hide_admin_comment_url(@visible_comment)
+    assert @visible_comment.reload.visible?
+    patch restore_admin_comment_url(@hidden_comment)
+    assert @hidden_comment.reload.hidden?
   end
 
-  test "tamu tidak bisa hide" do
-    patch hide_admin_comment_url(@tampil)
+  test "guest cannot hide" do
+    patch hide_admin_comment_url(@visible_comment)
     assert_redirected_to new_session_url
-    assert @tampil.reload.tampil?
+    assert @visible_comment.reload.visible?
   end
 
-  test "hide komentar yang tidak ada memberi 404" do
+  test "hiding a nonexistent comment gives 404" do
     sign_in_as @admin
     patch hide_admin_comment_url(id: 0)
     assert_response :not_found

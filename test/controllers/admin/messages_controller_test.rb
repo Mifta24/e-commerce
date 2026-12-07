@@ -3,68 +3,68 @@ require "test_helper"
 class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(name: "Admin Toko", email_address: "admin@example.com", password: "password", role: :admin)
-    @pembeli = User.create!(name: "Budi Pembeli", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
-    @percakapan = Conversation.untuk(@pembeli)
+    @buyer = User.create!(name: "Budi Pembeli", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Kemeja Biru", price: 100_000, stock: 5)
+    @conversation = Conversation.for_user(@buyer)
   end
 
-  test "admin membalas di percakapan yang dituju" do
+  test "admin replies in the targeted conversation" do
     sign_in_as @admin
 
-    assert_difference "@percakapan.messages.count", 1 do
-      post admin_conversation_messages_path(@percakapan), params: { message: { body: "Halo, bisa dibantu?" } }
+    assert_difference "@conversation.messages.count", 1 do
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Halo, bisa dibantu?" } }
     end
 
-    pesan = @percakapan.messages.last
-    assert_equal @admin, pesan.user
-    assert_equal "Halo, bisa dibantu?", pesan.body
-    assert_redirected_to admin_conversation_path(@percakapan)
+    message = @conversation.messages.last
+    assert_equal @admin, message.user
+    assert_equal "Halo, bisa dibantu?", message.body
+    assert_redirected_to admin_conversation_path(@conversation)
     assert_nil flash[:alert]
   end
 
-  test "balasan admin tidak membawa konteks meskipun product_id dikirim" do
+  test "admin reply carries no context even when product_id is sent" do
     sign_in_as @admin
 
-    post admin_conversation_messages_path(@percakapan),
-         params: { message: { body: "Halo" }, product_id: @produk.id }
+    post admin_conversation_messages_path(@conversation),
+         params: { message: { body: "Halo" }, product_id: @product.id }
 
     assert_nil Message.last.context
   end
 
-  test "balasan kosong ditolak dengan alasan" do
+  test "blank reply is rejected with a reason" do
     sign_in_as @admin
 
     assert_no_difference "Message.count" do
-      post admin_conversation_messages_path(@percakapan), params: { message: { body: "  " } }
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "  " } }
     end
 
-    assert_redirected_to admin_conversation_path(@percakapan)
+    assert_redirected_to admin_conversation_path(@conversation)
     assert flash[:alert].present?
   end
 
-  test "pembeli biasa tidak bisa mengirim lewat rute admin" do
-    sign_in_as @pembeli
+  test "regular buyer cannot send through the admin route" do
+    sign_in_as @buyer
 
     assert_no_difference "Message.count" do
-      post admin_conversation_messages_path(@percakapan), params: { message: { body: "menyusup" } }
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "menyusup" } }
     end
 
     assert_redirected_to root_path
   end
 
-  test "tamu diarahkan ke login" do
+  test "guest is redirected to login" do
     assert_no_difference "Message.count" do
-      post admin_conversation_messages_path(@percakapan), params: { message: { body: "Halo" } }
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Halo" } }
     end
 
     assert_redirected_to new_session_path
   end
 
-  # --- real-time: jawaban untuk Turbo ---
-  test "balasan lewat turbo_stream langsung tampil di layar admin dengan id yang sama seperti siaran" do
+  # --- real-time: responses for Turbo ---
+  test "reply via turbo_stream shows up on the admin screen immediately with the same id as the broadcast" do
     sign_in_as @admin
 
-    post admin_conversation_messages_path(@percakapan), params: { message: { body: "balasan sekali saja" } }, as: :turbo_stream
+    post admin_conversation_messages_path(@conversation), params: { message: { body: "balasan sekali saja" } }, as: :turbo_stream
 
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
@@ -74,21 +74,21 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[action=update][target=chat-error]"
   end
 
-  test "balasan kosong lewat turbo_stream dijawab 422 beserta alasannya" do
+  test "blank reply via turbo_stream is answered with 422 and the reason" do
     sign_in_as @admin
 
-    post admin_conversation_messages_path(@percakapan), params: { message: { body: "  " } }, as: :turbo_stream
+    post admin_conversation_messages_path(@conversation), params: { message: { body: "  " } }, as: :turbo_stream
 
     assert_response :unprocessable_content
     assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan atau foto harus diisi/
   end
 
-  test "Redis mati: pesan tetap tersimpan dan pengirim tidak mendapat error server" do
+  test "Redis down: the message is still saved and the sender gets no server error" do
     sign_in_as @admin
     ActionCable.server.define_singleton_method(:broadcast) { |*| raise Errno::ECONNREFUSED }
 
     assert_difference "Message.count", 1 do
-      post admin_conversation_messages_path(@percakapan), params: { message: { body: "Halo" } }, as: :turbo_stream
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Halo" } }, as: :turbo_stream
     end
 
     assert_response :success

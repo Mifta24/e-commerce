@@ -4,128 +4,128 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    @admin   = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
-    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = buat_pesanan_selesai
-    @retur   = buat_permintaan_retur(@order)
+    @admin          = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
+    @user           = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product        = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order          = create_completed_order
+    @return_request = create_return_request(@order)
     sign_in_as @admin
   end
 
-  test "admin menyetujui permintaan" do
-    patch approve_admin_return_request_path(@retur),
+  test "admin approves the request" do
+    patch approve_admin_return_request_path(@return_request),
           params: { admin_note: "Silakan kirim barangnya", internal_note: "Pelanggan langganan" }
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Permintaan pengembalian disetujui. Pelanggan diminta mengirim barang kembali.", flash[:notice]
 
-    @retur.reload
-    assert @retur.approved?
-    assert_not_nil @retur.ship_back_deadline
-    assert_equal "Silakan kirim barangnya", @retur.admin_note
-    assert_equal "Pelanggan langganan", @retur.internal_note
+    @return_request.reload
+    assert @return_request.approved?
+    assert_not_nil @return_request.ship_back_deadline
+    assert_equal "Silakan kirim barangnya", @return_request.admin_note
+    assert_equal "Pelanggan langganan", @return_request.internal_note
   end
 
-  test "admin menyetujui tanpa catatan" do
-    patch approve_admin_return_request_path(@retur)
+  test "admin approves without a note" do
+    patch approve_admin_return_request_path(@return_request)
 
     assert_redirected_to admin_order_path(@order)
-    assert @retur.reload.approved?
+    assert @return_request.reload.approved?
   end
 
-  test "admin menolak dengan catatan" do
-    patch reject_admin_return_request_path(@retur),
+  test "admin rejects with a note" do
+    patch reject_admin_return_request_path(@return_request),
           params: { admin_note: "Foto tidak menunjukkan kerusakan", internal_note: "Curiga" }
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Permintaan pengembalian ditolak.", flash[:notice]
 
-    @retur.reload
-    assert @retur.rejected?
-    assert_equal "Foto tidak menunjukkan kerusakan", @retur.admin_note
-    assert_equal "Curiga", @retur.internal_note
+    @return_request.reload
+    assert @return_request.rejected?
+    assert_equal "Foto tidak menunjukkan kerusakan", @return_request.admin_note
+    assert_equal "Curiga", @return_request.internal_note
   end
 
-  test "menolak tanpa catatan ditolak dengan pesan dan tidak mengubah apa pun" do
-    [ nil, "", "   " ].each do |catatan|
-      patch reject_admin_return_request_path(@retur), params: { admin_note: catatan }
+  test "rejecting without a note is refused with a message and changes nothing" do
+    [ nil, "", "   " ].each do |note|
+      patch reject_admin_return_request_path(@return_request), params: { admin_note: note }
 
       assert_redirected_to admin_order_path(@order)
       assert_match(/wajib diisi saat menolak/, flash[:alert])
-      assert @retur.reload.requested?, "catatan #{catatan.inspect} tidak boleh menolak permintaan"
+      assert @return_request.reload.requested?, "note #{note.inspect} must not reject the request"
     end
   end
 
-  test "menyetujui dua kali: yang kedua ditolak dan batas kirim balik tidak berubah" do
-    patch approve_admin_return_request_path(@retur)
-    deadline = @retur.reload.ship_back_deadline
+  test "approving twice: the second is refused and the ship-back deadline does not change" do
+    patch approve_admin_return_request_path(@return_request)
+    deadline = @return_request.reload.ship_back_deadline
 
-    travel_to(1.day.from_now) { patch approve_admin_return_request_path(@retur) }
+    travel_to(1.day.from_now) { patch approve_admin_return_request_path(@return_request) }
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Permintaan ini sudah diproses.", flash[:alert]
-    assert_equal deadline, @retur.reload.ship_back_deadline
+    assert_equal deadline, @return_request.reload.ship_back_deadline
   end
 
-  test "menyetujui permintaan yang sudah dibatalkan pelanggan ditolak" do
-    @retur.cancel
+  test "approving a request already canceled by the customer is refused" do
+    @return_request.cancel
 
-    patch approve_admin_return_request_path(@retur)
+    patch approve_admin_return_request_path(@return_request)
 
     assert_equal "Permintaan ini sudah diproses.", flash[:alert]
-    assert @retur.reload.canceled?
+    assert @return_request.reload.canceled?
   end
 
-  test "menolak permintaan yang sudah disetujui ditolak" do
-    @retur.approve
+  test "rejecting an already approved request is refused" do
+    @return_request.approve
 
-    patch reject_admin_return_request_path(@retur), params: { admin_note: "Berubah pikiran" }
+    patch reject_admin_return_request_path(@return_request), params: { admin_note: "Berubah pikiran" }
 
     assert_equal "Permintaan ini sudah diproses.", flash[:alert]
-    assert @retur.reload.approved?
+    assert @return_request.reload.approved?
   end
 
-  test "parameter status tidak berpengaruh" do
-    patch approve_admin_return_request_path(@retur), params: { status: "accepted", resolved_at: Time.current.iso8601 }
+  test "status parameter has no effect" do
+    patch approve_admin_return_request_path(@return_request), params: { status: "accepted", resolved_at: Time.current.iso8601 }
 
-    assert @retur.reload.approved?
-    assert_nil @retur.resolved_at
+    assert @return_request.reload.approved?
+    assert_nil @return_request.resolved_at
   end
 
-  test "keputusan admin tidak membuat refund dan tidak mengubah stok atau status pesanan" do
+  test "admin decision creates no refund and changes neither stock nor order status" do
     assert_no_difference -> { Refund.count } do
-      patch approve_admin_return_request_path(@retur)
+      patch approve_admin_return_request_path(@return_request)
     end
 
-    assert_equal 3, @produk.reload.stock
+    assert_equal 3, @product.reload.stock
     assert @order.reload.completed?
   end
 
-  test "pelanggan biasa tidak bisa menyetujui atau menolak" do
+  test "regular customer cannot approve or reject" do
     sign_out
     sign_in_as @user
 
-    patch approve_admin_return_request_path(@retur)
+    patch approve_admin_return_request_path(@return_request)
     assert_redirected_to root_path
 
-    patch reject_admin_return_request_path(@retur), params: { admin_note: "Coba-coba" }
+    patch reject_admin_return_request_path(@return_request), params: { admin_note: "Coba-coba" }
     assert_redirected_to root_path
 
-    assert @retur.reload.requested?
-    assert_nil @retur.approved_at
-    assert_nil @retur.admin_note
+    assert @return_request.reload.requested?
+    assert_nil @return_request.approved_at
+    assert_nil @return_request.admin_note
   end
 
-  test "tanpa login diarahkan ke halaman login" do
+  test "without login, redirects to the login page" do
     sign_out
 
-    patch approve_admin_return_request_path(@retur)
+    patch approve_admin_return_request_path(@return_request)
 
     assert_redirected_to new_session_path
-    assert @retur.reload.requested?
+    assert @return_request.reload.requested?
   end
 
-  test "permintaan yang tidak ada menghasilkan 404" do
+  test "nonexistent request yields 404" do
     patch approve_admin_return_request_path(id: 0)
     assert_response :not_found
 
@@ -133,298 +133,298 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  # ---- pemeriksaan barang (tahap 5) ----
+  # ---- item inspection (stage 5) ----
 
-  def dikirim_balik
-    @retur.approve
-    @retur.ship_back(courier: "JNE", tracking_number: "JNE123456")
-    @retur.reload
+  def ship_back_return
+    @return_request.approve
+    @return_request.ship_back(courier: "JNE", tracking_number: "JNE123456")
+    @return_request.reload
   end
 
-  test "admin menandai barang layak: stok bertambah dan refund dibuat" do
-    dikirim_balik
+  test "admin marks the item as in good condition: stock increases and a refund is created" do
+    ship_back_return
 
     assert_difference -> { Refund.count }, 1 do
-      patch accept_admin_return_request_path(@retur), params: { admin_note: "Barang layak", internal_note: "Kondisi mulus" }
+      patch accept_admin_return_request_path(@return_request), params: { admin_note: "Barang layak", internal_note: "Kondisi mulus" }
     end
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Barang diterima dan layak. Refund dibuat dan stok dikembalikan.", flash[:notice]
-    @retur.reload
-    assert @retur.accepted?
-    assert_equal "Barang layak", @retur.admin_note
-    assert_equal "Kondisi mulus", @retur.internal_note
-    assert_equal 4, @produk.reload.stock
-    assert_not_nil @retur.refund
+    @return_request.reload
+    assert @return_request.accepted?
+    assert_equal "Barang layak", @return_request.admin_note
+    assert_equal "Kondisi mulus", @return_request.internal_note
+    assert_equal 4, @product.reload.stock
+    assert_not_nil @return_request.refund
     assert @order.reload.completed?
   end
 
-  test "layak untuk pembayaran gateway menjadwalkan SubmitRefundJob" do
-    dikirim_balik
+  test "accepting a gateway payment schedules SubmitRefundJob" do
+    ship_back_return
 
     assert_enqueued_jobs 1, only: SubmitRefundJob do
-      patch accept_admin_return_request_path(@retur), params: { admin_note: "Barang layak" }
+      patch accept_admin_return_request_path(@return_request), params: { admin_note: "Barang layak" }
     end
 
-    assert_enqueued_with(job: SubmitRefundJob, args: [ @retur.reload.refund.id ])
+    assert_enqueued_with(job: SubmitRefundJob, args: [ @return_request.reload.refund.id ])
   end
 
-  test "layak untuk pembayaran manual tidak menjadwalkan SubmitRefundJob" do
+  test "accepting a manual payment does not schedule SubmitRefundJob" do
     @order.payments.confirmed.first.update_columns(channel: Payment.channels[:manual])
-    dikirim_balik
+    ship_back_return
 
     assert_no_enqueued_jobs only: SubmitRefundJob do
-      patch accept_admin_return_request_path(@retur), params: { admin_note: "Barang layak" }
+      patch accept_admin_return_request_path(@return_request), params: { admin_note: "Barang layak" }
     end
 
-    assert @retur.reload.accepted?
+    assert @return_request.reload.accepted?
   end
 
-  test "admin menandai barang tidak layak tanpa stok dan tanpa refund" do
-    dikirim_balik
+  test "admin marks the item as not in good condition without restocking or a refund" do
+    ship_back_return
 
     assert_no_difference -> { Refund.count } do
-      patch reject_item_admin_return_request_path(@retur), params: { admin_note: "Layar retak karena jatuh" }
+      patch reject_item_admin_return_request_path(@return_request), params: { admin_note: "Layar retak karena jatuh" }
     end
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Barang diperiksa dan ditandai tidak layak.", flash[:notice]
-    assert @retur.reload.item_rejected?
-    assert_equal 3, @produk.reload.stock
+    assert @return_request.reload.item_rejected?
+    assert_equal 3, @product.reload.stock
   end
 
-  test "admin menandai barang tidak sampai tanpa stok dan tanpa refund" do
-    dikirim_balik
+  test "admin marks the item as not received without restocking or a refund" do
+    ship_back_return
 
     assert_no_difference -> { Refund.count } do
-      patch not_received_admin_return_request_path(@retur), params: { admin_note: "Paket tidak pernah tiba" }
+      patch not_received_admin_return_request_path(@return_request), params: { admin_note: "Paket tidak pernah tiba" }
     end
 
     assert_redirected_to admin_order_path(@order)
     assert_equal "Permintaan ditutup: barang tidak sampai.", flash[:notice]
-    assert @retur.reload.not_received?
-    assert_nil @retur.received_at
-    assert_equal 3, @produk.reload.stock
+    assert @return_request.reload.not_received?
+    assert_nil @return_request.received_at
+    assert_equal 3, @product.reload.stock
   end
 
-  test "keputusan tanpa catatan ditolak dan tidak mengubah apa pun" do
-    dikirim_balik
+  test "decision without a note is refused and changes nothing" do
+    ship_back_return
 
-    [ :accept_admin_return_request_path, :reject_item_admin_return_request_path, :not_received_admin_return_request_path ].each do |rute|
-      [ nil, "", "   " ].each do |catatan|
+    [ :accept_admin_return_request_path, :reject_item_admin_return_request_path, :not_received_admin_return_request_path ].each do |route|
+      [ nil, "", "   " ].each do |note|
         assert_no_difference -> { Refund.count } do
-          patch public_send(rute, @retur), params: { admin_note: catatan }
+          patch public_send(route, @return_request), params: { admin_note: note }
         end
 
         assert_redirected_to admin_order_path(@order)
-        assert_match(/wajib diisi untuk keputusan pemeriksaan/, flash[:alert], "#{rute} catatan #{catatan.inspect}")
-        assert @retur.reload.shipped_back?
-        assert_equal 3, @produk.reload.stock
+        assert_match(/wajib diisi untuk keputusan pemeriksaan/, flash[:alert], "#{route} note #{note.inspect}")
+        assert @return_request.reload.shipped_back?
+        assert_equal 3, @product.reload.stock
       end
     end
   end
 
-  test "layak dua kali: yang kedua ditolak dan stok bertambah sekali" do
-    dikirim_balik
-    patch accept_admin_return_request_path(@retur), params: { admin_note: "Barang layak" }
+  test "accepting twice: the second is refused and stock increases only once" do
+    ship_back_return
+    patch accept_admin_return_request_path(@return_request), params: { admin_note: "Barang layak" }
 
     assert_no_difference -> { Refund.count } do
-      patch accept_admin_return_request_path(@retur), params: { admin_note: "Barang layak lagi" }
+      patch accept_admin_return_request_path(@return_request), params: { admin_note: "Barang layak lagi" }
     end
 
     assert_equal "Permintaan ini sudah diproses.", flash[:alert]
-    assert_equal 4, @produk.reload.stock
+    assert_equal 4, @product.reload.stock
   end
 
-  test "keputusan pada permintaan yang belum dikirim balik ditolak" do
+  test "decision on a request not yet shipped back is refused" do
     [ :requested, :approved ].each do |status|
-      hapus_retur
-      retur = buat_permintaan_retur(@order)
-      retur.approve if status == :approved
+      delete_return_requests
+      return_request = create_return_request(@order)
+      return_request.approve if status == :approved
 
-      patch accept_admin_return_request_path(retur), params: { admin_note: "Catatan" }
-      assert_equal "Permintaan ini sudah diproses.", flash[:alert], "accept dari #{status}"
+      patch accept_admin_return_request_path(return_request), params: { admin_note: "Catatan" }
+      assert_equal "Permintaan ini sudah diproses.", flash[:alert], "accept from #{status}"
 
-      patch reject_item_admin_return_request_path(retur), params: { admin_note: "Catatan" }
-      patch not_received_admin_return_request_path(retur), params: { admin_note: "Catatan" }
+      patch reject_item_admin_return_request_path(return_request), params: { admin_note: "Catatan" }
+      patch not_received_admin_return_request_path(return_request), params: { admin_note: "Catatan" }
 
-      assert_equal status.to_s, retur.reload.status
-      assert_equal 3, @produk.reload.stock
+      assert_equal status.to_s, return_request.reload.status
+      assert_equal 3, @product.reload.stock
     end
     assert_equal 0, Refund.count
   end
 
-  test "pelanggan biasa tidak bisa memutuskan pemeriksaan" do
-    dikirim_balik
+  test "regular customer cannot decide an inspection" do
+    ship_back_return
     sign_out
     sign_in_as @user
 
     assert_no_difference -> { Refund.count } do
-      patch accept_admin_return_request_path(@retur), params: { admin_note: "Coba-coba" }
+      patch accept_admin_return_request_path(@return_request), params: { admin_note: "Coba-coba" }
       assert_redirected_to root_path
-      patch reject_item_admin_return_request_path(@retur), params: { admin_note: "Coba-coba" }
+      patch reject_item_admin_return_request_path(@return_request), params: { admin_note: "Coba-coba" }
       assert_redirected_to root_path
-      patch not_received_admin_return_request_path(@retur), params: { admin_note: "Coba-coba" }
+      patch not_received_admin_return_request_path(@return_request), params: { admin_note: "Coba-coba" }
       assert_redirected_to root_path
     end
 
-    assert @retur.reload.shipped_back?
-    assert_equal 3, @produk.reload.stock
+    assert @return_request.reload.shipped_back?
+    assert_equal 3, @product.reload.stock
   end
 
-  test "pemeriksaan tanpa login diarahkan ke halaman login" do
-    dikirim_balik
+  test "inspection without login redirects to the login page" do
+    ship_back_return
     sign_out
 
-    patch accept_admin_return_request_path(@retur), params: { admin_note: "Coba-coba" }
+    patch accept_admin_return_request_path(@return_request), params: { admin_note: "Coba-coba" }
 
     assert_redirected_to new_session_path
-    assert @retur.reload.shipped_back?
+    assert @return_request.reload.shipped_back?
   end
 
-  test "pemeriksaan permintaan yang tidak ada menghasilkan 404" do
-    [ :accept_admin_return_request_path, :reject_item_admin_return_request_path, :not_received_admin_return_request_path ].each do |rute|
-      patch public_send(rute, id: 0), params: { admin_note: "x" }
-      assert_response :not_found, rute.to_s
+  test "inspecting a nonexistent request yields 404" do
+    [ :accept_admin_return_request_path, :reject_item_admin_return_request_path, :not_received_admin_return_request_path ].each do |route|
+      patch public_send(route, id: 0), params: { admin_note: "x" }
+      assert_response :not_found, route.to_s
     end
   end
 
-  test "parameter status dan refund_id tidak berpengaruh pada pemeriksaan" do
-    dikirim_balik
+  test "status and refund_id parameters have no effect on the inspection" do
+    ship_back_return
 
-    patch reject_item_admin_return_request_path(@retur),
+    patch reject_item_admin_return_request_path(@return_request),
           params: { admin_note: "Tidak layak", status: "accepted", refund_id: 999 }
 
-    @retur.reload
-    assert @retur.item_rejected?
-    assert_nil @retur.refund_id
+    @return_request.reload
+    assert @return_request.item_rejected?
+    assert_nil @return_request.refund_id
   end
 
-  def hapus_retur
+  def delete_return_requests
     ReturnRequest.where(order: @order).delete_all
   end
 
-  # ---- daftar permintaan retur (tahap 6, Task 2) ----
+  # ---- return request list (stage 6, Task 2) ----
 
-  # satu permintaan per status; @retur (requested) sudah ada dari setup
-  def siapkan_satu_per_status
-    daftar = { "requested" => [ @order, @retur ] }
+  # one request per status; @return_request (requested) already exists from setup
+  def prepare_one_per_status
+    requests_by_status = { "requested" => [ @order, @return_request ] }
     (ReturnRequest.statuses.keys - [ "requested" ]).each do |status|
-      pesanan = buat_pesanan_selesai
-      daftar[status] = [ pesanan, buat_permintaan_retur(pesanan, status: status.to_sym) ]
+      order = create_completed_order
+      requests_by_status[status] = [ order, create_return_request(order, status: status.to_sym) ]
     end
-    daftar
+    requests_by_status
   end
 
-  def tautan_pesanan(pesanan) = admin_order_path(pesanan)
+  def order_link(order) = admin_order_path(order)
 
-  def ada_tautan_pesanan?(pesanan)
-    css_select("a[href='#{tautan_pesanan(pesanan)}']").any?
+  def order_link_present?(order)
+    css_select("a[href='#{order_link(order)}']").any?
   end
 
-  def baris_status
+  def row_statuses
     css_select("tbody .badge").map { |badge| badge.text.strip }
   end
 
-  test "admin melihat daftar semua permintaan retur" do
-    daftar = siapkan_satu_per_status
+  test "admin sees the list of all return requests" do
+    requests_by_status = prepare_one_per_status
 
     get admin_return_requests_path
 
     assert_response :success
     assert_select "h1", text: /Permintaan Retur/
-    daftar.each do |status, (pesanan, _)|
-      assert ada_tautan_pesanan?(pesanan), "permintaan #{status} harus ada di daftar"
+    requests_by_status.each do |status, (order, _)|
+      assert order_link_present?(order), "request #{status} must be in the list"
     end
     assert_select "body", text: /Budi/
     assert_select "body", text: /Barang rusak/
 
-    # setiap baris punya tautan "Lihat" ke halaman pesanannya
-    tujuan_lihat = css_select("a").select { |a| a.text.strip == "Lihat" }.map { |a| a["href"] }.sort
-    assert_equal daftar.values.map { |(pesanan, _)| tautan_pesanan(pesanan) }.sort, tujuan_lihat
+    # every row has a "Lihat" link to its order page
+    view_targets = css_select("a").select { |a| a.text.strip == "Lihat" }.map { |a| a["href"] }.sort
+    assert_equal requests_by_status.values.map { |(order, _)| order_link(order) }.sort, view_targets
   end
 
-  test "filter status hanya menampilkan permintaan berstatus itu" do
-    daftar = siapkan_satu_per_status
+  test "status filter shows only requests with that status" do
+    requests_by_status = prepare_one_per_status
 
-    daftar.each_key do |status|
+    requests_by_status.each_key do |status|
       get admin_return_requests_path(status: status)
 
       assert_response :success
-      daftar.each do |lain, (pesanan, _)|
-        if lain == status
-          assert ada_tautan_pesanan?(pesanan), "filter #{status} harus memuat permintaan #{lain}"
+      requests_by_status.each do |other_status, (order, _)|
+        if other_status == status
+          assert order_link_present?(order), "filter #{status} must include request #{other_status}"
         else
-          assert_not ada_tautan_pesanan?(pesanan), "filter #{status} tidak boleh memuat permintaan #{lain}"
+          assert_not order_link_present?(order), "filter #{status} must not include request #{other_status}"
         end
       end
     end
   end
 
-  test "baris pada filter memakai badge status yang sesuai" do
-    siapkan_satu_per_status
-    pesanan = buat_pesanan_selesai
-    buat_permintaan_retur(pesanan, status: :approved) # dua permintaan approved
+  test "rows in the filter use the matching status badge" do
+    prepare_one_per_status
+    order = create_completed_order
+    create_return_request(order, status: :approved) # two approved requests
 
     get admin_return_requests_path(status: "approved")
 
-    assert_equal [ "Disetujui", "Disetujui" ], baris_status
+    assert_equal [ "Disetujui", "Disetujui" ], row_statuses
   end
 
-  test "ada tautan filter untuk semua status" do
+  test "there are filter links for all statuses" do
     get admin_return_requests_path
 
     ReturnRequest.statuses.each_key do |status|
-      assert css_select("a[href*='status=#{status}']").any?, "tautan filter #{status} harus ada"
+      assert css_select("a[href*='status=#{status}']").any?, "the #{status} filter link must be present"
     end
   end
 
-  test "filter yang tidak dikenal diabaikan dan menampilkan semua tanpa error" do
-    daftar = siapkan_satu_per_status
+  test "unknown filter is ignored and shows everything without error" do
+    requests_by_status = prepare_one_per_status
 
-    [ { status: "ngawur" }, { status: [ "x" ] }, { status: { foo: "bar" } }, { status: "" } ].each do |param|
+    [ { status: "bogus" }, { status: [ "x" ] }, { status: { foo: "bar" } }, { status: "" } ].each do |param|
       get admin_return_requests_path(param)
 
       assert_response :success, "param #{param.inspect}"
-      daftar.each_value { |(pesanan, _)| assert ada_tautan_pesanan?(pesanan) }
+      requests_by_status.each_value { |(order, _)| assert order_link_present?(order) }
     end
   end
 
-  test "halaman yang tidak masuk akal tidak membuat error" do
-    [ "abc", "-5", "0", "99999" ].each do |halaman|
-      get admin_return_requests_path(page: halaman)
+  test "nonsensical page values do not cause an error" do
+    [ "abc", "-5", "0", "99999" ].each do |page_value|
+      get admin_return_requests_path(page: page_value)
 
-      assert_response :success, "page=#{halaman}"
+      assert_response :success, "page=#{page_value}"
     end
   end
 
-  test "urutan terbaru dulu" do
-    lama = buat_pesanan_selesai
-    buat_permintaan_retur(lama).update_columns(created_at: 3.days.ago)
-    baru = buat_pesanan_selesai
-    buat_permintaan_retur(baru)
+  test "newest first ordering" do
+    old_order = create_completed_order
+    create_return_request(old_order).update_columns(created_at: 3.days.ago)
+    new_order = create_completed_order
+    create_return_request(new_order)
 
     get admin_return_requests_path
 
-    assert response.body.index(tautan_pesanan(baru)) < response.body.index(tautan_pesanan(lama)),
-           "permintaan terbaru harus tampil sebelum yang lama"
+    assert response.body.index(order_link(new_order)) < response.body.index(order_link(old_order)),
+           "the newest request must appear before the older one"
   end
 
-  test "paginasi 20 per halaman" do
-    20.times { buat_permintaan_retur(buat_pesanan_selesai) } # ditambah @retur: total 21
+  test "pagination of 20 per page" do
+    20.times { create_return_request(create_completed_order) } # plus @return_request: 21 in total
 
     get admin_return_requests_path
-    halaman_1 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
+    page_1 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
 
     get admin_return_requests_path(page: 2)
-    halaman_2 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
+    page_2 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
 
-    assert_equal 20, halaman_1
-    assert_equal 1, halaman_2
+    assert_equal 20, page_1
+    assert_equal 1, page_2
   end
 
-  test "daftar kosong menampilkan keterangan" do
-    hapus_retur
+  test "empty list shows a message" do
+    delete_return_requests
 
     get admin_return_requests_path
 
@@ -432,8 +432,8 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Belum ada permintaan retur\./, response.body)
   end
 
-  test "catatan internal tidak tampil di daftar" do
-    @retur.update_columns(internal_note: "RAHASIA-DAFTAR")
+  test "internal note is not shown in the list" do
+    @return_request.update_columns(internal_note: "RAHASIA-DAFTAR")
 
     get admin_return_requests_path
 
@@ -441,7 +441,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/RAHASIA-DAFTAR/, response.body)
   end
 
-  test "pelanggan biasa dialihkan dari daftar retur" do
+  test "regular customer is redirected away from the return list" do
     sign_out
     sign_in_as @user
 
@@ -450,7 +450,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "daftar retur tanpa login diarahkan ke halaman login" do
+  test "return list without login redirects to the login page" do
     sign_out
 
     get admin_return_requests_path
@@ -460,38 +460,38 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
 
   # ---- sidebar ----
 
-  def tautan_retur_sidebar
+  def sidebar_return_link
     css_select("nav.admin-nav a").find { |a| a.text.include?("Retur") }
   end
 
-  test "sidebar menampilkan tautan Retur dengan jumlah yang menunggu tindakan" do
-    buat_permintaan_retur(buat_pesanan_selesai)                         # requested (2 dengan @retur)
-    buat_permintaan_retur(buat_pesanan_selesai, status: :shipped_back)  # menunggu admin
-    buat_permintaan_retur(buat_pesanan_selesai, status: :approved)      # menunggu pelanggan: tidak dihitung
-    buat_permintaan_retur(buat_pesanan_selesai, status: :accepted)      # selesai: tidak dihitung
+  test "sidebar shows the Retur link with the number of requests awaiting action" do
+    create_return_request(create_completed_order)                         # requested (2 including @return_request)
+    create_return_request(create_completed_order, status: :shipped_back)  # awaiting admin
+    create_return_request(create_completed_order, status: :approved)      # awaiting customer: not counted
+    create_return_request(create_completed_order, status: :accepted)      # finished: not counted
 
     get admin_root_path
 
-    tautan = tautan_retur_sidebar
-    assert_not_nil tautan, "tautan Retur harus ada di sidebar"
-    assert_equal admin_return_requests_path, tautan["href"]
-    assert_equal "3", tautan.at_css(".badge")&.text&.strip
+    link = sidebar_return_link
+    assert_not_nil link, "the Retur link must be in the sidebar"
+    assert_equal admin_return_requests_path, link["href"]
+    assert_equal "3", link.at_css(".badge")&.text&.strip
   end
 
-  test "tanpa permintaan yang menunggu, lencana tidak tampil tapi tautan tetap ada" do
-    @retur.update_columns(status: ReturnRequest.statuses[:accepted])
+  test "without requests awaiting action, the badge is hidden but the link remains" do
+    @return_request.update_columns(status: ReturnRequest.statuses[:accepted])
 
     get admin_root_path
 
-    tautan = tautan_retur_sidebar
-    assert_not_nil tautan
-    assert_nil tautan.at_css(".badge")
+    link = sidebar_return_link
+    assert_not_nil link
+    assert_nil link.at_css(".badge")
   end
 
-  test "tautan Retur aktif di halaman daftar" do
+  test "Retur link is active on the list page" do
     get admin_return_requests_path
 
-    aktif = css_select("nav.admin-nav a.active").map { |a| a.text.strip }
-    assert aktif.any? { |teks| teks.include?("Retur") }, "tautan Retur harus aktif, aktif sekarang: #{aktif.inspect}"
+    active_links = css_select("nav.admin-nav a.active").map { |a| a.text.strip }
+    assert active_links.any? { |text| text.include?("Retur") }, "the Retur link must be active, currently active: #{active_links.inspect}"
   end
 end

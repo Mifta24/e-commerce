@@ -5,8 +5,8 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
 
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :pending)
     @charge  = FakeGateway::Charge.create!(amount: 10_000)
     @payment = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000,
                                        external_id: @charge.external_id)
@@ -17,7 +17,7 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
                        refund_external_id: refund_external_id, occurred_at: Time.current)
   end
 
-  test "payment.paid untuk pembayaran waiting dan pesanan pending diterapkan" do
+  test "payment.paid for a waiting payment and a pending order is applied" do
     assert_equal :applied, PaymentEventProcessor.call(event)
 
     assert @payment.reload.confirmed?
@@ -25,31 +25,31 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  test "tipe event yang belum dikenal diabaikan dan tidak mengubah apa pun" do
+  test "an unknown event type is ignored and changes nothing" do
     assert_equal :ignored, PaymentEventProcessor.call(event(type: "refund.succeeded"))
 
     assert @payment.reload.waiting?
     assert @order.reload.pending?
   end
 
-  test "external_id yang tidak dikenal diabaikan" do
-    assert_equal :ignored, PaymentEventProcessor.call(event(payment_external_id: "ch_tidakada"))
+  test "an unknown external_id is ignored" do
+    assert_equal :ignored, PaymentEventProcessor.call(event(payment_external_id: "ch_unknown"))
 
     assert @order.reload.pending?
   end
 
-  test "pembayaran yang sudah confirmed diabaikan, tidak diproses dua kali" do
+  test "an already confirmed payment is ignored, not processed twice" do
     @payment.settle!
-    waktu_lunas = @payment.reload.paid_at
+    paid_at = @payment.reload.paid_at
 
     assert_equal :ignored, PaymentEventProcessor.call(event)
 
-    assert_equal waktu_lunas, @payment.reload.paid_at
+    assert_equal paid_at, @payment.reload.paid_at
   end
 
-  # ---- mesin status (tahap 2) ----
+  # ---- state machine (stage 2) ----
 
-  test "payment.failed untuk pembayaran waiting menandainya failed, pesanan tetap pending" do
+  test "payment.failed for a waiting payment marks it failed, and the order stays pending" do
     assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.failed"))
 
     assert @payment.reload.failed?
@@ -57,14 +57,14 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.pending?
   end
 
-  test "payment.expired untuk pembayaran waiting menandainya expired, pesanan tetap pending" do
+  test "payment.expired for a waiting payment marks it expired, and the order stays pending" do
     assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.expired"))
 
     assert @payment.reload.expired?
     assert @order.reload.pending?
   end
 
-  test "payment.failed dan payment.expired yang datang setelah lunas tidak memundurkan status" do
+  test "payment.failed and payment.expired arriving after payment do not roll the status back" do
     @payment.settle!
 
     assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.failed"))
@@ -74,13 +74,13 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  test "payment.failed dua kali: yang kedua diabaikan" do
+  test "payment.failed twice: the second is ignored" do
     PaymentEventProcessor.call(event(type: "payment.failed"))
 
     assert_equal :ignored, PaymentEventProcessor.call(event(type: "payment.failed"))
   end
 
-  test "payment.paid yang datang terlambat setelah failed tetap melunasi pesanan, karena uang benar-benar masuk" do
+  test "a late payment.paid after failed still settles the order, because the money really came in" do
     PaymentEventProcessor.call(event(type: "payment.failed"))
 
     assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.paid"))
@@ -89,7 +89,7 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  test "payment.paid yang datang terlambat setelah expired tetap melunasi pesanan" do
+  test "a late payment.paid after expired still settles the order" do
     PaymentEventProcessor.call(event(type: "payment.expired"))
 
     assert_equal :applied, PaymentEventProcessor.call(event(type: "payment.paid"))
@@ -97,9 +97,9 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @order.reload.paid?
   end
 
-  # ---- uang masuk yang tidak membayar pesanan (tahap 5) ----
+  # ---- incoming money that does not pay for an order (stage 5) ----
 
-  test "payment.paid untuk pesanan yang sudah dibatalkan dicatat confirmed dan direfund otomatis" do
+  test "payment.paid for an already canceled order is recorded as confirmed and refunded automatically" do
     @order.cancel
 
     assert_enqueued_jobs 1, only: SubmitRefundJob do
@@ -108,13 +108,13 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
 
     assert @payment.reload.confirmed?
     assert_not_nil @payment.paid_at
-    assert @order.reload.canceled?, "pesanan tidak dihidupkan lagi"
+    assert @order.reload.canceled?, "the order is not revived"
     refund = @payment.refunds.last
     assert refund.requested?
     assert_equal 10_000, refund.amount
   end
 
-  test "payment.paid ulang untuk pembayaran yang sudah confirmed tidak membuat refund" do
+  test "a repeated payment.paid for an already confirmed payment creates no refund" do
     @order.cancel
     PaymentEventProcessor.call(event)
 
@@ -123,22 +123,22 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     end
   end
 
-  test "payment.paid untuk tagihan yang tidak dikenal tidak membuat refund" do
-    assert_equal :ignored, PaymentEventProcessor.call(event(payment_external_id: "ch_tidakada"))
+  test "payment.paid for an unknown charge creates no refund" do
+    assert_equal :ignored, PaymentEventProcessor.call(event(payment_external_id: "ch_unknown"))
     assert_equal 0, Refund.count
   end
 
-  # ---- hasil refund dari gateway ----
+  # ---- refund results from the gateway ----
 
   def refund_requested
     @order.cancel
-    PaymentEventProcessor.call(event) # uang masuk terlambat -> refund otomatis
+    PaymentEventProcessor.call(event) # late incoming money -> automatic refund
     @refund = @payment.reload.refunds.last
     @refund.update!(external_id: "rf_abc")
     @refund
   end
 
-  test "refund.succeeded menandai refund requested menjadi succeeded" do
+  test "refund.succeeded turns a requested refund into succeeded" do
     refund_requested
 
     assert_equal :applied, PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc"))
@@ -147,7 +147,7 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert_not_nil @refund.processed_at
   end
 
-  test "refund.failed menandai refund requested menjadi failed" do
+  test "refund.failed turns a requested refund into failed" do
     refund_requested
 
     assert_equal :applied, PaymentEventProcessor.call(event(type: "refund.failed", refund_external_id: "rf_abc"))
@@ -155,7 +155,7 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @refund.reload.failed?
   end
 
-  test "refund.failed yang datang setelah succeeded tidak memundurkan refund" do
+  test "refund.failed arriving after succeeded does not roll the refund back" do
     refund_requested
     PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc"))
 
@@ -164,14 +164,14 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert @refund.reload.succeeded?
   end
 
-  test "refund.succeeded dua kali: yang kedua diabaikan" do
+  test "refund.succeeded twice: the second is ignored" do
     refund_requested
     PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc"))
 
     assert_equal :ignored, PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc"))
   end
 
-  test "event refund untuk refund yang tidak dikenal diabaikan" do
-    assert_equal :ignored, PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_tidakada"))
+  test "a refund event for an unknown refund is ignored" do
+    assert_equal :ignored, PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_unknown"))
   end
 end

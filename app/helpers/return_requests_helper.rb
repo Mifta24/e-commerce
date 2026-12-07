@@ -12,7 +12,7 @@ module ReturnRequestsHelper
   }.freeze
 
   def return_request_status_badge(return_request)
-    gaya = RETURN_STATUS.fetch(return_request.status)
-    tag.span(gaya[:label], class: "badge text-bg-#{gaya[:color]}")
+    style = RETURN_STATUS.fetch(return_request.status)
+    tag.span(style[:label], class: "badge text-bg-#{style[:color]}")
   end
 end

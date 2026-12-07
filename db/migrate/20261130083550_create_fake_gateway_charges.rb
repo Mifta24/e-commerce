@@ -1,4 +1,4 @@
-# Tabel milik gateway tiruan (bukan milik toko): meniru basis data penyedia pembayaran.
+# Table owned by the fake gateway (not the store's): imitates a payment provider's database.
 class CreateFakeGatewayCharges < ActiveRecord::Migration[8.1]
   def change
     create_table :fake_gateway_charges do |t|

@@ -1,14 +1,14 @@
 class WebhookEvent < ApplicationRecord
 enum :outcome, { applied: 0, ignored: 1 }
 
-# mengklaim event: yang pertama menang. Mengembalikan record atau nil sudah pernah diterima. Gunakan transaction agar tidak ada race condition.
+# Claims an event: the first one wins. Returns the record, or nil if it was already received. Uses a unique index to avoid race conditions.
 def self.claim(provider:, event:, payload:)
-  hasil = insert({
+  result = insert({
     provider: provider, event_id: event.event_id, event_type: event.type,
     payment_external_id: event.payment_external_id, payload: payload
   }, unique_by: %i[provider event_id], returning: %i[id]
   )
-  id = hasil.rows.dig(0, 0)
+  id = result.rows.dig(0, 0)
   find(id) if id
 end
 

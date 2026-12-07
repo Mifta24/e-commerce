@@ -2,10 +2,10 @@ class Admin::CategoriesController < Admin::BaseController
   before_action :set_category, only: %i[edit update destroy]
 
   def index
-    # left_joins supaya kategori yang belum punya produk tetap muncul (jumlahnya 0)
+    # left_joins so categories without products still appear (count 0)
     @categories = Category.left_joins(:products)
                           .group("categories.id")
-                          .select("categories.*, COUNT(products.id) AS jumlah_produk")
+                          .select("categories.*, COUNT(products.id) AS product_count")
                           .order(:name)
   end
 
@@ -34,7 +34,7 @@ class Admin::CategoriesController < Admin::BaseController
   end
 
   def destroy
-    # produk di dalamnya tidak ikut terhapus: kolom category_id-nya dikosongkan (dependent: :nullify)
+    # products in it are not deleted: their category_id is cleared (dependent: :nullify)
     @category.destroy
     redirect_to admin_categories_path, notice: "Kategori berhasil dihapus.", status: :see_other
   end

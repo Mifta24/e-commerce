@@ -77,7 +77,7 @@
         form: { data: { turbo_confirm: "Batalkan pesanan ini?" } } %>
 <% end %>
 
-<%# button untuk konfirmasi penerimaan barang %>
+<%# button to confirm the goods were received %>
 <% if @order.shipped? %>
   <%= button_to "Pesanan Diterima", receive_order_path(@order), method: :patch,
         class: "btn btn-primary rounded-pill px-4 mt-4",
@@ -92,12 +92,12 @@
   <%= link_to "Ajukan Pengembalian", new_order_return_request_path(@order), class: "btn btn-outline-secondary rounded-pill px-4 mt-4" %>
 <% end %>
 
-<% if (retur = @order.active_return_request) %>
-  <%= render "orders/return_request", return_request: retur %>
+<% if (return_request = @order.active_return_request) %>
+  <%= render "orders/return_request", return_request: return_request %>
 <% end %>
 
-<%# form penilaian disembunyikan kalau pesanan sedang punya permintaan pengembalian %>
-<% if @boleh_menilai && @order.active_return_request.nil? %>
-  <%= render "ratings/section", product: @product, boleh_menilai: @boleh_menilai, rating_saya: @rating_saya, ulasan: @ulasan %>
+<%# the rating form is hidden while the order has a return request %>
+<% if @can_rate && @order.active_return_request.nil? %>
+  <%= render "ratings/section", product: @product, can_rate: @can_rate, my_rating: @my_rating, reviews: @reviews %>
 <% end %>
 

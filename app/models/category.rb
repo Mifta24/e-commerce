@@ -1,7 +1,7 @@
 class Category < ApplicationRecord
-  # validasi untuk memastikan bahwa nama kategori tidak boleh kosong.
+  # Validates that the category name is present and unique.
   validates :name, presence: true, uniqueness: true
-  # normalization untuk memastikan bahwa nama kategori disimpan dalam format yang konsisten, yaitu dengan menghapus spasi di awal dan akhir serta mengubah semua huruf menjadi huruf kecil.
-  # asosiation untuk menghubungkan kategori dengan produk. Setiap kategori dapat memiliki banyak produk, dan jika kategori dihapus, produk yang terkait akan tetap ada tetapi kolom category_id pada produk akan diatur menjadi null.
+  # A category can have many products. If the category is deleted, its products are kept
+  # and their category_id column is set to null.
   has_many :products, dependent: :nullify
 end

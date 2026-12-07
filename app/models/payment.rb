@@ -10,7 +10,7 @@ class Payment < ApplicationRecord
 
   validates :amount, numericality: { only_integer: true, greater_than: 0 }
   validates :sender_name, presence: true, if: :manual?
-  # validasi bank pengirim harus salah satu dari BANKS, dan hanya berlaku saat create (bukan saat update)
+  # the sender bank must be one of BANKS; only enforced on create (not on update)
   validates :sender_bank, presence: true, inclusion: { in: BANKS, message: "tidak valid" }, on: :create, if: :manual?
   validates :proof, presence: { message: "harus diunggah" }, if: :manual?
   validates :note, presence: { message: "harus diisi saat menolak" }, if: -> { rejected? }
@@ -18,7 +18,7 @@ class Payment < ApplicationRecord
 
 
 
- #   dipanggil saat gateway memastikan uang masuk: pembayaran confirmed, pesanan paid.
+ # Called when the gateway confirms the money arrived: payment becomes confirmed, order becomes paid.
  def settle!
     transaction do
       update!(status: :confirmed,  paid_at: Time.current)
@@ -26,9 +26,9 @@ class Payment < ApplicationRecord
     end
  end
 
-  #  memeulai pembayaran lewat gateway: catat dulu niatnya baru call gateway
+  # Starts a payment through the gateway: record the intent first, then call the gateway
   def self.start_gateway_payment!(order:, return_url:, gateway: Gateway.current)
-    # buat pembayran baru statusnya menunggu, biar bisa diupdate nanti oleh webhook gateway
+    # create a new payment with waiting status so the gateway webhook can update it later
     payment = order.payments.create!(
       channel: :gateway,
       status: :waiting,
@@ -39,8 +39,8 @@ class Payment < ApplicationRecord
       charge = gateway.create_charge(payment, return_url: return_url)
       payment.update!(external_id: charge.external_id, pay_url: charge.pay_url)
     rescue StandardError => e
-      # detail teknis cukup di log; pelanggan hanya melihat pesan umum
-      Rails.logger.error("[gateway] gagal membuat tagihan payment #{payment.id}: #{e.class}: #{e.message}")
+      # technical details only go to the log; the customer only sees a generic message
+      Rails.logger.error("[gateway] failed to create charge for payment #{payment.id}: #{e.class}: #{e.message}")
         payment.reload.update!(status: :failed, failure_reason: "Gagal membuat tagihan di gateway")
       raise Gateway::Error, "Gagal membuat tagihan di gateway"
     end
@@ -48,7 +48,7 @@ class Payment < ApplicationRecord
     payment
   end
 
-  # admin konfirmasi pemayaran pesanan jadi paid statusnya
+  # admin confirms the payment, so the order becomes paid
   def confirm!
     transaction do
       update!(status: :confirmed, reviewed_at: Time.current)
@@ -56,7 +56,7 @@ class Payment < ApplicationRecord
     end
   end
 
-  # admin menolak pemayaran
+  # admin rejects the payment
   def reject!(reason)
     transaction do
       update!(status: :rejected, note: reason, reviewed_at: Time.current)

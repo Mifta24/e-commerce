@@ -9,8 +9,8 @@ class Admin::ProductsController < Admin::BaseController
                        .includes(:category).with_attached_image
                        .order(created_at: :desc, id: :desc)
     @products = @products.where(category: @selected_category) if @selected_category
-    @products = @products.menipis if params[:stok] == "menipis"
-    @products = @products.habis if params[:stok] == "habis"
+    @products = @products.low_stock if params[:stock] == "low"
+    @products = @products.out_of_stock if params[:stock] == "out"
     @products = @products.page(params[:page]).per(20)
   end
 
@@ -42,7 +42,7 @@ class Admin::ProductsController < Admin::BaseController
     if @product.destroy
       redirect_to admin_products_path, notice: "Produk berhasil dihapus.", status: :see_other
     else
-      # destroy gagal kalau produk pernah dipesan (order_items memakai restrict_with_error)
+      # destroy fails if the product was ever ordered (order_items uses restrict_with_error)
       redirect_to admin_products_path, status: :see_other,
         alert: "Produk tidak bisa dihapus karena sudah pernah dipesan. Ubah stoknya jadi 0 kalau tidak dijual lagi."
     end

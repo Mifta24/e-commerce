@@ -7,7 +7,7 @@ class CreateRatings < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    # Setiap user hanya boleh memberi rating satu kali untuk setiap produk.
+    # Each user may only rate each product once.
     add_index :ratings, [:user_id, :product_id], unique: true
   end
 end

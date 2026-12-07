@@ -3,8 +3,8 @@ require "test_helper"
 class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :pending)
     @charge  = FakeGateway::Charge.create!(amount: 10_000)
     @payment = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000,
                                        external_id: @charge.external_id)
@@ -15,135 +15,135 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     FakeGateway::WebhookRequest.build(charge: charge, type: type, now: now)
   end
 
-  def kirim(request, body: request.body, headers: request.headers)
+  def deliver(request, body: request.body, headers: request.headers)
     post webhooks_payments_path, params: body, headers: headers
   end
 
-  def pesanan_tidak_berubah
+  def assert_order_unchanged
     assert @order.reload.pending?
     assert @payment.reload.waiting?
   end
 
-  test "callback valid melunasi pesanan" do
-    kirim callback
+  test "valid callback settles the order" do
+    deliver callback
 
     assert_response :ok
     assert @order.reload.paid?
     assert @payment.reload.confirmed?
   end
 
-  test "callback yang sama dikirim dua kali: keduanya 200, pesanan lunas tepat sekali" do
+  test "the same callback sent twice: both return 200, the order is settled exactly once" do
     request = callback
 
-    kirim request
-    waktu_lunas = @payment.reload.paid_at
-    kirim request
+    deliver request
+    settled_at = @payment.reload.paid_at
+    deliver request
 
     assert_response :ok
     assert @order.reload.paid?
-    assert_equal waktu_lunas, @payment.reload.paid_at
+    assert_equal settled_at, @payment.reload.paid_at
   end
 
-  test "callback tanpa tanda tangan ditolak 401" do
+  test "callback without a signature is rejected with 401" do
     request = callback
 
-    kirim request, headers: request.headers.except("X-Gateway-Signature")
+    deliver request, headers: request.headers.except("X-Gateway-Signature")
 
     assert_response :unauthorized
-    pesanan_tidak_berubah
+    assert_order_unchanged
   end
 
-  test "callback dengan satu karakter body diubah ditolak 401" do
+  test "callback with a single body character changed is rejected with 401" do
     request = callback
 
-    kirim request, body: request.body.sub("payment.paid", "payment.paod")
+    deliver request, body: request.body.sub("payment.paid", "payment.paod")
 
     assert_response :unauthorized
-    pesanan_tidak_berubah
+    assert_order_unchanged
   end
 
-  test "callback dengan timestamp basi (10 menit lalu) ditolak 401" do
-    kirim callback(now: 10.minutes.ago)
+  test "callback with a stale timestamp (10 minutes ago) is rejected with 401" do
+    deliver callback(now: 10.minutes.ago)
 
     assert_response :unauthorized
-    pesanan_tidak_berubah
+    assert_order_unchanged
   end
 
-  test "callback valid untuk tagihan yang tidak dikenal dibalas 200 tanpa mengubah apa pun" do
-    kirim callback(charge: FakeGateway::Charge.create!(amount: 5_000))
+  test "valid callback for an unknown charge is answered with 200 and changes nothing" do
+    deliver callback(charge: FakeGateway::Charge.create!(amount: 5_000))
 
     assert_response :ok
-    pesanan_tidak_berubah
+    assert_order_unchanged
   end
 
-  test "body bukan JSON walau tanda tangannya benar dibalas 400" do
-    body = "bukan json"
+  test "non-JSON body is answered with 400 even if the signature is correct" do
+    body = "not json"
     header = FakeGateway::Signature.sign(body, secret: @secret)
 
-    kirim nil, body: body, headers: { "Content-Type" => "application/json", "X-Gateway-Signature" => header }
+    deliver nil, body: body, headers: { "Content-Type" => "application/json", "X-Gateway-Signature" => header }
 
     assert_response :bad_request
-    pesanan_tidak_berubah
+    assert_order_unchanged
   end
 
-  # ---- pencatatan dan idempotensi (tahap 2) ----
+  # ---- recording and idempotency (stage 2) ----
 
-  test "callback yang diterapkan dicatat di webhook_events" do
+  test "applied callback is recorded in webhook_events" do
     request = callback
 
     assert_difference -> { WebhookEvent.count }, 1 do
-      kirim request
+      deliver request
     end
 
-    catatan = WebhookEvent.last
-    assert_equal "fake", catatan.provider
-    assert_equal "evt_#{@charge.external_id}_payment.paid", catatan.event_id
-    assert_equal "payment.paid", catatan.event_type
-    assert_equal @charge.external_id, catatan.payment_external_id
-    assert_equal request.body, catatan.payload
-    assert catatan.applied?
-    assert_not_nil catatan.processed_at
+    event_record = WebhookEvent.last
+    assert_equal "fake", event_record.provider
+    assert_equal "evt_#{@charge.external_id}_payment.paid", event_record.event_id
+    assert_equal "payment.paid", event_record.event_type
+    assert_equal @charge.external_id, event_record.payment_external_id
+    assert_equal request.body, event_record.payload
+    assert event_record.applied?
+    assert_not_nil event_record.processed_at
   end
 
-  test "callback yang sama dua kali hanya dicatat sekali" do
+  test "the same callback twice is recorded only once" do
     request = callback
 
-    kirim request
+    deliver request
     assert_no_difference -> { WebhookEvent.count } do
-      kirim request
+      deliver request
     end
 
     assert_response :ok
     assert @order.reload.paid?
   end
 
-  test "callback untuk tagihan tidak dikenal dicatat dengan hasil ignored" do
-    kirim callback(charge: FakeGateway::Charge.create!(amount: 5_000))
+  test "callback for an unknown charge is recorded with outcome ignored" do
+    deliver callback(charge: FakeGateway::Charge.create!(amount: 5_000))
 
     assert_response :ok
     assert WebhookEvent.last.ignored?
   end
 
-  test "callback yang ditolak tanda tangannya tidak dicatat sama sekali" do
+  test "callback rejected for its signature is not recorded at all" do
     request = callback
 
     assert_no_difference -> { WebhookEvent.count } do
-      kirim request, body: request.body.sub("payment.paid", "payment.paod")
+      deliver request, body: request.body.sub("payment.paid", "payment.paod")
     end
   end
 
-  test "bila pemrosesan gagal di tengah, catatan dibatalkan sehingga kiriman ulang gateway bisa diproses" do
+  test "if processing fails midway, the record is rolled back so the gateway's resend can be processed" do
     request = callback
-    @order.update_columns(recipient_name: "") # membuat order.update! di settle! gagal validasi
+    @order.update_columns(recipient_name: "") # makes order.update! in settle! fail validation
 
-    kirim request
+    deliver request
 
     assert_not_equal 200, response.status
     assert_equal 0, WebhookEvent.count
-    pesanan_tidak_berubah
+    assert_order_unchanged
 
-    @order.update_columns(recipient_name: "Budi") # masalah selesai; gateway mengirim ulang
-    kirim request
+    @order.update_columns(recipient_name: "Budi") # problem fixed; the gateway resends
+    deliver request
 
     assert_response :ok
     assert @order.reload.paid?
@@ -151,9 +151,9 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     assert WebhookEvent.last.applied?
   end
 
-  test "callback tidak berurutan: failed setelah paid dicatat tapi tidak memundurkan pesanan" do
-    kirim callback(type: "payment.paid")
-    kirim callback(type: "payment.failed")
+  test "out-of-order callback: failed after paid is recorded but does not roll the order back" do
+    deliver callback(type: "payment.paid")
+    deliver callback(type: "payment.failed")
 
     assert_response :ok
     assert @order.reload.paid?
@@ -161,10 +161,10 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[applied ignored], WebhookEvent.order(:id).map(&:outcome)
   end
 
-  test "callback paid untuk pesanan yang sudah dibatalkan dibalas 200, pesanan tetap canceled, dan uang direfund" do
+  test "paid callback for an already canceled order is answered with 200, the order stays canceled, and the money is refunded" do
     @order.cancel
 
-    kirim callback
+    deliver callback
 
     assert_response :ok
     assert @order.reload.canceled?

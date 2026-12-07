@@ -1,9 +1,9 @@
 class Admin::ReturnRequestsController < Admin::BaseController
   before_action :set_return_request, except: :index
 
-  # index: menampilkan daftar semua permintaan retur, dengan filter status opsional
+  # index: lists all return requests, with an optional status filter
   def index
-    # hanya nilai status yang dikenal yang dipakai; selain itu daftar tidak difilter
+    # only a known status value is used; otherwise the list is not filtered
     @status = ReturnRequest.statuses.key?(params[:status].to_s) ? params[:status].to_s : nil
 
     @return_requests = ReturnRequest.includes(:order, :user).order(created_at: :desc, id: :desc)
@@ -28,7 +28,7 @@ class Admin::ReturnRequestsController < Admin::BaseController
   end
 
 
-  # Action untuk menandai barang diterima dan layak, sehingga refund dibuat dan stok dikembalikan
+  # Marks the item as received and in acceptable condition, so a refund is created and stock is restored
   def accept
     if @return_request.accept(admin_note: params[:admin_note], internal_note: params[:internal_note])
       redirect_to admin_order_path(@return_request.order), notice: "Barang diterima dan layak. Refund dibuat dan stok dikembalikan."
@@ -37,7 +37,7 @@ class Admin::ReturnRequestsController < Admin::BaseController
     end
   end
 
-  # Action untuk menandai barang diterima tapi tidak layak, sehingga refund tidak dibuat dan stok tidak dikembalikan
+  # Marks the item as received but not acceptable, so no refund is created and stock is not restored
   def reject_item
     if @return_request.reject_item(admin_note: params[:admin_note], internal_note: params[:internal_note])
       redirect_to admin_order_path(@return_request.order), notice: "Barang diperiksa dan ditandai tidak layak."
@@ -46,7 +46,7 @@ class Admin::ReturnRequestsController < Admin::BaseController
     end
   end
 
-  # Action untuk menandai barang tidak diterima, sehingga refund tidak dibuat dan stok tidak dikembalikan
+  # Marks the item as not received, so no refund is created and stock is not restored
   def not_received
     if @return_request.mark_not_received(admin_note: params[:admin_note], internal_note: params[:internal_note])
       redirect_to admin_order_path(@return_request.order), notice: "Permintaan ditutup: barang tidak sampai."
@@ -57,7 +57,7 @@ class Admin::ReturnRequestsController < Admin::BaseController
   
 
   private
-  #  set parameter @return_request untuk dipakai di semua action di controller ini
+  # Sets @return_request for use in all actions of this controller
   def set_return_request
     @return_request = ReturnRequest.find(params[:id])
   end

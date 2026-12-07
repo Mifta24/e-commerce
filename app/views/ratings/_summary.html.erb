@@ -1,0 +1,8 @@
+<%# Usage: render "ratings/summary", product: %>
+<% if product.ratings_total.zero? %>
+  <span class="text-body-secondary">Belum ada rating</span>
+<% else %>
+  <span class="text-warning"><%= star_rating(product.average_rating.round) %></span>
+  <strong><%= number_with_precision(product.average_rating, precision: 1, separator: ",") %></strong>
+  <span class="text-body-secondary">(<%= product.ratings_total %> rating)</span>
+<% end %>                                                                                                                     

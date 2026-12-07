@@ -2,37 +2,37 @@ require "test_helper"
 
 class ConversationTest < ActiveSupport::TestCase
   setup do
-    @pembeli = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @buyer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
   end
 
-  test "untuk membuat percakapan sekali per user" do
-    awal = Conversation.count
+  test "for_user creates a conversation only once per user" do
+    initial_count = Conversation.count
 
-    pertama = Conversation.untuk(@pembeli)
-    kedua = Conversation.untuk(@pembeli)
+    first = Conversation.for_user(@buyer)
+    second = Conversation.for_user(@buyer)
 
-    assert_equal awal + 1, Conversation.count
-    assert_equal pertama, kedua
+    assert_equal initial_count + 1, Conversation.count
+    assert_equal first, second
   end
 
-  test "user yang sama tidak bisa punya percakapan kedua" do
-    Conversation.untuk(@pembeli)
+  test "the same user cannot have a second conversation" do
+    Conversation.for_user(@buyer)
 
-    lagi = Conversation.create(user: @pembeli)
+    duplicate = Conversation.create(user: @buyer)
 
-    assert_not lagi.persisted?
+    assert_not duplicate.persisted?
   end
 
-  test "pesan_tampil memberi 50 terakhir, lama ke baru" do
-    percakapan = Conversation.untuk(@pembeli)
+  test "recent_messages returns the last 50, oldest to newest" do
+    conversation = Conversation.for_user(@buyer)
     (1..55).each do |i|
-      percakapan.messages.create!(user: @pembeli, body: "pesan #{i}", created_at: (56 - i).minutes.ago)
+      conversation.messages.create!(user: @buyer, body: "pesan #{i}", created_at: (56 - i).minutes.ago)
     end
 
-    hasil = percakapan.pesan_tampil
+    result = conversation.recent_messages
 
-    assert_equal 50, hasil.size
-    assert_equal "pesan 6", hasil.first.body
-    assert_equal "pesan 55", hasil.last.body
+    assert_equal 50, result.size
+    assert_equal "pesan 6", result.first.body
+    assert_equal "pesan 55", result.last.body
   end
 end

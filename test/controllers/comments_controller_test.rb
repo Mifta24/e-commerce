@@ -3,60 +3,60 @@ require "test_helper"
 class CommentsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
-    @produk_lain = Product.create!(name: "Kemeja", price: 50_000, stock: 3)
+    @product = Product.create!(name: "Sneakers", price: 80_000, stock: 3)
+    @other_product = Product.create!(name: "Kemeja", price: 50_000, stock: 3)
   end
 
-  # mengirim komentar ke @produk, seperti form di halaman produk
-  def kirim(body: "Ukurannya pas?", parent_id: nil)
-    # mengirim permintaan POST ke URL komentar produk
-    post product_comments_url(@produk), params: { comment: { body: body, parent_id: parent_id } }
+  # posts a comment to @product, like the form on the product page
+  def post_comment(body: "Ukurannya pas?", parent_id: nil)
+    # sends a POST request to the product comments URL
+    post product_comments_url(@product), params: { comment: { body: body, parent_id: parent_id } }
   end
 
-  test "tamu diarahkan ke login dan tidak membuat komentar" do
-    # assert_no_difference untuk memastikan tidak ada perubahan jumlah komentar di database saat kirim dipanggil
+  test "guest is redirected to login and creates no comment" do
+    # assert_no_difference makes sure the comment count in the database does not change when post_comment is called
     assert_no_difference "Comment.count" do
-      kirim
+      post_comment
     end
     assert_redirected_to new_session_url
   end
 
-  test "pembeli login membuat komentar utama" do
+  test "signed-in buyer creates a top-level comment" do
     sign_in_as @user
     assert_difference "Comment.count", 1 do
-      kirim
+      post_comment
     end
-    assert_redirected_to product_url(@produk, anchor: "diskusi")
+    assert_redirected_to product_url(@product, anchor: "discussion")
     assert_equal @user, Comment.last.user
   end
 
-  test "body kosong tidak membuat komentar dan memberi pesan" do
+  test "blank body creates no comment and shows a message" do
     sign_in_as @user
     assert_no_difference "Comment.count" do
-      kirim(body: "   ")
+      post_comment(body: "   ")
     end
-    assert_redirected_to product_url(@produk, anchor: "diskusi")
+    assert_redirected_to product_url(@product, anchor: "discussion")
     assert_not_nil flash[:alert]
   end
 
-  test "balasan ke balasan masuk ke komentar utama" do
+  test "reply to a reply is attached to the top-level comment" do
     sign_in_as @user
-    utama = Comment.create!(user: @user, product: @produk, body: "Tanya")
-    balasan = Comment.create!(user: @user, product: @produk, body: "Jawab", parent: utama)
+    top_comment = Comment.create!(user: @user, product: @product, body: "Tanya")
+    reply = Comment.create!(user: @user, product: @product, body: "Jawab", parent: top_comment)
     assert_difference "Comment.count", 1 do
-      kirim(body: "Terima kasih", parent_id: balasan.id)
+      post_comment(body: "Terima kasih", parent_id: reply.id)
     end
-    # memastikan komentar baru yang dibuat memiliki parent_id yang sama dengan komentar utama, bukan balasan
-    assert_equal utama, Comment.order(:id).last.parent
+    # make sure the newly created comment has the same parent_id as the top-level comment, not the reply
+    assert_equal top_comment, Comment.order(:id).last.parent
   end
 
-  test "parent_id yang tidak valid ditolak" do
+  test "invalid parent_id is rejected" do
     sign_in_as @user
-    lain = Comment.create!(user: @user, product: @produk_lain, body: "Tanya")
-    # id komentar produk lain, id yang tidak ada, dan teks bukan angka
-    [ lain.id, 0, "abc" ].each do |id|
+    other_comment = Comment.create!(user: @user, product: @other_product, body: "Tanya")
+    # a comment id from another product, a nonexistent id, and non-numeric text
+    [ other_comment.id, 0, "abc" ].each do |id|
       assert_no_difference "Comment.count" do
-        kirim(parent_id: id)
+        post_comment(parent_id: id)
       end
       assert_not_nil flash[:alert]
     end

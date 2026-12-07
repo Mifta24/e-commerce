@@ -1,0 +1,6 @@
+<%# Usage: render "ratings/list", reviews: %>
+<% if reviews.present? %>
+  <h3 class="h6 mb-2">Ulasan pembeli</h3>
+  <%= render partial: "ratings/review", collection: reviews, as: :rating %>
+  <%= paginate reviews, param_name: :reviews_page, params: { anchor: "rating" } %>
+<% end %>

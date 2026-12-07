@@ -3,13 +3,13 @@ require "test_helper"
 class RefundTest < ActiveSupport::TestCase
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = buat_pesanan(user: @user, produk: @produk, status: :paid)
+    @product  = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :paid)
     @payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
                                        external_id: "ch_abc", paid_at: Time.current)
   end
 
-  test "request! membuat refund requested sebesar pembayaran" do
+  test "request! creates a requested refund for the payment amount" do
     refund = Refund.request!(payment: @payment, reason: "Pesanan dibatalkan")
 
     assert refund.persisted?
@@ -20,33 +20,33 @@ class RefundTest < ActiveSupport::TestCase
     assert_equal "Pesanan dibatalkan", refund.reason
   end
 
-  test "request! dua kali untuk pembayaran yang sama mengembalikan refund yang sama" do
-    pertama = Refund.request!(payment: @payment, reason: "a")
+  test "request! twice for the same payment returns the same refund" do
+    first = Refund.request!(payment: @payment, reason: "a")
 
     assert_no_difference -> { Refund.count } do
-      assert_equal pertama, Refund.request!(payment: @payment, reason: "b")
+      assert_equal first, Refund.request!(payment: @payment, reason: "b")
     end
   end
 
-  test "request! setelah refund sebelumnya failed membuat refund baru" do
-    pertama = Refund.request!(payment: @payment, reason: "a")
-    pertama.update!(status: :failed)
+  test "request! after a previous failed refund creates a new refund" do
+    first = Refund.request!(payment: @payment, reason: "a")
+    first.update!(status: :failed)
 
-    kedua = Refund.request!(payment: @payment, reason: "ulang")
+    second = Refund.request!(payment: @payment, reason: "again")
 
-    assert_not_equal pertama, kedua
-    assert kedua.requested?
+    assert_not_equal first, second
+    assert second.requested?
     assert_equal 2, @payment.refunds.count
   end
 
-  test "request! menolak pembayaran yang belum confirmed" do
-    pesanan_lain = buat_pesanan(user: @user, produk: @produk, status: :pending)
-    belum = pesanan_lain.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_lain")
+  test "request! rejects a payment that is not yet confirmed" do
+    other_order = create_order(user: @user, product: @product, status: :pending)
+    unconfirmed = other_order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_other")
 
-    assert_raises(ArgumentError) { Refund.request!(payment: belum, reason: "x") }
+    assert_raises(ArgumentError) { Refund.request!(payment: unconfirmed, reason: "x") }
   end
 
-  test "database menolak dua refund aktif untuk satu pembayaran" do
+  test "the database rejects two active refunds for one payment" do
     Refund.create!(order: @order, payment: @payment, amount: 10_000, status: :requested, reason: "a")
 
     assert_raises(ActiveRecord::RecordNotUnique) do
@@ -54,13 +54,13 @@ class RefundTest < ActiveSupport::TestCase
     end
   end
 
-  test "database mengizinkan banyak refund failed untuk satu pembayaran" do
+  test "the database allows many failed refunds for one payment" do
     assert_nothing_raised do
       2.times { Refund.create!(order: @order, payment: @payment, amount: 10_000, status: :failed, reason: "x") }
     end
   end
 
-  test "external_id refund unik bila terisi" do
+  test "refund external_id is unique when present" do
     Refund.create!(order: @order, payment: @payment, amount: 10_000, status: :failed, reason: "a", external_id: "rf_1")
 
     assert_raises(ActiveRecord::RecordNotUnique) do

@@ -19,25 +19,25 @@ class ReturnRequestsController < ApplicationController
   end
 
   def cancel
-  retur = @order.active_return_request
+    return_request = @order.active_return_request
 
-    if retur&.cancel
+    if return_request&.cancel
       redirect_to order_path(@order), notice: "Permintaan pengembalian dibatalkan."
     else
       redirect_to order_path(@order), alert: "Permintaan ini tidak bisa dibatalkan."
     end
   end
   
-  # mengubah status return request menjadi shipped_back, menyimpan kurir dan nomor resi pengiriman barang kembali ke toko
+  # moves the return request to shipped_back, storing the courier and tracking number for the shipment back to the store
   def ship_back
-  retur = @order.active_return_request
+  return_request = @order.active_return_request
 
-  if retur.nil?
+  if return_request.nil?
     redirect_to order_path(@order), alert: "Permintaan ini tidak bisa diproses."
-  elsif retur.ship_back(courier: params[:return_courier], tracking_number: params[:return_tracking_number])
+  elsif return_request.ship_back(courier: params[:return_courier], tracking_number: params[:return_tracking_number])
     redirect_to order_path(@order), notice: "Nomor resi tersimpan. Menunggu toko memeriksa barang."
   else
-    redirect_to order_path(@order), alert: retur.errors.full_messages.to_sentence
+    redirect_to order_path(@order), alert: return_request.errors.full_messages.to_sentence
   end
 end
 
@@ -47,10 +47,10 @@ end
     @order = current_user.orders.find(params[:order_id])
   end
 
-  # untuk memasatikan alasan pengembalian
+  # makes sure the order can be returned; otherwise shows the reason it cannot
   def require_returnable
-    alasan = @order.return_blocker
-    redirect_to order_path(@order), alert: alasan if alasan
+    blocker = @order.return_blocker
+    redirect_to order_path(@order), alert: blocker if blocker
   end
 
   def return_request_params

@@ -2,82 +2,82 @@ require "test_helper"
 
 class ExpireReturnRequestsJobTest < ActiveJob::TestCase
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
   end
 
-  # permintaan yang sudah disetujui dengan batas kirim balik sebesar `batas` dari sekarang
-  def buat_disetujui(batas:)
-    pesanan = buat_pesanan_selesai
-    retur = buat_permintaan_retur(pesanan)
-    retur.approve
-    retur.update_columns(ship_back_deadline: batas)
-    [ pesanan, retur ]
+  # approved request whose ship-back deadline is `deadline` from now
+  def create_approved(deadline:)
+    order = create_completed_order
+    return_request = create_return_request(order)
+    return_request.approve
+    return_request.update_columns(ship_back_deadline: deadline)
+    [ order, return_request ]
   end
 
-  test "permintaan lewat batas menjadi expired dan resolved_at terisi" do
-    _, retur = buat_disetujui(batas: 1.hour.ago)
+  test "a request past the deadline becomes expired and resolved_at is set" do
+    _, return_request = create_approved(deadline: 1.hour.ago)
 
     ExpireReturnRequestsJob.perform_now
 
-    retur.reload
-    assert retur.expired?
-    assert_in_delta Time.current, retur.resolved_at, 5.seconds
+    return_request.reload
+    assert return_request.expired?
+    assert_in_delta Time.current, return_request.resolved_at, 5.seconds
   end
 
-  test "permintaan yang belum lewat batas tidak berubah" do
-    _, retur = buat_disetujui(batas: 1.hour.from_now)
+  test "a request not yet past the deadline is unchanged" do
+    _, return_request = create_approved(deadline: 1.hour.from_now)
 
     ExpireReturnRequestsJob.perform_now
 
-    assert retur.reload.approved?
-    assert_nil retur.resolved_at
+    assert return_request.reload.approved?
+    assert_nil return_request.resolved_at
   end
 
-  test "permintaan shipped_back yang batasnya sudah lewat tidak disentuh" do
-    pesanan, retur = buat_disetujui(batas: 1.hour.from_now)
-    retur.ship_back(courier: "JNE", tracking_number: "RESI1")
-    retur.update_columns(ship_back_deadline: 1.day.ago)
+  test "a shipped_back request whose deadline has passed is not touched" do
+    order, return_request = create_approved(deadline: 1.hour.from_now)
+    return_request.ship_back(courier: "JNE", tracking_number: "RESI1")
+    return_request.update_columns(ship_back_deadline: 1.day.ago)
 
     ExpireReturnRequestsJob.perform_now
 
-    assert retur.reload.shipped_back?
-    assert_equal "RESI1", retur.return_tracking_number
+    assert return_request.reload.shipped_back?
+    assert_equal "RESI1", return_request.return_tracking_number
   end
 
-  test "satu permintaan yang gagal diproses tidak menghentikan yang lain" do
-    _, rusak = buat_disetujui(batas: 2.hours.ago)
-    rusak.photos.purge # update! akan gagal validasi "minimal 1 foto"
-    _, baik = buat_disetujui(batas: 1.hour.ago)
+  test "one request that fails to process does not stop the others" do
+    _, broken = create_approved(deadline: 2.hours.ago)
+    broken.photos.purge # update! will fail the "at least 1 photo" validation
+    _, healthy = create_approved(deadline: 1.hour.ago)
 
     assert_nothing_raised { ExpireReturnRequestsJob.perform_now }
 
-    assert rusak.reload.approved?
-    assert baik.reload.expired?
+    assert broken.reload.approved?
+    assert healthy.reload.expired?
   end
 
-  test "menjalankan job dua kali tidak mengubah resolved_at" do
-    _, retur = buat_disetujui(batas: 1.hour.ago)
+  test "running the job twice does not change resolved_at" do
+    _, return_request = create_approved(deadline: 1.hour.ago)
     ExpireReturnRequestsJob.perform_now
-    pertama = retur.reload.resolved_at
+    first_time = return_request.reload.resolved_at
 
     travel_to(2.hours.from_now) { ExpireReturnRequestsJob.perform_now }
 
-    assert_equal pertama, retur.reload.resolved_at
+    assert_equal first_time, return_request.reload.resolved_at
   end
 
-  test "job tidak membuat refund dan tidak mengubah stok atau status pesanan" do
-    pesanan, _ = buat_disetujui(batas: 1.hour.ago)
+  test "the job creates no refund and changes neither stock nor order status" do
+    order, _ = create_approved(deadline: 1.hour.ago)
 
     assert_no_difference -> { Refund.count } do
       ExpireReturnRequestsJob.perform_now
     end
 
-    assert_equal 3, @produk.reload.stock
-    assert pesanan.reload.completed?
+    assert_equal 3, @product.reload.stock
+    assert order.reload.completed?
   end
 
-  test "job berjalan di antrean default" do
+  test "the job runs on the default queue" do
     assert_equal "default", ExpireReturnRequestsJob.new.queue_name
   end
 end

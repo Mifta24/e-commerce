@@ -1,17 +1,17 @@
 <div class="chat" data-viewer="customer" data-controller="chat">
   <h1 class="section-title mb-3"><strong>Chat dengan toko</strong></h1>
 
-  <div id="messages" class="chat-messages" data-chat-target="daftar">
-    <%= render @pesan %>
+  <div id="messages" class="chat-messages" data-chat-target="list">
+    <%= render @messages %>
   </div>
 
-    <% if @konteks %>
-    <div id="chat-konteks" class="chat-konteks small mt-3">
-      Tentang: <%= nama_konteks(@konteks) %>
+    <% if @context %>
+    <div id="chat-context" class="chat-context small mt-3">
+      Tentang: <%= context_label(@context) %>
       · <%= link_to "tanpa konteks", conversation_path %>
     </div>
   <% end %>
 
-  <%= render "messages/form", url: conversation_messages_path, konteks: @konteks %>
+  <%= render "messages/form", url: conversation_messages_path, context: @context %>
 </div>
 <%= turbo_stream_from @conversation %>

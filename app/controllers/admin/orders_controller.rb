@@ -4,21 +4,21 @@ class Admin::OrdersController < Admin::BaseController
     def index
     @status = params[:status].to_s
     @q = params[:q].to_s.strip
-    @dari = baca_tanggal(params[:dari])
-    @sampai = baca_tanggal(params[:sampai])
+    @from = parse_date(params[:from])
+    @until = parse_date(params[:until])
 
     @orders = Order.includes(:user, :payments).order(created_at: :desc, id: :desc)
-    @orders = @orders.search(@q).dari_tanggal(@dari).sampai_tanggal(@sampai)
-    # filter status hanya dipakai kalau berisi nilai yang dikenal
-    if @status == "verifikasi"
-      @orders = @orders.menunggu_verifikasi
+    @orders = @orders.search(@q).from_date(@from).until_date(@until)
+    # the status filter is only applied when it holds a known value
+    if @status == "verification"
+      @orders = @orders.awaiting_verification
     elsif Order.statuses.key?(@status)
       @orders = @orders.where(status: @status)
     end
     @orders = @orders.page(params[:page]).per(20)
 
-    # dibawa ke tautan filter status supaya pencarian tidak hilang saat pindah status
-    @filter = { q: @q, dari: @dari, sampai: @sampai }.compact_blank
+    # carried over to the status filter links so the search is kept when switching status
+    @filter = { q: @q, from: @from, until: @until }.compact_blank
   end
 
 
@@ -30,8 +30,8 @@ class Admin::OrdersController < Admin::BaseController
   if @order.ship(courier: params[:courier], tracking_number: params[:tracking_number])
     redirect_to admin_order_path(@order), notice: "Pesanan ditandai sudah dikirim."
   else
-    pesan = @order.errors.full_messages.to_sentence.presence || "Hanya pesanan berstatus paid yang bisa dikirim."
-    redirect_to admin_order_path(@order), alert: pesan
+    message = @order.errors.full_messages.to_sentence.presence || "Hanya pesanan berstatus paid yang bisa dikirim."
+    redirect_to admin_order_path(@order), alert: message
    end
   end
 
@@ -54,9 +54,9 @@ class Admin::OrdersController < Admin::BaseController
 
   private
 
-    # "2026-11-25" -> Date; teks kosong atau tidak valid -> nil (filter diabaikan)
-  def baca_tanggal(teks)
-    Date.iso8601(teks.to_s) if teks.present?
+    # "2026-11-25" -> Date; blank or invalid text -> nil (the filter is ignored)
+  def parse_date(text)
+    Date.iso8601(text.to_s) if text.present?
   rescue Date::Error
     nil
   end

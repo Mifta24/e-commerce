@@ -2,14 +2,14 @@ require "test_helper"
 
 class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @lain   = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order  = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @user       = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    @product    = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order      = create_order(user: @user, product: @product, status: :pending)
     sign_in_as @user
   end
 
-  test "memulai pembayaran online membuat Payment waiting dan mengalihkan ke halaman gateway" do
+  test "starting an online payment creates a waiting Payment and redirects to the gateway page" do
     assert_difference -> { Payment.count }, 1 do
       post order_online_payment_path(@order)
     end
@@ -22,7 +22,7 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal order_url(@order), FakeGateway::Charge.find_by!(external_id: payment.external_id).return_url
   end
 
-  test "menekan bayar online dua kali hanya membuat satu pembayaran" do
+  test "pressing pay online twice creates only one payment" do
     post order_online_payment_path(@order)
 
     assert_no_difference -> { Payment.count } do
@@ -33,9 +33,9 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Pesanan ini tidak sedang menunggu pembayaran.", flash[:alert]
   end
 
-  test "pesanan milik user lain tidak ditemukan" do
+  test "another user's order is not found" do
     sign_out
-    sign_in_as @lain
+    sign_in_as @other_user
 
     assert_no_difference -> { Payment.count } do
       post order_online_payment_path(@order)
@@ -43,7 +43,7 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "pesanan yang sudah dibayar tidak bisa dibayar lagi" do
+  test "an already paid order cannot be paid again" do
     @order.update!(status: :paid)
 
     assert_no_difference -> { Payment.count } do
@@ -54,7 +54,7 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Pesanan ini tidak sedang menunggu pembayaran.", flash[:alert]
   end
 
-  test "tanpa login diarahkan ke halaman login" do
+  test "without login, redirects to the login page" do
     sign_out
 
     post order_online_payment_path(@order)
@@ -62,14 +62,14 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
-  test "halaman pesanan menawarkan bayar online di samping transfer manual" do
+  test "order page offers online payment alongside manual transfer" do
     get order_path(@order)
 
     assert_select "button, input[type=submit]", text: /Bayar online/
-    assert_select "form[action=?]", order_payments_path(@order) # form unggah bukti manual tetap ada
+    assert_select "form[action=?]", order_payments_path(@order) # the manual proof upload form is still present
   end
 
-  test "setelah pembayaran online dibuat, halaman pesanan menunggu dan memuat tautan lanjutkan" do
+  test "after the online payment is created, the order page shows waiting and a continue link" do
     post order_online_payment_path(@order)
     payment = @order.payments.last
 
@@ -80,7 +80,7 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", order_payments_path(@order), count: 0
   end
 
-  test "pembayaran online yang gagal dibuat memunculkan alasan dan boleh dicoba lagi" do
+  test "a failed online payment shows the reason and can be retried" do
     @order.payments.create!(channel: :gateway, status: :failed, amount: 10_000, failure_reason: "Gateway sedang gangguan")
 
     get order_path(@order)
@@ -89,7 +89,7 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "button, input[type=submit]", text: /Bayar online/
   end
 
-  test "pembayaran waiting tanpa pay_url tidak menampilkan tautan kosong" do
+  test "waiting payment without a pay_url does not show an empty link" do
     @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000)
 
     get order_path(@order)

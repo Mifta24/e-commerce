@@ -1,3 +1,3 @@
-# Callback bertanda tangan benar, tetapi isinya tidak bisa dimengerti.
+# The callback signature is valid, but its content cannot be understood.
 class Gateway::InvalidPayload < Gateway::Error
 end

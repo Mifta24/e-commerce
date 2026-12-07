@@ -1,26 +1,26 @@
 class MessagePhotosController < ApplicationController
   def show
-    pesan = pesan_yang_boleh_dilihat.find(params[:id])
-    foto = pesan.photo
-    raise ActiveRecord::RecordNotFound unless foto.attached?
+    message = accessible_messages.find(params[:id])
+    photo = message.photo
+    raise ActiveRecord::RecordNotFound unless photo.attached?
 
-    isi = params[:ukuran] == "kecil" ? small_photo(foto) : foto.download
+    data = params[:size] == "small" ? small_photo(photo) : photo.download
 
     expires_in 1.hour
-    send_data isi, type: foto.content_type, disposition: "inline", filename: foto.filename.to_s
+    send_data data, type: photo.content_type, disposition: "inline", filename: photo.filename.to_s
   end
 
   private
 
-  def small_photo(foto)
-    # resize ke 300x300, tapi tetap mempertahankan rasio asli. Jadi sisi terpanjang 300px.
-    foto.variant(:small).processed.download
+  def small_photo(photo)
+    # resize to 300x300 while keeping the original aspect ratio, so the longest side is 300px.
+    photo.variant(:small).processed.download
     rescue Vips::Error
-      foto.download # fallback: kirim foto asli kalau resize gagal
+      photo.download # fallback: send the original photo if resizing fails
   end
 
-  def pesan_yang_boleh_dilihat
-    # admin: semua pesan. pembeli: hanya pesan di percakapannya sendiri
+  def accessible_messages
+    # admin: all messages. buyer: only messages in their own conversation
     if admin?
       Message.all
     else

@@ -1,9 +1,9 @@
 module ChatHelper
-  # Label konteks: tautan untuk produk, teks untuk pesanan, keterangan kalau sudah terhapus
-  def nama_konteks(konteks)
-    case konteks
-    when Product then link_to(konteks.name, product_path(konteks))
-    when Order then "Pesanan #{konteks.invoice_number || "##{konteks.id}"}"
+  # Context label: a link for a product, text for an order, a notice if it has been deleted
+  def context_label(context)
+    case context
+    when Product then link_to(context.name, product_path(context))
+    when Order then "Pesanan #{context.invoice_number || "##{context.id}"}"
     else "Produk/Pesanan sudah tidak tersedia"
     end
   end

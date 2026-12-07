@@ -1,13 +1,13 @@
-<%# Pakai: render "ratings/form", product:, rating_saya: %>
+<%# Usage: render "ratings/form", product:, my_rating: %>
 <%= form_with model: Rating.new, url: product_rating_path(product),
-      method: (rating_saya ? :patch : :post) do |form| %>
+      method: (my_rating ? :patch : :post) do |form| %>
   <% (1..5).each do |n| %>
     <label class="me-2">
-      <%= form.radio_button :stars, n, required: true, checked: (rating_saya&.stars == n) %>
-      <%= bintang(n) %>
+      <%= form.radio_button :stars, n, required: true, checked: (my_rating&.stars == n) %>
+      <%= star_rating(n) %>
     </label>
   <% end %>
-  <%= form.text_area :body, value: rating_saya&.body, rows: 3, maxlength: Rating::MAX_BODY,
+  <%= form.text_area :body, value: my_rating&.body, rows: 3, maxlength: Rating::MAX_BODY,
       class: "form-control mb-2", placeholder: "Tulis ulasan (opsional)", "aria-label": "Tulis ulasan" %>
-  <%= form.submit rating_saya ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink btn-sm" %>
+  <%= form.submit my_rating ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink btn-sm" %>
 <% end %>

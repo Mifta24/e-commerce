@@ -1,11 +1,11 @@
-# Katalog toko untuk pembeli: hanya melihat. Mengelola produk ada di Admin::ProductsController.
+# Store catalog for buyers: read-only. Product management lives in Admin::ProductsController.
 class ProductsController < ApplicationController
-  allow_unauthenticated_access # katalog terbuka untuk umum
+  allow_unauthenticated_access # the catalog is open to the public
 
   def index
     @categories = Category.order(:name)
     @selected_category = @categories.find_by(id: params[:category])
-    # Filter opsional lewat ?category=ID. ID yang tidak dikenal dianggap "Semua".
+    # Optional filter via ?category=ID. An unknown ID is treated as "All".
     @products = Product.search(params[:q]).order(created_at: :desc, id: :desc)
     @products = @products.where(category: @selected_category) if @selected_category
     @products = @products.page(params[:page]).per(12)
@@ -13,17 +13,17 @@ class ProductsController < ApplicationController
 
   def show
     @product = Product.find(params.expect(:id))
-    # komentar utama saja; balasan ikut dimuat sekaligus lewat includes (menghindari N+1)
-    @comments = @product.comments.utama.includes(:user, replies: :user).order(created_at: :desc, id: :desc)
+    # top-level comments only; replies are preloaded via includes (avoids N+1)
+    @comments = @product.comments.top_level.includes(:user, replies: :user).order(created_at: :desc, id: :desc)
     .page(params[:reply_page]).per(5)
-    # jumlah diskusi hanya menghitung yang tampil (utama + balasan)
-    @jumlah_diskusi = @product.comments.tampil.count
-    # boleh_menilai adalah variabel instance yang menentukan apakah pengguna saat ini diizinkan untuk memberikan penilaian pada produk tertentu. Nilai ini akan digunakan di tampilan (view) untuk menampilkan atau menyembunyikan opsi penilaian.
-    # current_user&.sudah_membeli?(@product) memeriksa apakah pengguna saat ini sudah membeli produk tersebut. Jika pengguna belum login, current_user akan menjadi nil, sehingga operator safe navigation (&.) digunakan untuk menghindari kesalahan. Jika pengguna sudah membeli produk,
-    @boleh_menilai = current_user&.sudah_membeli?(@product) || false
-    @rating_saya= current_user&.ratings&.find_by(product: @product)
-    @ulasan = @product.ratings.bertulis.includes(:user)
+    # the discussion count only includes visible comments (top-level + replies)
+    @discussions_count = @product.comments.visible.count
+    # @can_rate tells the view whether the current user may rate this product (only buyers who have purchased it).
+    # The safe navigation operator handles a guest (current_user is nil).
+    @can_rate = current_user&.purchased?(@product) || false
+    @my_rating = current_user&.ratings&.find_by(product: @product)
+    @reviews = @product.ratings.with_review.includes(:user)
                   .order(created_at: :desc, id: :desc)
-                  .page(params[:ulasan_page]).per(5)
+                  .page(params[:reviews_page]).per(5)
   end
 end

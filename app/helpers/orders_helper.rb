@@ -1,5 +1,5 @@
 module OrdersHelper
-  # Teks dan warna badge untuk tiap status
+  # Badge text and color for each status
   ORDER_STATUS = {
     "pending"   => { label: "Menunggu pembayaran", color: "warning" },
     "paid"      => { label: "Pembayaran Sukses",             color: "info" },
@@ -33,7 +33,7 @@ module OrdersHelper
   end
 
   def order_status_badge(order)
-    # bukti bayar sudah dikirim tapi belum diperiksa admin: statusnya masih pending di database
+    # payment proof was submitted but not yet reviewed by an admin: the status is still pending in the database
     return tag.span("Menunggu verifikasi", class: "badge text-bg-warning") if order.awaiting_verification?
 
     style = ORDER_STATUS.fetch(order.status)

@@ -1,22 +1,22 @@
-# Satu percakapan per pembeli dengan toko. Semua admin berbagi percakapan yang sama.
+# One conversation per buyer with the store. All admins share the same conversation.
 class Conversation < ApplicationRecord
-  # jumlah pesan terakhir yang ditampilkan di halaman chat
-  TAMPIL = 50
+  # number of latest messages shown on the chat page
+  RECENT_LIMIT = 50
 
   belongs_to :user
   has_many :messages, dependent: :destroy
 
-  # lapisan kedua setelah indeks unik di database: pesan error yang rapi, bukan exception
+  # second layer after the unique database index: a clean error message instead of an exception
   validates :user_id, uniqueness: true
 
-  # percakapan dibuat malas: baru ada saat pembeli pertama kali membutuhkannya
-  def self.untuk(user)
+  # conversations are created lazily: only when the buyer first needs one
+  def self.for_user(user)
     find_or_create_by!(user: user)
   end
 
-  # 50 pesan terakhir, diurutkan dari yang lama ke yang baru (urutan baca di layar).
-  # Diambil terbaru dulu (desc + limit), lalu dibalik. id jadi penentu kalau waktunya sama.
-  def pesan_tampil
-    messages.includes(:user, :context).order(created_at: :desc, id: :desc).limit(TAMPIL).reverse
+  # The latest 50 messages, ordered oldest to newest (reading order on screen).
+  # Fetched newest first (desc + limit), then reversed. id breaks ties when timestamps are equal.
+  def recent_messages
+    messages.includes(:user, :context).order(created_at: :desc, id: :desc).limit(RECENT_LIMIT).reverse
   end
 end

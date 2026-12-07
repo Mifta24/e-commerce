@@ -1,4 +1,4 @@
-/* Tema global: warna, font, dan navbar. Dipakai semua halaman. */
+/* Global theme: colors, fonts, and navbar. Used by all pages. */
 :root {
   --ink: #14142b;
   --ink-soft: #6b6b80;
@@ -15,7 +15,7 @@
 
 body { letter-spacing: -0.01em; }
 
-/* Tombol utama gelap seperti di desain */
+/* Dark primary button, as in the design */
 .btn-ink {
   --bs-btn-color: #fff;
   --bs-btn-bg: var(--ink);
@@ -38,12 +38,12 @@ body { letter-spacing: -0.01em; }
 .site-nav .nav-icons .btn { color: var(--ink); font-size: 1.05rem; padding: .35rem .6rem; }
 .site-nav .nav-icons .signin { font-size: .875rem; }
 
-/* Komponen bersama (home, produk, kategori) */
-/* Judul seksi */
+/* Shared components (home, products, categories) */
+/* Section title */
 .section-title { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.15; }
 .eyebrow { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
 
-/* Tile gambar placeholder (dipakai Top Product & Favorite Picks) */
+/* Placeholder image tile (used by Top Product & Favorite Picks) */
 .tile--pink   { background: var(--pastel-pink); }
 .tile--yellow { background: var(--pastel-yellow); }
 .tile--lilac  { background: var(--pastel-lilac); }
@@ -51,12 +51,12 @@ body { letter-spacing: -0.01em; }
 .tile--lg { min-height: 22rem; }
 .tile-icon { font-size: 6rem; color: rgba(20, 20, 43, .15); line-height: 1; }
 .tile--lg .tile-icon { font-size: 10rem; }
-/* Gambar produk */
+/* Product image */
 .pick-image { overflow: hidden; }
 .pick-image .product-img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .tile--lg .product-img { width: 100%; height: 22rem; object-fit: cover; }
 
-/* Filter kategori */
+/* Category filter */
 .filter-pill {
   border: 1px solid var(--line); border-radius: 999px; padding: .3rem 1rem;
   font-size: .8rem; text-decoration: none; color: var(--ink); background: #fff;
@@ -64,37 +64,37 @@ body { letter-spacing: -0.01em; }
 .filter-pill:hover { border-color: var(--ink); }
 .filter-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 
-/* Kartu Favorite Picks */
+/* Favorite Picks card */
 .pick-image { aspect-ratio: 1; border-radius: 1.25rem; display: grid; place-items: center; margin-bottom: .75rem; }
 .pick-name { font-size: .9rem; font-weight: 500; }
 .pick-price { font-size: .85rem; color: var(--ink-soft); margin-bottom: .6rem; }
 .btn-outline-ink { --bs-btn-color: var(--ink); --bs-btn-border-color: var(--ink); --bs-btn-hover-bg: var(--ink); --bs-btn-hover-border-color: var(--ink); --bs-btn-hover-color: #fff; border-radius: 999px; }
 
-/* Header halaman (produk, kategori, dst.) */
+/* Page header (products, categories, etc.) */
 .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 0 2rem; }
 .page-header .section-title { margin: 0; }
 .page-header .section-title strong { font-weight: 700; }
 
-/* Alert flash */
+/* Flash alert */
 .flash { border-radius: 1rem; border: 0; font-size: .9rem; }
 
-/* Pill kecil (kategori, stok) */
+/* Small pill (category, stock) */
 .pill-tag { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: .2rem .8rem; font-size: .75rem; color: var(--ink); text-decoration: none; }
 .pill-tag--muted { background: #f4f4f8; border-color: transparent; color: var(--ink-soft); }
 .pill-tag--danger { background: #fdeaea; border-color: transparent; color: #b42318; }
 
-/* Kartu kategori */
+/* Category card */
 .category-card { display: block; border-radius: 1.75rem; padding: 1.5rem; min-height: 11rem; text-decoration: none; color: var(--ink); position: relative; overflow: hidden; transition: transform .15s ease; }
 .category-card:hover { transform: translateY(-3px); color: var(--ink); }
 .category-card .category-name { font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; }
 .category-card .category-count { font-size: .85rem; color: var(--ink-soft); }
 .category-card .tile-icon { position: absolute; right: -.5rem; bottom: -.5rem; font-size: 6rem; }
 
-/* Kartu produk (grid) */
+/* Product card (grid) */
 .pick .pick-image { transition: transform .15s ease; }
 .pick:hover .pick-image { transform: translateY(-3px); }
 
-/* Detail produk */
+/* Product detail */
 .detail-price { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.03em; }
 
 /* Form */
@@ -107,7 +107,7 @@ body { letter-spacing: -0.01em; }
 .btn-text { color: var(--ink-soft); text-decoration: none; font-size: .9rem; }
 .btn-text:hover { color: var(--ink); }
 
-/* Pagination (kaminari): mengikuti warna dan bentuk tema */
+/* Pagination (kaminari): follows the theme's colors and shape */
 .pagination {
   gap: .35rem;
   --bs-pagination-color: var(--ink);
@@ -122,7 +122,7 @@ body { letter-spacing: -0.01em; }
 .pagination .page-link { border-color: var(--line); min-width: 2.5rem; text-align: center; }
 .pagination .page-item:not(:first-child) .page-link { margin-left: 0; }
 
-/* Tombol hati (favorit) */
+/* Heart button (favorite) */
 .pick { position: relative; }
 .fav-slot { position: absolute; top: .6rem; right: .6rem; z-index: 2; }
 .fav-slot form, .fav-wrap form { margin: 0; }
@@ -137,7 +137,7 @@ body { letter-spacing: -0.01em; }
 .fav-btn:hover { transform: scale(1.1); color: #dc3545; }
 .fav-btn--on { color: #dc3545; }
 
-/* ---------- Sidebar admin ---------- */
+/* ---------- Admin sidebar ---------- */
 .admin-nav {
   --bs-nav-link-color: var(--ink);
   --bs-nav-link-hover-color: var(--ink);
@@ -148,7 +148,7 @@ body { letter-spacing: -0.01em; }
 .admin-nav .nav-link { font-size: .95rem; }
 .admin-nav .nav-link:not(.active):hover { background: #f4f4f8; }
 
-/* ---------- Grafik penjualan (dasbor admin) ---------- */
+/* ---------- Sales chart (admin dashboard) ---------- */
 .sales-chart { display: flex; align-items: flex-end; gap: 2px; height: 160px; }
 .sales-chart__bar { flex: 1; background: var(--ink); border-radius: 3px 3px 0 0; min-width: 2px; }
 .sales-chart__bar--empty { background: #e4e4ea; }

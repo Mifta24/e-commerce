@@ -2,14 +2,14 @@ require "test_helper"
 
 class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @admin  = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order  = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @admin   = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order   = create_order(user: @user, product: @product, status: :pending)
     sign_in_as @admin
   end
 
-  test "admin melihat pembayaran gateway tanpa error" do
+  test "admin sees a gateway payment without errors" do
     @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_abc123")
 
     get admin_order_path(@order)
@@ -19,12 +19,12 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /ch_abc123/
   end
 
-  test "admin melihat riwayat callback milik pesanan itu saja" do
+  test "admin sees only that order's callback history" do
     @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_abc123")
     WebhookEvent.create!(provider: "fake", event_id: "evt_1", event_type: "payment.paid",
                          payment_external_id: "ch_abc123", payload: "{}", outcome: :applied, processed_at: Time.current)
     WebhookEvent.create!(provider: "fake", event_id: "evt_2", event_type: "payment.expired",
-                         payment_external_id: "ch_milik_pesanan_lain", payload: "{}", outcome: :ignored, processed_at: Time.current)
+                         payment_external_id: "ch_other_order", payload: "{}", outcome: :ignored, processed_at: Time.current)
 
     get admin_order_path(@order)
 
@@ -35,16 +35,16 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: /payment\.expired/, count: 0
   end
 
-  test "pesanan tanpa callback menampilkan keterangan kosong, bukan error" do
+  test "order without callbacks shows an empty-state message, not an error" do
     get admin_order_path(@order)
 
     assert_response :success
     assert_select "body", text: /Belum ada callback/
   end
 
-  # ---- refund (tahap 5) ----
+  # ---- refund (stage 5) ----
 
-  def siapkan_refund(channel:, status: :requested)
+  def prepare_refund(channel:, status: :requested)
     @order.update!(status: :canceled)
     payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
                                       external_id: "ch_abc123", paid_at: Time.current)
@@ -52,8 +52,8 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     Refund.request!(payment: payment, reason: "Pesanan dibatalkan").tap { |r| r.update!(status: status) }
   end
 
-  test "admin melihat refund pesanan dan tombol tandai selesai untuk refund manual yang menunggu" do
-    refund = siapkan_refund(channel: :manual)
+  test "admin sees the order's refund and the mark-complete button for a pending manual refund" do
+    refund = prepare_refund(channel: :manual)
 
     get admin_order_path(@order)
 
@@ -62,38 +62,38 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", complete_admin_refund_path(refund)
   end
 
-  test "admin melihat tombol ulangi untuk refund yang gagal" do
-    refund = siapkan_refund(channel: :gateway, status: :failed)
+  test "admin sees the retry button for a failed refund" do
+    refund = prepare_refund(channel: :gateway, status: :failed)
 
     get admin_order_path(@order)
 
     assert_select "form[action=?]", retry_admin_refund_path(refund)
   end
 
-  test "pesanan tanpa refund tidak menampilkan bagian pengembalian dana" do
+  test "order without a refund does not show the refund section" do
     get admin_order_path(@order)
 
     assert_select "h2", text: /Pengembalian dana/, count: 0
   end
 
-  # ---- retur (tahap 3) ----
+  # ---- return (stage 3) ----
 
-  def siapkan_retur(status: :requested)
-    pesanan = buat_pesanan_selesai(user: @user, produk: @produk)
-    retur   = buat_permintaan_retur(pesanan, status: status)
-    retur.update_columns(description: "Layar pecah di sudut", internal_note: "Catatan rahasia admin")
-    retur.photos.attach(io: StringIO.new("y"), filename: "b.png", content_type: "image/png", identify: false)
-    [ pesanan, retur ]
+  def prepare_return(status: :requested)
+    order = create_completed_order(user: @user, product: @product)
+    return_request   = create_return_request(order, status: status)
+    return_request.update_columns(description: "Layar pecah di sudut", internal_note: "Catatan rahasia admin")
+    return_request.photos.attach(io: StringIO.new("y"), filename: "b.png", content_type: "image/png", identify: false)
+    [ order, return_request ]
   end
 
-  def ada_aksi?(path)
+  def action_present?(path)
     css_select("form[action='#{path}'], [formaction='#{path}']").any?
   end
 
-  test "admin melihat bagian Retur dengan alasan, deskripsi, foto, dan catatan internal" do
-    pesanan, retur = siapkan_retur
+  test "admin sees the Retur section with reason, description, photos, and internal note" do
+    order, return_request = prepare_return
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
     assert_response :success
     assert_select "h2", text: /Retur/
@@ -102,104 +102,104 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Catatan rahasia admin/
     assert_select "body", text: /Menunggu persetujuan/
     assert_select "a[href*='active_storage']", count: 2
-    assert_equal 2, retur.reload.photos.count, "tes menyiapkan dua foto"
+    assert_equal 2, return_request.reload.photos.count, "the test prepares two photos"
   end
 
-  test "tombol Setujui dan Tolak muncul untuk permintaan requested" do
-    pesanan, retur = siapkan_retur
+  test "Setujui and Tolak buttons appear for a requested request" do
+    order, return_request = prepare_return
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
-    assert ada_aksi?(approve_admin_return_request_path(retur))
-    assert ada_aksi?(reject_admin_return_request_path(retur))
+    assert action_present?(approve_admin_return_request_path(return_request))
+    assert action_present?(reject_admin_return_request_path(return_request))
     assert_select "textarea[name=admin_note], input[name=admin_note]"
     assert_select "textarea[name=internal_note], input[name=internal_note]"
   end
 
-  test "tombol Setujui dan Tolak tidak muncul untuk status selain requested" do
+  test "Setujui and Tolak buttons do not appear for statuses other than requested" do
     (ReturnRequest.statuses.keys - [ "requested" ]).each do |status|
-      pesanan, retur = siapkan_retur(status: status.to_sym)
+      order, return_request = prepare_return(status: status.to_sym)
 
-      get admin_order_path(pesanan)
+      get admin_order_path(order)
 
       assert_response :success
-      assert_not ada_aksi?(approve_admin_return_request_path(retur)), "approve tidak boleh tampil untuk #{status}"
-      assert_not ada_aksi?(reject_admin_return_request_path(retur)), "reject tidak boleh tampil untuk #{status}"
+      assert_not action_present?(approve_admin_return_request_path(return_request)), "approve must not be shown for #{status}"
+      assert_not action_present?(reject_admin_return_request_path(return_request)), "reject must not be shown for #{status}"
     end
   end
 
-  test "permintaan disetujui menampilkan batas kirim balik" do
-    pesanan, retur = siapkan_retur
-    retur.approve(admin_note: "Silakan kirim")
+  test "approved request shows the ship-back deadline" do
+    order, return_request = prepare_return
+    return_request.approve(admin_note: "Silakan kirim")
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
     assert_select "body", text: /Disetujui/
-    assert_select "body", text: /#{retur.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")}/
+    assert_select "body", text: /#{return_request.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")}/
     assert_select "body", text: /Silakan kirim/
   end
 
-  test "pesanan tanpa permintaan tidak menampilkan bagian Retur" do
+  test "order without a request does not show the Retur section" do
     get admin_order_path(@order)
 
     assert_select "h2", text: /Retur/, count: 0
   end
 
-  test "permintaan yang dibatalkan tetap tampil di riwayat admin dengan badge Dibatalkan" do
-    pesanan, = siapkan_retur(status: :canceled)
+  test "canceled request is still shown in admin history with the Dibatalkan badge" do
+    order, = prepare_return(status: :canceled)
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
     assert_select "h2", text: /Retur/
     assert_select "body", text: /Dibatalkan/
   end
 
-  # ---- pemeriksaan barang di halaman admin (tahap 5) ----
+  # ---- item inspection on the admin page (stage 5) ----
 
-  def siapkan_retur_dikirim
-    pesanan = buat_pesanan_selesai(user: @user, produk: @produk)
-    [ pesanan, buat_retur_dikirim_balik(pesanan) ]
+  def prepare_shipped_back_return
+    order = create_completed_order(user: @user, product: @product)
+    [ order, create_shipped_back_return(order) ]
   end
 
-  def path_pemeriksaan(retur)
-    [ accept_admin_return_request_path(retur), reject_item_admin_return_request_path(retur), not_received_admin_return_request_path(retur) ]
+  def inspection_paths(return_request)
+    [ accept_admin_return_request_path(return_request), reject_item_admin_return_request_path(return_request), not_received_admin_return_request_path(return_request) ]
   end
 
-  test "permintaan shipped_back menampilkan kurir, resi, dan tiga tombol pemeriksaan" do
-    pesanan, retur = siapkan_retur_dikirim
+  test "shipped_back request shows courier, tracking number, and the three inspection buttons" do
+    order, return_request = prepare_shipped_back_return
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
     assert_response :success
     assert_select "body", text: /SiCepat/
     assert_select "body", text: /SCP12345/
-    path_pemeriksaan(retur).each { |path| assert ada_aksi?(path), "aksi #{path} harus ada" }
+    inspection_paths(return_request).each { |path| assert action_present?(path), "action #{path} must be present" }
     assert_select "textarea[name=admin_note], input[name=admin_note]"
     assert_select "textarea[name=internal_note], input[name=internal_note]"
   end
 
-  test "tombol pemeriksaan tidak muncul untuk status selain shipped_back" do
+  test "inspection buttons do not appear for statuses other than shipped_back" do
     (ReturnRequest.statuses.keys - [ "shipped_back" ]).each do |status|
-      pesanan, retur = siapkan_retur(status: status.to_sym)
+      order, return_request = prepare_return(status: status.to_sym)
 
-      get admin_order_path(pesanan)
+      get admin_order_path(order)
 
       assert_response :success
-      path_pemeriksaan(retur).each { |path| assert_not ada_aksi?(path), "#{path} tidak boleh tampil untuk #{status}" }
+      inspection_paths(return_request).each { |path| assert_not action_present?(path), "#{path} must not be shown for #{status}" }
     end
   end
 
-  test "kurir, resi, dan catatan tetap tampil setelah permintaan diputuskan" do
-    pesanan, retur = siapkan_retur_dikirim
-    retur.accept(admin_note: "Barang layak", internal_note: "Kondisi mulus")
+  test "courier, tracking number, and notes are still shown after the request is decided" do
+    order, return_request = prepare_shipped_back_return
+    return_request.accept(admin_note: "Barang layak", internal_note: "Kondisi mulus")
 
-    get admin_order_path(pesanan)
+    get admin_order_path(order)
 
     assert_select "body", text: /SiCepat/
     assert_select "body", text: /SCP12345/
     assert_select "body", text: /Barang layak/
     assert_select "body", text: /Kondisi mulus/
     assert_select "body", text: /Diterima, dana dikembalikan/
-    path_pemeriksaan(retur).each { |path| assert_not ada_aksi?(path) }
+    inspection_paths(return_request).each { |path| assert_not action_present?(path) }
   end
 end

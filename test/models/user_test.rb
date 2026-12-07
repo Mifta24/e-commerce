@@ -6,64 +6,64 @@ class UserTest < ActiveSupport::TestCase
     assert_equal("downcased@example.com", user.email_address)
   end
 
-  # ---- total_belanja mengecualikan pesanan yang direfund (retur tahap 5, Task 3) ----
+  # ---- total_spent excludes refunded orders (returns stage 5, Task 3) ----
 
-  def siapkan_pesanan_dengan_refund
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+  def set_up_orders_with_refunds
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
 
-    @utuh       = buat_pesanan_selesai
-    @requested  = buat_pesanan_selesai.tap { |pesanan| buat_refund(pesanan, status: :requested) }
-    @succeeded  = buat_pesanan_selesai.tap { |pesanan| buat_refund(pesanan, status: :succeeded) }
-    @failed     = buat_pesanan_selesai.tap { |pesanan| buat_refund(pesanan, status: :failed) }
-    @pending    = buat_pesanan(user: @user, produk: @produk, status: :pending)
+    @intact     = create_completed_order
+    @requested  = create_completed_order.tap { |order| create_refund(order, status: :requested) }
+    @succeeded  = create_completed_order.tap { |order| create_refund(order, status: :succeeded) }
+    @failed     = create_completed_order.tap { |order| create_refund(order, status: :failed) }
+    @pending    = create_order(user: @user, product: @product, status: :pending)
   end
 
-  test "total_belanja tidak menghitung pesanan yang direfund (requested dan succeeded)" do
-    siapkan_pesanan_dengan_refund
+  test "total_spent does not count refunded orders (requested and succeeded)" do
+    set_up_orders_with_refunds
 
-    pelanggan = User.dengan_statistik.find(@user.id)
+    customer = User.with_stats.find(@user.id)
 
-    # utuh (10.000) + failed (10.000); requested, succeeded, dan pending tidak terhitung
-    assert_equal 20_000, pelanggan.total_belanja
+    # intact (10,000) + failed (10,000); requested, succeeded, and pending are not counted
+    assert_equal 20_000, customer.total_spent
   end
 
-  test "total_belanja tetap menghitung pesanan dengan refund failed" do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    gagal   = buat_pesanan_selesai
-    buat_refund(gagal, status: :failed)
+  test "total_spent still counts an order with a failed refund" do
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    failed_order = create_completed_order
+    create_refund(failed_order, status: :failed)
 
-    assert_equal 10_000, User.dengan_statistik.find(@user.id).total_belanja
+    assert_equal 10_000, User.with_stats.find(@user.id).total_spent
   end
 
-  test "jumlah_pesanan tetap menghitung semua pesanan termasuk yang direfund" do
-    siapkan_pesanan_dengan_refund
+  test "order_count still counts all orders, including refunded ones" do
+    set_up_orders_with_refunds
 
-    assert_equal 5, User.dengan_statistik.find(@user.id).jumlah_pesanan
+    assert_equal 5, User.with_stats.find(@user.id).order_count
   end
 
-  test "total_belanja sama dengan jumlah total pada Order.laku untuk pelanggan itu" do
-    siapkan_pesanan_dengan_refund
+  test "total_spent equals the sum of totals in Order.sold for that customer" do
+    set_up_orders_with_refunds
 
-    assert_equal Order.laku.where(user: @user).sum(:total), User.dengan_statistik.find(@user.id).total_belanja
+    assert_equal Order.sold.where(user: @user).sum(:total), User.with_stats.find(@user.id).total_spent
   end
 
-  test "pelanggan tanpa pesanan tetap muncul dengan total_belanja dan jumlah_pesanan 0" do
-    kosong = User.create!(name: "Kosong", email_address: "kosong@example.com", password: "password")
+  test "a customer without orders still appears with total_spent and order_count of 0" do
+    empty_user = User.create!(name: "Kosong", email_address: "kosong@example.com", password: "password")
 
-    pelanggan = User.dengan_statistik.find(kosong.id)
+    customer = User.with_stats.find(empty_user.id)
 
-    assert_equal 0, pelanggan.total_belanja
-    assert_equal 0, pelanggan.jumlah_pesanan
+    assert_equal 0, customer.total_spent
+    assert_equal 0, customer.order_count
   end
 
-  test "refund pelanggan lain tidak memengaruhi total_belanja" do
-    siapkan_pesanan_dengan_refund
-    lain   = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
-    punya_lain = buat_pesanan_selesai(user: lain)
+  test "another customer's refund does not affect total_spent" do
+    set_up_orders_with_refunds
+    other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    other_order = create_completed_order(user: other_user)
 
-    assert_equal 10_000, User.dengan_statistik.find(lain.id).total_belanja
-    assert_includes Order.laku, punya_lain
+    assert_equal 10_000, User.with_stats.find(other_user.id).total_spent
+    assert_includes Order.sold, other_order
   end
 end

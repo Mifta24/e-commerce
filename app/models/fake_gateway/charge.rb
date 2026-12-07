@@ -1,12 +1,12 @@
-# Satu tagihan di gateway tiruan.
+# A single charge at the fake gateway.
 class FakeGateway::Charge < ApplicationRecord
   enum :status, { unpaid: 0, paid: 1, failed: 2, expired: 3, canceled: 4 }
 
-  before_validation :isi_external_id, on: :create
+  before_validation :assign_external_id, on: :create
 
   validates :amount, numericality: { only_integer: true, greater_than: 0 }
 
-  # unpaid -> paid. Mengembalikan false bila status lain (sudah dibayar, gagal, dst).
+  # unpaid -> paid. Returns false for any other status (already paid, failed, etc.).
   def pay!
     return false unless unpaid?
 
@@ -23,7 +23,7 @@ class FakeGateway::Charge < ApplicationRecord
 
   private
 
-  def isi_external_id
+  def assign_external_id
     self.external_id ||= "ch_#{SecureRandom.hex(8)}"
   end
 end

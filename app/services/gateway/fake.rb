@@ -1,4 +1,4 @@
-# Adapter untuk gateway tiruan (FakeGateway).
+# Adapter for the fake gateway (FakeGateway).
 class Gateway::Fake
   def create_charge(payment, return_url:)
     charge = FakeGateway::Charge.create!(amount: payment.amount, return_url: return_url)
@@ -9,40 +9,40 @@ class Gateway::Fake
     )
   end
 
-  # Membatalkan tagihan yang belum dibayar. Yang sudah dibayar atau tidak dikenal dibiarkan.
+  # Cancels a charge that has not been paid. Paid or unknown charges are left alone.
 def cancel_charge(payment)
   FakeGateway::Charge.find_by(external_id: payment.external_id)&.cancel!
   nil
 end
 
-# Mengembalikan refund ke pelanggan. Hanya bisa untuk tagihan yang sudah dibayar. Yang belum dibayar atau tidak dikenal dibiarkan.
+# Returns a refund to the customer. Only possible for charges that have been paid. Unpaid or unknown charges are left alone.
 def refund(refund)
   charge = FakeGateway::Charge.find_by(external_id: refund.payment.external_id)
-  raise Gateway::Error, "tagihan tidak ditemukan atau belum dibayar" unless charge&.paid?
+  raise Gateway::Error, "charge not found or not paid" unless charge&.paid?
 
   FakeGateway::DeliverWebhookJob.perform_later(charge.id, "refund.succeeded", refund.external_id)
   nil
 end
 
-  # Urutan penting: tanda tangan diperiksa DULU. Isi body tidak disentuh sebelum terbukti asli.
+  # Order matters: the signature is checked FIRST. The body is not touched until it is proven genuine.
   def parse_webhook(raw_body, headers)
     FakeGateway::Signature.verify!(
       raw_body, headers["X-Gateway-Signature"], secret: Rails.configuration.x.gateway.webhook_secret
     )
 
     data = JSON.parse(raw_body)
-    raise Gateway::InvalidPayload, "body bukan objek JSON" unless data.is_a?(Hash)
+    raise Gateway::InvalidPayload, "body is not a JSON object" unless data.is_a?(Hash)
 
-    isi = data["data"]
-    unless data["id"].present? && data["type"].present? && isi.is_a?(Hash) && isi["charge_id"].present?
-      raise Gateway::InvalidPayload, "id, type, atau data.charge_id hilang"
+    payload = data["data"]
+    unless data["id"].present? && data["type"].present? && payload.is_a?(Hash) && payload["charge_id"].present?
+      raise Gateway::InvalidPayload, "id, type, or data.charge_id is missing"
     end
 
     Gateway::Event.new(
       event_id: data["id"],
       type: data["type"],
-      payment_external_id: isi["charge_id"],
-      refund_external_id: isi["refund_id"],
+      payment_external_id: payload["charge_id"],
+      refund_external_id: payload["refund_id"],
       occurred_at: Time.iso8601(data["created_at"].to_s)
     )
   rescue JSON::ParserError, ArgumentError => e

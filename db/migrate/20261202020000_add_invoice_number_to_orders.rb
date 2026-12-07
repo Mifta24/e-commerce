@@ -3,7 +3,7 @@ class AddInvoiceNumberToOrders < ActiveRecord::Migration[8.1]
     add_column :orders, :invoice_number, :string
     add_index :orders, :invoice_number, unique: true
 
-    # Isi untuk semua pesanan lama, apa pun statusnya. Tanggalnya dari waktu pesanan dibuat, dalam zona Jakarta.
+    # Fill in all existing orders, whatever their status. The date comes from the order creation time, in the Jakarta zone.
     execute <<~SQL
       UPDATE orders
       SET invoice_number = 'INV/' ||

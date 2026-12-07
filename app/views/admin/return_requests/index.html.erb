@@ -29,15 +29,15 @@
       </tr>
     </thead>
     <tbody>
-      <% @return_requests.each do |retur| %>
+      <% @return_requests.each do |return_request| %>
         <tr>
-          <td>#<%= retur.id %></td>
-          <td><%= link_to "##{retur.order_id}", admin_order_path(retur.order) %></td>
-          <td><%= retur.user.name %></td>
-          <td><%= retur.reason %></td>
-          <td><%= return_request_status_badge(retur) %></td>
-          <td><%= retur.created_at.strftime("%d-%m-%Y %H:%M") %></td>
-          <td class="text-end"><%= link_to "Lihat", admin_order_path(retur.order) %></td>
+          <td>#<%= return_request.id %></td>
+          <td><%= link_to "##{return_request.order_id}", admin_order_path(return_request.order) %></td>
+          <td><%= return_request.user.name %></td>
+          <td><%= return_request.reason %></td>
+          <td><%= return_request_status_badge(return_request) %></td>
+          <td><%= return_request.created_at.strftime("%d-%m-%Y %H:%M") %></td>
+          <td class="text-end"><%= link_to "Lihat", admin_order_path(return_request.order) %></td>
         </tr>
       <% end %>
     </tbody>

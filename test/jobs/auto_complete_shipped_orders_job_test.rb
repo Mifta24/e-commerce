@@ -2,66 +2,66 @@ require "test_helper"
 
 class AutoCompleteShippedOrdersJobTest < ActiveJob::TestCase
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
   end
 
-  def buat_dikirim(shipped_at:)
-    buat_pesanan(user: @user, produk: @produk, status: :shipped).tap do |pesanan|
-      pesanan.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: shipped_at)
+  def create_shipped_order(shipped_at:)
+    create_order(user: @user, product: @product, status: :shipped).tap do |order|
+      order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: shipped_at)
     end
   end
 
-  test "pesanan yang sudah lewat batas kirim diselesaikan dan waktu selesainya tercatat" do
-    lewat = buat_dikirim(shipped_at: 8.days.ago)
+  test "orders past the ship deadline are completed and the completion time is recorded" do
+    overdue = create_shipped_order(shipped_at: 8.days.ago)
 
     AutoCompleteShippedOrdersJob.perform_now
 
-    assert lewat.reload.completed?
-    assert_in_delta Time.current, lewat.completed_at, 5.seconds
+    assert overdue.reload.completed?
+    assert_in_delta Time.current, overdue.completed_at, 5.seconds
   end
 
-  test "pesanan yang belum lewat batas tidak berubah" do
-    belum = buat_dikirim(shipped_at: 6.days.ago)
+  test "orders not yet past the deadline are unchanged" do
+    not_overdue = create_shipped_order(shipped_at: 6.days.ago)
 
     AutoCompleteShippedOrdersJob.perform_now
 
-    assert belum.reload.shipped?
-    assert_nil belum.completed_at
+    assert not_overdue.reload.shipped?
+    assert_nil not_overdue.completed_at
   end
 
-  test "satu pesanan tidak valid tidak menghentikan pesanan lain" do
-    rusak = buat_dikirim(shipped_at: 9.days.ago)
-    rusak.update_columns(recipient_name: "") # membuat update! gagal
-    baik  = buat_dikirim(shipped_at: 8.days.ago)
+  test "one invalid order does not stop the other orders" do
+    broken = create_shipped_order(shipped_at: 9.days.ago)
+    broken.update_columns(recipient_name: "") # makes update! fail
+    healthy = create_shipped_order(shipped_at: 8.days.ago)
 
     assert_nothing_raised { AutoCompleteShippedOrdersJob.perform_now }
 
-    assert rusak.reload.shipped?
-    assert baik.reload.completed?
+    assert broken.reload.shipped?
+    assert healthy.reload.completed?
   end
 
-  test "menjalankan job dua kali tidak mengubah completed_at pesanan yang sudah selesai" do
-    lewat = buat_dikirim(shipped_at: 8.days.ago)
+  test "running the job twice does not change completed_at of a completed order" do
+    overdue = create_shipped_order(shipped_at: 8.days.ago)
     AutoCompleteShippedOrdersJob.perform_now
-    pertama = lewat.reload.completed_at
-
-    AutoCompleteShippedOrdersJob.perform_now
-
-    assert_equal pertama, lewat.reload.completed_at
-  end
-
-  test "pesanan yang sudah diterima pelanggan tidak disentuh job" do
-    lewat = buat_dikirim(shipped_at: 8.days.ago)
-    lewat.receive
-    diterima = lewat.reload.completed_at
+    first_time = overdue.reload.completed_at
 
     AutoCompleteShippedOrdersJob.perform_now
 
-    assert_equal diterima, lewat.reload.completed_at
+    assert_equal first_time, overdue.reload.completed_at
   end
 
-  test "job berjalan di antrean default" do
+  test "an order already received by the customer is not touched by the job" do
+    overdue = create_shipped_order(shipped_at: 8.days.ago)
+    overdue.receive
+    received_at = overdue.reload.completed_at
+
+    AutoCompleteShippedOrdersJob.perform_now
+
+    assert_equal received_at, overdue.reload.completed_at
+  end
+
+  test "the job runs on the default queue" do
     assert_equal "default", AutoCompleteShippedOrdersJob.new.queue_name
   end
 end

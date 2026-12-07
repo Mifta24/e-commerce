@@ -1,3 +1,3 @@
-# Callback ditolak: tanda tangan hilang, rusak, salah, atau sudah basi.
+# Callback rejected: the signature is missing, malformed, wrong, or stale.
 class Gateway::InvalidSignature < Gateway::Error
 end

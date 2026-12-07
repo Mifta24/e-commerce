@@ -1,6 +1,6 @@
-<%# Pakai: render "comments/section", product:, comments:, jumlah: %>
-<section id="diskusi" class="mt-5 pt-4 border-top">
-  <h2 class="h4 mb-3">Diskusi (<%= jumlah %>)</h2>
+<%# Usage: render "comments/section", product:, comments:, count: %>
+<section id="discussion" class="mt-5 pt-4 border-top">
+  <h2 class="h4 mb-3">Diskusi (<%= count %>)</h2>
 
   <% if current_user %>
     <%= render "comments/form", product: product %>
@@ -11,7 +11,7 @@
   <% if comments.present? %>
     <%= render partial: "comments/comment", collection: comments, as: :comment,
           locals: { product: product } %>
-    <%= paginate comments, param_name: :reply_page, params: { anchor: "diskusi" } %>
+    <%= paginate comments, param_name: :reply_page, params: { anchor: "discussion" } %>
   <% else %>
     <p class="text-body-secondary">Belum ada diskusi.</p>
   <% end %>

@@ -17,8 +17,8 @@
           { include_blank: "Semua kategori" }, class: "form-select" %>
   </div>
   <div class="col-6 col-md-2">
-    <%= form.select :stok,
-          options_for_select([ [ "Stok menipis", "menipis" ], [ "Stok habis", "habis" ] ], params[:stok]),
+    <%= form.select :stock,
+          options_for_select([ [ "Stok menipis", "low" ], [ "Stok habis", "out" ] ], params[:stock]),
           { include_blank: "Semua stok" }, class: "form-select" %>
   </div>
   <div class="col-12 col-md-2 d-flex gap-2">
@@ -80,6 +80,6 @@
   <%= paginate @products %>
 <% else %>
   <p class="text-center text-body-secondary py-5">
-    <%= params.values_at(:q, :category, :stok).any?(&:present?) ? "Tidak ada produk yang cocok dengan filter." : "Belum ada produk." %>
+    <%= params.values_at(:q, :category, :stock).any?(&:present?) ? "Tidak ada produk yang cocok dengan filter." : "Belum ada produk." %>
   </p>
 <% end %>

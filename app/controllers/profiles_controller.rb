@@ -17,8 +17,8 @@ class ProfilesController < ApplicationController
 
   private
 
-  # objek baru dari database, terpisah dari yang dipakai navbar,
-  # supaya nama di navbar tidak ikut berubah kalau penyimpanan gagal
+  # a fresh record from the database, separate from the one the navbar uses,
+  # so the name in the navbar does not change if saving fails
   def set_user
     @user = User.find(current_user.id)
   end

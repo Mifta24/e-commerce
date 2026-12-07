@@ -2,17 +2,17 @@ require "test_helper"
 
 class OrdersControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @user   = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
-    @lain   = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
-    @produk = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order  = buat_pesanan(user: @user, produk: @produk, status: :pending)
-    @charge = FakeGateway::Charge.create!(amount: 10_000)
-    @payment = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000,
+    @user       = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    @product    = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    @order      = create_order(user: @user, product: @product, status: :pending)
+    @charge     = FakeGateway::Charge.create!(amount: 10_000)
+    @payment    = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000,
                                        external_id: @charge.external_id, pay_url: "/fake_gateway/charges/#{@charge.external_id}")
     sign_in_as @user
   end
 
-  test "pelanggan bisa membatalkan pesanan yang pembayaran online-nya masih menunggu" do
+  test "customer can cancel an order whose online payment is still waiting" do
     patch cancel_order_path(@order)
 
     assert_redirected_to order_path(@order)
@@ -20,16 +20,16 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.canceled?
     assert @payment.reload.canceled?
     assert @charge.reload.canceled?
-    assert_equal 4, @produk.reload.stock
+    assert_equal 4, @product.reload.stock
   end
 
-  test "halaman pesanan dengan pembayaran waiting menawarkan tombol batalkan pesanan" do
+  test "order page with a waiting payment offers the cancel order button" do
     get order_path(@order)
 
     assert_select "button, input[type=submit]", text: /Batalkan pesanan/
   end
 
-  test "pesanan yang bukti transfernya sedang diperiksa admin tidak bisa dibatalkan pelanggan" do
+  test "customer cannot cancel an order whose transfer proof is being reviewed by an admin" do
     @payment.update_columns(channel: Payment.channels[:manual], status: Payment.statuses[:submitted])
 
     patch cancel_order_path(@order)
@@ -39,7 +39,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.pending?
   end
 
-  test "pesanan yang sudah lunas tidak bisa dibatalkan pelanggan" do
+  test "customer cannot cancel an order that is already paid" do
     @payment.settle!
 
     patch cancel_order_path(@order)
@@ -48,9 +48,9 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.paid?
   end
 
-  test "pesanan milik orang lain tidak ditemukan" do
+  test "another user's order is not found" do
     sign_out
-    sign_in_as @lain
+    sign_in_as @other_user
 
     patch cancel_order_path(@order)
 
@@ -58,18 +58,18 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.pending?
   end
 
-  # ---- pelanggan melihat status pengembalian dana (tahap 5) ----
+  # ---- customer sees the refund status (stage 5) ----
 
-  def refund_dengan(status)
+  def refund_with_status(status)
     @order.update!(status: :canceled)
-    @payment.update_columns(status: Payment.statuses[:canceled]) # lepaskan indeks 'satu pembayaran aktif'
+    @payment.update_columns(status: Payment.statuses[:canceled]) # release the 'one active payment' index
     payment = @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
                                       external_id: "ch_refund", paid_at: Time.current)
     Refund.request!(payment: payment, reason: "Pesanan dibatalkan").tap { |r| r.update!(status: status) }
   end
 
-  test "pelanggan melihat refund yang sedang diproses" do
-    refund_dengan(:requested)
+  test "customer sees a refund that is being processed" do
+    refund_with_status(:requested)
 
     get order_path(@order)
 
@@ -77,159 +77,159 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /sedang diproses/
   end
 
-  test "pelanggan melihat refund yang berhasil" do
-    refund_dengan(:succeeded)
+  test "customer sees a refund that succeeded" do
+    refund_with_status(:succeeded)
 
     get order_path(@order)
 
     assert_select "body", text: /sudah dikembalikan/
   end
 
-  test "pelanggan melihat refund yang gagal tanpa detail teknis" do
-    refund_dengan(:failed)
+  test "customer sees a failed refund without technical details" do
+    refund_with_status(:failed)
 
     get order_path(@order)
 
     assert_select "body", text: /admin akan menanganinya/
   end
 
-  test "pesanan tanpa refund tidak menampilkan keterangan pengembalian dana" do
+  test "order without a refund shows no refund information" do
     get order_path(@order)
 
     assert_no_match(/Pengembalian dana/, response.body)
   end
 
-  # ---- tombol "Pesanan Diterima" (retur tahap 1) ----
+  # ---- "Pesanan Diterima" button (return stage 1) ----
 
-  def buat_pesanan_dikirim(user: @user)
-    buat_pesanan(user: user, produk: @produk, status: :shipped).tap do |pesanan|
-      pesanan.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
+  def create_shipped_order(user: @user)
+    create_order(user: user, product: @product, status: :shipped).tap do |order|
+      order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
     end
   end
 
-  test "pelanggan menyelesaikan pesanan yang sudah dikirim" do
-    dikirim = buat_pesanan_dikirim
+  test "customer completes an order that has been shipped" do
+    shipped_order = create_shipped_order
 
-    patch receive_order_path(dikirim)
+    patch receive_order_path(shipped_order)
 
-    assert_redirected_to order_path(dikirim)
+    assert_redirected_to order_path(shipped_order)
     assert_equal "Pesanan diterima. Terima kasih!", flash[:notice]
-    assert dikirim.reload.completed?
-    assert_not_nil dikirim.completed_at
+    assert shipped_order.reload.completed?
+    assert_not_nil shipped_order.completed_at
   end
 
-  test "menekan dua kali tidak error dan tidak mengubah waktu" do
-    dikirim = buat_pesanan_dikirim
+  test "pressing twice does not error and does not change the completion time" do
+    shipped_order = create_shipped_order
 
-    patch receive_order_path(dikirim)
-    pertama = dikirim.reload.completed_at
+    patch receive_order_path(shipped_order)
+    first_completed_at = shipped_order.reload.completed_at
 
-    patch receive_order_path(dikirim)
+    patch receive_order_path(shipped_order)
 
-    assert_redirected_to order_path(dikirim)
+    assert_redirected_to order_path(shipped_order)
     assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
-    assert_equal pertama, dikirim.reload.completed_at
+    assert_equal first_completed_at, shipped_order.reload.completed_at
   end
 
-  test "pesanan milik orang lain tidak bisa diselesaikan" do
-    dikirim = buat_pesanan_dikirim
+  test "another user's order cannot be completed" do
+    shipped_order = create_shipped_order
     sign_out
-    sign_in_as @lain
+    sign_in_as @other_user
 
-    patch receive_order_path(dikirim)
+    patch receive_order_path(shipped_order)
 
     assert_response :not_found
-    assert dikirim.reload.shipped?
-    assert_nil dikirim.completed_at
+    assert shipped_order.reload.shipped?
+    assert_nil shipped_order.completed_at
   end
 
-  test "pesanan yang belum dikirim tidak bisa diselesaikan" do
-    lunas = buat_pesanan(user: @user, produk: @produk, status: :paid)
+  test "an order that has not been shipped cannot be completed" do
+    paid_order = create_order(user: @user, product: @product, status: :paid)
 
-    patch receive_order_path(lunas)
+    patch receive_order_path(paid_order)
 
-    assert_redirected_to order_path(lunas)
+    assert_redirected_to order_path(paid_order)
     assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
-    assert lunas.reload.paid?
-    assert_nil lunas.completed_at
+    assert paid_order.reload.paid?
+    assert_nil paid_order.completed_at
   end
 
-  test "tanpa login diarahkan ke halaman login" do
-    dikirim = buat_pesanan_dikirim
+  test "without login, redirects to the login page" do
+    shipped_order = create_shipped_order
     sign_out
 
-    patch receive_order_path(dikirim)
+    patch receive_order_path(shipped_order)
 
     assert_redirected_to new_session_path
-    assert dikirim.reload.shipped?
+    assert shipped_order.reload.shipped?
   end
 
-  test "halaman pesanan shipped menampilkan tombol Pesanan Diterima" do
-    dikirim = buat_pesanan_dikirim
+  test "shipped order page shows the Pesanan Diterima button" do
+    shipped_order = create_shipped_order
 
-    get order_path(dikirim)
+    get order_path(shipped_order)
 
-    assert_select "form[action=?]", receive_order_path(dikirim)
+    assert_select "form[action=?]", receive_order_path(shipped_order)
     assert_select "button, input[type=submit]", text: /Pesanan Diterima/
   end
 
-  test "halaman pesanan paid dan completed tidak menampilkan tombol Pesanan Diterima" do
-    lunas   = buat_pesanan(user: @user, produk: @produk, status: :paid)
-    selesai = buat_pesanan(user: @user, produk: @produk, status: :completed)
+  test "paid and completed order pages do not show the Pesanan Diterima button" do
+    paid_order   = create_order(user: @user, product: @product, status: :paid)
+    completed_order = create_order(user: @user, product: @product, status: :completed)
 
-    [ lunas, selesai ].each do |pesanan|
-      get order_path(pesanan)
+    [ paid_order, completed_order ].each do |order|
+      get order_path(order)
 
       assert_select "button, input[type=submit]", text: /Pesanan Diterima/, count: 0
     end
   end
 
-  test "halaman pesanan completed menampilkan tanggal diterima" do
-    selesai = buat_pesanan_dikirim
-    selesai.receive
-    selesai.update_columns(completed_at: Time.zone.local(2026, 11, 20, 10, 0))
+  test "completed order page shows the received date" do
+    completed_order = create_shipped_order
+    completed_order.receive
+    completed_order.update_columns(completed_at: Time.zone.local(2026, 11, 20, 10, 0))
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "body", text: /Diterima:? 20-11-2026/
   end
 
-  test "pesanan completed lama tanpa completed_at tidak membuat halaman error" do
-    selesai = buat_pesanan(user: @user, produk: @produk, status: :completed)
+  test "legacy completed order without completed_at does not break the page" do
+    completed_order = create_order(user: @user, product: @product, status: :completed)
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_response :success
     assert_no_match(/Diterima/, response.body)
   end
 
-  # ---- pengajuan retur di halaman pesanan (retur tahap 2) ----
+  # ---- return request submission on the order page (return stage 2) ----
 
-  test "pesanan yang memenuhi syarat menampilkan tautan Ajukan Pengembalian" do
-    selesai = buat_pesanan_selesai
+  test "eligible order shows the Ajukan Pengembalian link" do
+    completed_order = create_completed_order
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert_select "a[href=?]", new_order_return_request_path(selesai), text: /Ajukan Pengembalian/
+    assert_select "a[href=?]", new_order_return_request_path(completed_order), text: /Ajukan Pengembalian/
   end
 
-  test "tautan Ajukan Pengembalian tidak muncul bila belum memenuhi syarat" do
-    dikirim = buat_pesanan_dikirim
-    lama    = buat_pesanan_selesai(completed_at: 8.days.ago)
-    sudah   = buat_pesanan_selesai.tap { |pesanan| buat_permintaan_retur(pesanan) }
+  test "Ajukan Pengembalian link does not appear when the order is not eligible" do
+    shipped_order = create_shipped_order
+    old_order    = create_completed_order(completed_at: 8.days.ago)
+    returned_order   = create_completed_order.tap { |order| create_return_request(order) }
 
-    [ dikirim, lama, sudah ].each do |pesanan|
-      get order_path(pesanan)
+    [ shipped_order, old_order, returned_order ].each do |order|
+      get order_path(order)
 
-      assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+      assert_select "a[href=?]", new_order_return_request_path(order), count: 0
     end
   end
 
-  test "pesanan dengan permintaan retur menampilkan bagian Pengembalian barang" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).update!(description: "Layar pecah di sudut")
+  test "order with a return request shows the Pengembalian barang section" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).update!(description: "Layar pecah di sudut")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "h2", text: /Pengembalian barang/
     assert_select "body", text: /Menunggu persetujuan admin\./
@@ -237,240 +237,240 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Layar pecah di sudut/
   end
 
-  test "catatan internal admin tidak pernah tampil ke pelanggan" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).update_columns(internal_note: "RAHASIA-INTERNAL-ADMIN")
+  test "admin internal note is never shown to the customer" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).update_columns(internal_note: "RAHASIA-INTERNAL-ADMIN")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_response :success
     assert_no_match(/RAHASIA-INTERNAL-ADMIN/, response.body)
   end
 
-  test "pesanan tanpa permintaan retur tidak menampilkan bagian Pengembalian barang" do
-    selesai = buat_pesanan_selesai
+  test "order without a return request does not show the Pengembalian barang section" do
+    completed_order = create_completed_order
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "h2", text: /Pengembalian barang/, count: 0
   end
 
-  test "permintaan retur yang dibatalkan tidak ditampilkan dan tautan ajukan muncul lagi" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai, status: :canceled)
+  test "canceled return request is not shown and the request link reappears" do
+    completed_order = create_completed_order
+    create_return_request(completed_order, status: :canceled)
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "h2", text: /Pengembalian barang/, count: 0
-    assert_select "a[href=?]", new_order_return_request_path(selesai)
+    assert_select "a[href=?]", new_order_return_request_path(completed_order)
   end
 
-  # ---- keputusan admin dan pembatalan di halaman pesanan (retur tahap 3) ----
+  # ---- admin decisions and cancellation on the order page (return stage 3) ----
 
-  def ada_tombol_batal_retur?(pesanan)
-    css_select("form[action='#{cancel_order_return_request_path(pesanan)}']").any? &&
+  def cancel_return_button_present?(order)
+    css_select("form[action='#{cancel_order_return_request_path(order)}']").any? &&
       css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?("Batalkan permintaan") || el["value"].to_s.include?("Batalkan permintaan") }
   end
 
-  test "permintaan requested menampilkan tombol Batalkan permintaan" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai)
+  test "requested request shows the Batalkan permintaan button" do
+    completed_order = create_completed_order
+    create_return_request(completed_order)
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert ada_tombol_batal_retur?(selesai)
+    assert cancel_return_button_present?(completed_order)
     assert_select "body", text: /Menunggu persetujuan/
   end
 
-  test "permintaan approved menampilkan tombol Batalkan permintaan" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).approve
+  test "approved request shows the Batalkan permintaan button" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).approve
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert ada_tombol_batal_retur?(selesai)
+    assert cancel_return_button_present?(completed_order)
   end
 
-  test "permintaan rejected tidak menampilkan tombol Batalkan permintaan" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).reject(admin_note: "Foto tidak jelas")
+  test "rejected request does not show the Batalkan permintaan button" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).reject(admin_note: "Foto tidak jelas")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert_not ada_tombol_batal_retur?(selesai)
+    assert_not cancel_return_button_present?(completed_order)
   end
 
-  test "permintaan disetujui menampilkan batas kirim balik dan catatan toko" do
-    selesai = buat_pesanan_selesai
-    retur   = buat_permintaan_retur(selesai)
-    retur.approve(admin_note: "Kirim ke gudang Bandung")
+  test "approved request shows the ship-back deadline and the store note" do
+    completed_order = create_completed_order
+    return_request   = create_return_request(completed_order)
+    return_request.approve(admin_note: "Kirim ke gudang Bandung")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    batas = retur.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")
-    assert_select "body", text: /Permintaan disetujui\. Kirim barang kembali sebelum #{Regexp.escape(batas)}\./
+    deadline = return_request.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")
+    assert_select "body", text: /Permintaan disetujui\. Kirim barang kembali sebelum #{Regexp.escape(deadline)}\./
     assert_select "body", text: /Catatan toko/
     assert_select "body", text: /Kirim ke gudang Bandung/
     assert_select "body", text: /Disetujui/
   end
 
-  test "permintaan ditolak menampilkan alasan penolakan dan tidak menawarkan pengajuan ulang" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).reject(admin_note: "Foto tidak menunjukkan kerusakan")
+  test "rejected request shows the rejection reason and does not offer resubmission" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).reject(admin_note: "Foto tidak menunjukkan kerusakan")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "body", text: /Permintaan ditolak\./
     assert_select "body", text: /Foto tidak menunjukkan kerusakan/
-    assert_select "a[href=?]", new_order_return_request_path(selesai), count: 0
+    assert_select "a[href=?]", new_order_return_request_path(completed_order), count: 0
   end
 
-  test "permintaan tanpa catatan admin tidak menampilkan label Catatan toko" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).approve
+  test "request without an admin note does not show the Catatan toko label" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).approve
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_no_match(/Catatan toko/, response.body)
   end
 
-  test "catatan internal tidak bocor setelah disetujui maupun ditolak" do
-    setuju = buat_pesanan_selesai
-    buat_permintaan_retur(setuju).approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-SETUJU-ADMIN")
-    tolak = buat_pesanan_selesai
-    buat_permintaan_retur(tolak).reject(admin_note: "Ditolak", internal_note: "RAHASIA-TOLAK-ADMIN")
+  test "internal note does not leak after approval or rejection" do
+    approved_order = create_completed_order
+    create_return_request(approved_order).approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-SETUJU-ADMIN")
+    rejected_order = create_completed_order
+    create_return_request(rejected_order).reject(admin_note: "Ditolak", internal_note: "RAHASIA-TOLAK-ADMIN")
 
-    [ setuju, tolak ].each do |pesanan|
-      get order_path(pesanan)
+    [ approved_order, rejected_order ].each do |order|
+      get order_path(order)
 
       assert_response :success
       assert_no_match(/RAHASIA-/, response.body)
     end
   end
 
-  # ---- resi kirim balik di halaman pesanan (retur tahap 4) ----
+  # ---- ship-back tracking number on the order page (return stage 4) ----
 
-  # tombol bisa berupa <button>teks</button> atau <input type=submit value="teks">
-  def ada_tombol?(teks)
-    css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?(teks) || el["value"].to_s.include?(teks) }
+  # a button can be <button>text</button> or <input type=submit value="text">
+  def button_present?(text)
+    css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?(text) || el["value"].to_s.include?(text) }
   end
 
-  def ada_form_resi?(pesanan)
-    css_select("form[action='#{ship_back_order_return_request_path(pesanan)}']").any?
+  def tracking_form_present?(order)
+    css_select("form[action='#{ship_back_order_return_request_path(order)}']").any?
   end
 
-  test "permintaan approved menampilkan form resi dengan semua kurir" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai).approve
+  test "approved request shows the tracking form with all couriers" do
+    completed_order = create_completed_order
+    create_return_request(completed_order).approve
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert ada_form_resi?(selesai)
-    Order::COURIERS.each { |kurir| assert_select "select[name=return_courier] option[value=?]", kurir }
+    assert tracking_form_present?(completed_order)
+    Order::COURIERS.each { |courier| assert_select "select[name=return_courier] option[value=?]", courier }
     assert_select "input[name=return_tracking_number]"
-    assert ada_tombol?("Kirim resi"), "tombol Kirim resi harus ada"
+    assert button_present?("Kirim resi"), "the Kirim resi button must be present"
   end
 
-  test "permintaan requested tidak menampilkan form resi" do
-    selesai = buat_pesanan_selesai
-    buat_permintaan_retur(selesai)
+  test "requested request does not show the tracking form" do
+    completed_order = create_completed_order
+    create_return_request(completed_order)
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
-    assert_not ada_form_resi?(selesai)
+    assert_not tracking_form_present?(completed_order)
   end
 
-  test "permintaan shipped_back menampilkan kurir dan resi tanpa form dan tanpa tombol batal" do
-    selesai = buat_pesanan_selesai
-    retur = buat_permintaan_retur(selesai)
-    retur.approve
-    retur.ship_back(courier: "SiCepat", tracking_number: "SCP998877")
+  test "shipped_back request shows courier and tracking number without a form or cancel button" do
+    completed_order = create_completed_order
+    return_request = create_return_request(completed_order)
+    return_request.approve
+    return_request.ship_back(courier: "SiCepat", tracking_number: "SCP998877")
 
-    get order_path(selesai)
+    get order_path(completed_order)
 
     assert_select "body", text: /Barang sedang dikirim balik\. Menunggu toko memeriksa\./
     assert_select "body", text: /SiCepat/
     assert_select "body", text: /SCP998877/
-    assert_not ada_form_resi?(selesai)
-    assert_not ada_tombol_batal_retur?(selesai)
+    assert_not tracking_form_present?(completed_order)
+    assert_not cancel_return_button_present?(completed_order)
   end
 
-  # ---- status akhir pemeriksaan di halaman pelanggan (retur tahap 5) ----
+  # ---- final inspection status on the customer page (return stage 5) ----
 
-  def pastikan_tanpa_aksi_pelanggan(pesanan)
-    assert_not ada_tombol_batal_retur?(pesanan), "tombol Batalkan permintaan tidak boleh ada"
-    assert_not ada_form_resi?(pesanan), "form resi tidak boleh ada"
-    assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+  def assert_no_customer_actions(order)
+    assert_not cancel_return_button_present?(order), "the Batalkan permintaan button must not be present"
+    assert_not tracking_form_present?(order), "the tracking form must not be present"
+    assert_select "a[href=?]", new_order_return_request_path(order), count: 0
   end
 
-  test "barang layak: pelanggan melihat dana dikembalikan, catatan toko, dan bagian Pengembalian dana" do
-    pesanan = buat_pesanan_selesai
-    buat_retur_dikirim_balik(pesanan).accept(admin_note: "Barang dalam kondisi baik")
+  test "item in good condition: customer sees the refund, the store note, and the Pengembalian dana section" do
+    order = create_completed_order
+    create_shipped_back_return(order).accept(admin_note: "Barang dalam kondisi baik")
 
-    get order_path(pesanan)
+    get order_path(order)
 
     assert_select "body", text: /Barang diterima\. Dana dikembalikan lewat refund\./
     assert_select "body", text: /Catatan toko/
     assert_select "body", text: /Barang dalam kondisi baik/
     assert_select "h2", text: /Pengembalian dana/
-    pastikan_tanpa_aksi_pelanggan(pesanan)
+    assert_no_customer_actions(order)
   end
 
-  test "barang tidak layak: pelanggan diberi tahu barang diperiksa dan tidak layak, bukan tidak sampai" do
-    pesanan = buat_pesanan_selesai
-    buat_retur_dikirim_balik(pesanan).reject_item(admin_note: "Layar retak karena jatuh")
+  test "item not in good condition: customer is told the item was inspected and rejected, not that it never arrived" do
+    order = create_completed_order
+    create_shipped_back_return(order).reject_item(admin_note: "Layar retak karena jatuh")
 
-    get order_path(pesanan)
+    get order_path(order)
 
     assert_select "body", text: /Barang sudah diperiksa dan dinyatakan tidak layak\./
     assert_select "body", text: /Layar retak karena jatuh/
     assert_no_match(/tidak sampai/i, response.body)
     assert_no_match(/Dana dikembalikan/, response.body)
-    pastikan_tanpa_aksi_pelanggan(pesanan)
+    assert_no_customer_actions(order)
   end
 
-  test "barang tidak sampai: pelanggan diberi tahu paket tidak tiba, tanpa kata diperiksa atau tidak layak" do
-    pesanan = buat_pesanan_selesai
-    buat_retur_dikirim_balik(pesanan).mark_not_received(admin_note: "Paket tidak pernah tiba di gudang")
+  test "item not received: customer is told the package never arrived, without the words inspected or not in good condition" do
+    order = create_completed_order
+    create_shipped_back_return(order).mark_not_received(admin_note: "Paket tidak pernah tiba di gudang")
 
-    get order_path(pesanan)
+    get order_path(order)
 
     assert_select "body", text: /Barang tidak sampai ke toko\./
     assert_select "body", text: /Paket tidak pernah tiba di gudang/
     assert_no_match(/diperiksa/i, response.body)
     assert_no_match(/tidak layak/i, response.body)
     assert_no_match(/Dana dikembalikan/, response.body)
-    pastikan_tanpa_aksi_pelanggan(pesanan)
+    assert_no_customer_actions(order)
   end
 
-  test "catatan internal tidak bocor pada ketiga status akhir pemeriksaan" do
-    { accept: "RAHASIA-LAYAK", reject_item: "RAHASIA-TIDAK-LAYAK", mark_not_received: "RAHASIA-TIDAK-SAMPAI" }.each do |keputusan, rahasia|
-      pesanan = buat_pesanan_selesai
-      buat_retur_dikirim_balik(pesanan).public_send(keputusan, admin_note: "Catatan untuk pelanggan", internal_note: rahasia)
+  test "internal note does not leak in any of the three final inspection statuses" do
+    { accept: "RAHASIA-LAYAK", reject_item: "RAHASIA-TIDAK-LAYAK", mark_not_received: "RAHASIA-TIDAK-SAMPAI" }.each do |decision, secret|
+      order = create_completed_order
+      create_shipped_back_return(order).public_send(decision, admin_note: "Catatan untuk pelanggan", internal_note: secret)
 
-      get order_path(pesanan)
+      get order_path(order)
 
       assert_response :success
-      assert_no_match(/#{rahasia}/, response.body, "catatan internal #{keputusan} bocor")
+      assert_no_match(/#{secret}/, response.body, "internal note leaked for #{decision}")
     end
   end
 
-  # ---- permintaan retur yang kedaluwarsa (retur tahap 6) ----
+  # ---- expired return request (return stage 6) ----
 
-  test "permintaan kedaluwarsa menampilkan teksnya tanpa tombol aksi dan tanpa tautan ajukan ulang" do
-    pesanan = buat_pesanan_selesai
-    retur = buat_permintaan_retur(pesanan)
-    retur.approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-KEDALUWARSA")
-    travel_to(retur.reload.ship_back_deadline + 1.hour) { retur.expire }
+  test "expired request shows its text without action buttons or a resubmit link" do
+    order = create_completed_order
+    return_request = create_return_request(order)
+    return_request.approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-KEDALUWARSA")
+    travel_to(return_request.reload.ship_back_deadline + 1.hour) { return_request.expire }
 
-    get order_path(pesanan)
+    get order_path(order)
 
     assert_response :success
     assert_select "body", text: /Permintaan kedaluwarsa karena barang tidak dikirim balik sebelum batas waktu\./
     assert_select "body", text: /Kedaluwarsa/
-    assert_not ada_tombol_batal_retur?(pesanan)
-    assert_not ada_form_resi?(pesanan)
-    assert_select "a[href=?]", new_order_return_request_path(pesanan), count: 0
+    assert_not cancel_return_button_present?(order)
+    assert_not tracking_form_present?(order)
+    assert_select "a[href=?]", new_order_return_request_path(order), count: 0
     assert_no_match(/RAHASIA-KEDALUWARSA/, response.body)
   end
 end
