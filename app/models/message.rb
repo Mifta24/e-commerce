@@ -22,7 +22,7 @@ class Message < ApplicationRecord
 
   # validasi image: presence, size, dan content_type
   has_one_attached :photo do |attachable|
-    attachable.variant :small, resize_to_limit: [320, 320]
+    attachable.variant :small, resize_to_limit: [ 320, 320 ]
   end
 
   # update last_message_at di percakapan, supaya urutan percakapan tetap benar

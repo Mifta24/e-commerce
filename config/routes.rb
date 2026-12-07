@@ -24,6 +24,7 @@ Rails.application.routes.draw do
   resource :conversation, only: :show do
     resources :messages, only: :create
   end
+  resources :message_photos, only: :show
 
   resource :password_change, only: %i[edit update]
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
