@@ -145,7 +145,7 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan tidak boleh kosong/
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan atau foto harus diisi/
     assert_select "turbo-stream[action=remove]", false
     assert_select "turbo-stream[action=append]", false
   end

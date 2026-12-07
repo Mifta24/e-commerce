@@ -6,17 +6,26 @@ class Message < ApplicationRecord
   belongs_to :conversation
   belongs_to :user # pengirim
   belongs_to :context, polymorphic: true, optional: true
+  # photo format must be like image/jpeg, image/png, atau image/webp
+  PHOTO_TYPES = %w[image/jpeg image/png image/webp].freeze
+  MAX_PHOTO = 5.megabytes
 
-  # browser mengirim baris baru sebagai \r\n; samakan dulu supaya dihitung satu karakter
-  normalizes :body, with: ->(teks) { teks.gsub("\r\n", "\n").strip }
+  # nomalize body allowed nil the nil convert to empty string
+  normalizes :body, with: ->(teks) { teks.to_s.gsub("\r\n", "\n").strip }, apply_to_nil: true
 
-  validates :body,
-  presence: { message: "tidak boleh kosong" },
-  length: { maximum: MAX_BODY, too_long: "maksimal %{count} karakter" }
+  validates :body, length: { maximum: MAX_BODY, too_long: "maksimal %{count} karakter" }
+  validate :body_or_photo_exist
+  validate :photo_valid
   validate :pengirim_sah
   # konteks hanya diperiksa saat pesan dibuat: produk/pesanan boleh terhapus belakangan
   validate :konteks_sah, on: :create
 
+  # validasi image: presence, size, dan content_type
+  has_one_attached :photo do |attachable|
+    attachable.variant :small, resize_to_limit: [320, 320]
+  end
+
+  # update last_message_at di percakapan, supaya urutan percakapan tetap benar
   after_create_commit :perbarui_percakapan
   # untuk ActionCable: broadcast ke channel percakapan, supaya semua peserta percakapan bisa menerima pesan baru secara real-time
   after_create_commit :siarkan
@@ -38,6 +47,22 @@ class Message < ApplicationRecord
   end
 
   private
+
+  def body_or_photo_exist
+    if body.blank? && !photo.attached?
+      errors.add(:base, "Pesan atau foto harus diisi")
+    end
+  end
+
+  def photo_valid
+    return unless photo.attached?
+
+    if photo.byte_size > MAX_PHOTO
+      errors.add(:photo, "maksimal 5 MB")                               # ukuran
+    elsif !PHOTO_TYPES.include?(photo.content_type)
+      errors.add(:photo, "harus berformat JPG, PNG, atau WebP")         # tipe
+    end
+  end
 
   def pengirim_sah
     return if user.nil? || conversation.nil?

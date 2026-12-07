@@ -12,8 +12,15 @@ class MessageTest < ActiveSupport::TestCase
     @percakapan = Conversation.untuk(@pembeli)
   end
 
-  def pesan(body: "Halo", user: @pembeli, context: nil)
-    @percakapan.messages.new(body: body, user: user, context: context)
+  def pesan(body: "Halo", user: @pembeli, context: nil, foto: nil)
+    @percakapan.messages.new(body: body, user: user, context: context).tap do |kirim|
+      kirim.photo.attach(**foto) if foto
+    end
+  end
+
+  # argumen untuk photo.attach; identify: false = percaya tipe yang kita sebutkan (untuk menguji penolakan)
+  def berkas_foto(isi: PNG_KECIL, tipe: "image/png", nama: "a.png", identify: true)
+    { io: StringIO.new(isi), filename: nama, content_type: tipe, identify: identify }
   end
 
   test "sah dari pembeli pemilik percakapan" do
@@ -156,7 +163,7 @@ class MessageTest < ActiveSupport::TestCase
     kosong.valid?
     panjang.valid?
 
-    assert_includes kosong.errors.full_messages, "Pesan tidak boleh kosong"
+    assert_includes kosong.errors.full_messages, "Pesan atau foto harus diisi"
     assert_includes panjang.errors.full_messages, "Pesan maksimal 1000 karakter"
   end
 
@@ -166,5 +173,74 @@ class MessageTest < ActiveSupport::TestCase
 
     assert kirim.save, kirim.errors.full_messages.to_sentence
     assert_not_includes kirim.body, "\r"
+  end
+
+  # --- lampiran foto ---
+  test "sah dengan foto saja tanpa teks" do
+    kirim = pesan(body: "", foto: berkas_foto)
+
+    assert kirim.valid?, kirim.errors.full_messages.to_sentence
+    kirim.save!
+    assert kirim.reload.photo.attached?
+    assert_equal "", kirim.body
+  end
+
+  test "sah dengan foto dan teks" do
+    assert pesan(body: "Ini bukti transfernya", foto: berkas_foto).valid?
+  end
+
+  test "teks nil dengan foto tersimpan sebagai string kosong" do
+    kirim = pesan(body: nil, foto: berkas_foto)
+
+    kirim.save!
+    assert_equal "", kirim.reload.body
+  end
+
+  test "tanpa teks dan tanpa foto ditolak dengan alasan yang jelas" do
+    kirim = pesan(body: "   ")
+
+    assert_not kirim.valid?
+    assert_includes kirim.errors.full_messages, "Pesan atau foto harus diisi"
+  end
+
+  test "teks lebih dari 1000 karakter tetap ditolak walau ada foto" do
+    kirim = pesan(body: "a" * 1001, foto: berkas_foto)
+
+    assert_not kirim.valid?
+    assert_includes kirim.errors.full_messages, "Pesan maksimal 1000 karakter"
+  end
+
+  test "GIF dan SVG ditolak" do
+    {
+      "image/gif" => "g.gif",
+      "image/svg+xml" => "s.svg",
+      "application/pdf" => "d.pdf"
+    }.each do |tipe, nama|
+      kirim = pesan(foto: berkas_foto(tipe: tipe, nama: nama, identify: false))
+
+      assert_not kirim.valid?, "#{tipe} seharusnya ditolak"
+      assert_includes kirim.errors.full_messages, "Foto harus berformat JPG, PNG, atau WebP"
+    end
+  end
+
+  test "JPG dan WebP diterima" do
+    assert pesan(foto: berkas_foto(tipe: "image/jpeg", nama: "a.jpg", identify: false)).valid?
+    assert pesan(foto: berkas_foto(tipe: "image/webp", nama: "a.webp", identify: false)).valid?
+  end
+
+  test "foto lebih dari 5 MB ditolak, tepat 5 MB diterima" do
+    besar = pesan(foto: berkas_foto(isi: "a" * (5.megabytes + 1), identify: false))
+    pas = pesan(foto: berkas_foto(isi: "a" * 5.megabytes, identify: false))
+
+    assert_not besar.valid?
+    assert_includes besar.errors.full_messages, "Foto maksimal 5 MB"
+    assert pas.valid?, pas.errors.full_messages.to_sentence
+  end
+
+  test "foto punya varian small yang bisa dibuat" do
+    kirim = pesan(body: "", foto: berkas_foto)
+    kirim.save!
+
+    assert_not_empty kirim.photo.variant(:small).processed.download
   end
 end

@@ -80,7 +80,7 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
     post admin_conversation_messages_path(@percakapan), params: { message: { body: "  " } }, as: :turbo_stream
 
     assert_response :unprocessable_content
-    assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan tidak boleh kosong/
+    assert_select "turbo-stream[action=update][target=chat-error]", text: /Pesan atau foto harus diisi/
   end
 
   test "Redis mati: pesan tetap tersimpan dan pengirim tidak mendapat error server" do

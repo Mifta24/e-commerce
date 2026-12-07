@@ -33,3 +33,4 @@ en:
     attributes:
       message:
         body: "Pesan"
+        photo: "Foto"
