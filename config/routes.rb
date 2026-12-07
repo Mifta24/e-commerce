@@ -1,4 +1,10 @@
+require "sidekiq/web"
+
 Rails.application.routes.draw do
+  # Sidekiq Web UI (/sidekiq) shows every job in the queue, including its arguments (order ids, etc.).
+  # So it must only be reachable by admins.
+  mount Sidekiq::Web => "/sidekiq", constraints: AdminConstraint
+
   resources :favorites, only: %i[index create destroy]
   resource :cart, only: :show
   resources :cart_items, only: %i[create update destroy]
@@ -101,7 +107,6 @@ Rails.application.routes.draw do
         end
       end
   end
-
 
   # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
