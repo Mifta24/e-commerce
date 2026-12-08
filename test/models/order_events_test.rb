@@ -1,0 +1,115 @@
+require "test_helper"
+
+# Checks that each order/payment transition calls Notifier with the right kind, and ONLY when the
+# transition actually succeeded. We do not test the email content here (order_mailer_test.rb does);
+# we only check WHICH email got queued.
+#
+# ActiveJob::TestCase records queued jobs instead of sending them to Redis.
+class OrderEventsTest < ActiveJob::TestCase
+  setup do
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+  end
+
+  # deliver_later queues an ActionMailer::MailDeliveryJob whose first two arguments are
+  # the mailer name and the method name, e.g. ["OrderMailer", "order_created", ...].
+  # This helper turns the queue into a readable list like ["order_created"].
+  def queued_order_emails
+    enqueued_jobs
+      .select { |job| job[:job] == ActionMailer::MailDeliveryJob && job[:args][0] == "OrderMailer" }
+      .map { |job| job[:args][1] }
+  end
+
+  # A manual (bank transfer) payment awaiting admin review, the state in which confirm!/reject! are used.
+  def create_submitted_payment(order)
+    order.payments.create!(channel: :manual, status: :submitted, amount: order.total,
+                           sender_name: "Budi", sender_bank: "BCA",
+                           proof: { io: StringIO.new("x"), filename: "a.png", content_type: "image/png" })
+  end
+
+  # --- checkout -------------------------------------------------------------
+
+  # Puts one product in the cart. The block (optional) runs between "add to cart" and "checkout",
+  # so a test can change the world in between, e.g. someone else buys the last item.
+  def checkout
+    cart = Cart.create!(user: @user)
+    cart.add_product(@product, 1)
+    address = @user.addresses.create!(recipient_name: "Budi", phone: "08123456789", street: "Jl. Mawar 1",
+                                      city: "Bandung", province: "Jawa Barat", postal_code: "40111")
+    yield if block_given?  # yield to the block before checkout, so the test can change the world in between
+    Order.checkout(user: @user, cart: cart, address: address)
+  end
+
+  test "a successful checkout queues the order_created email" do
+    order = checkout
+
+    assert order.persisted?
+    assert_equal [ "order_created" ], queued_order_emails
+  end
+
+  # checkout returns an UNSAVED order when stock runs out (the transaction is rolled back).
+  # Notifying about an order that does not exist would send a broken email.
+  # (We cannot put 99 items in the cart: CartItem already refuses more than the stock.
+  #  So we sell out the product AFTER it is in the cart, which is how it happens for real.)
+  test "a checkout that fails on stock queues nothing" do
+    order = checkout { @product.update!(stock: 0) }
+
+    assert_not order.persisted?
+    assert_empty queued_order_emails
+  end
+
+  # --- shipping -------------------------------------------------------------
+
+  test "shipping a paid order queues the order_shipped email" do
+    order = create_order(user: @user, product: @product, status: :paid)
+
+    assert order.ship(courier: "JNE", tracking_number: "JNE123")
+    assert_equal [ "order_shipped" ], queued_order_emails
+  end
+
+  # ship returns false when the courier/tracking number is missing: nothing was shipped.
+  test "a failed ship (missing tracking number) queues nothing" do
+    order = create_order(user: @user, product: @product, status: :paid)
+
+    assert_not order.ship(courier: "JNE", tracking_number: "")
+    assert_empty queued_order_emails
+  end
+
+  # ship returns false when the order is not paid yet.
+  test "shipping an unpaid order queues nothing" do
+    order = create_order(user: @user, product: @product, status: :pending)
+
+    assert_not order.ship(courier: "JNE", tracking_number: "JNE123")
+    assert_empty queued_order_emails
+  end
+
+  # --- payments -------------------------------------------------------------
+
+  test "admin confirm! queues the payment_confirmed email" do
+    payment = create_submitted_payment(create_order(user: @user, product: @product, status: :pending))
+
+    payment.confirm!
+
+    assert_equal [ "payment_confirmed" ], queued_order_emails
+  end
+
+  # settle! is the gateway path (webhook says the money arrived). Same result for the customer,
+  # so the same email.
+  test "gateway settle! queues the payment_confirmed email" do
+    order   = create_order(user: @user, product: @product, status: :pending)
+    payment = order.payments.create!(channel: :gateway, status: :waiting, amount: order.total,
+                                     external_id: "ch_#{SecureRandom.hex(4)}")
+
+    payment.settle!
+
+    assert_equal [ "payment_confirmed" ], queued_order_emails
+  end
+
+  test "admin reject! queues the payment_rejected email" do
+    payment = create_submitted_payment(create_order(user: @user, product: @product, status: :pending))
+
+    payment.reject!("Nominal tidak sesuai")
+
+    assert_equal [ "payment_rejected" ], queued_order_emails
+  end
+end

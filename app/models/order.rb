@@ -115,11 +115,17 @@ class Order < ApplicationRecord
       total+= item.quantity * product.price
     end
 
-    order.total = total
-    order.save!
-    cart.cart_items.destroy_all
-  end
 
+      order.total = total
+      order.save!
+
+      cart.cart_items.destroy_all
+  end
+    # if order persisted means it was saved successfully
+    if order.persisted?
+      # notifier
+      Notifier.call(:order_created, order)
+    end
     order
   end
 
@@ -176,7 +182,11 @@ class Order < ApplicationRecord
       tracking_number: tracking_number.to_s.strip,
       shipped_at: Time.current
     )
-    save(context: :ship)
+    shipped = save(context: :ship)
+
+    # notifier
+    Notifier.call(:order_shipped, self) if shipped
+    shipped
   end
 
   def receive  = finish_shipped   # customer
