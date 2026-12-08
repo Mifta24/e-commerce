@@ -174,12 +174,13 @@ class NotificationTest < ActiveSupport::TestCase
   # over ActionCable to the stream [user, :notifications]. Only that user's open pages listen there.
 
   test "creating a notification broadcasts a new bell to that user's stream" do
-    broadcasts = assert_turbo_stream_broadcasts([ @customer, :notifications ], count: 1) do
+    # capture_... returns the broadcasts so we can look inside (assert_... only counts them).
+    broadcasts = capture_turbo_stream_broadcasts([ @customer, :notifications ]) do
       build_notification.save!
     end
 
     # The broadcast is a <turbo-stream action="replace" target="notification_bell"> with the new count inside.
-    stream = broadcasts.sole
+    stream = broadcasts.sole # exactly one broadcast
     assert_equal "replace", stream["action"]
     assert_equal "notification_bell", stream["target"]
     assert_match %r{class="[^"]*badge[^"]*"[^>]*>\s*1\s*<}, stream.to_html # the badge now says 1

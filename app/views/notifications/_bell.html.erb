@@ -1,0 +1,11 @@
+<%# The bell + unread badge. Rendered by the navbar AND by the broadcast from the worker,
+    so it uses the local "user", never Current.user (the worker has no logged-in user). %>
+<span id="notification_bell">
+  <% unread = user.notifications.unread.count %>
+  <%= link_to notifications_path, class: "btn position-relative", title: "Notifikasi", aria: { label: "Notifikasi" } do %>
+    <i class="bi bi-bell"></i>
+    <% if unread > 0 %>
+      <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"><%= unread %></span>
+    <% end %>
+  <% end %>
+</span>

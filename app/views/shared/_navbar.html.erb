@@ -24,6 +24,11 @@
             <% end %>
           </div>
         </div>
+        <%# Notifications: subscribe to my own (signed) stream, then show the bell %>
+        <% if authenticated? %>
+          <%= turbo_stream_from Current.user, :notifications %>
+          <%= render "notifications/bell", user: Current.user %>
+        <% end %>
         <%# Chat %>
         <%# Chat: a buyer goes to their own chat, an admin goes to the inbox %>
         <%= link_to (admin? ? admin_conversations_path : conversation_path), class: "btn", title: "Chat", aria: { label: "Chat" } do %>

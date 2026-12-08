@@ -96,8 +96,10 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
 
     get conversation_path
 
-    assert_select "turbo-cable-stream-source[signed-stream-name=?]", Turbo::StreamsChannel.signed_stream_name(own_conversation)
-    assert_select "turbo-cable-stream-source", 1
+    # Exactly two streams: this conversation, and the navbar's notification bell (also the user's own).
+    streams = css_select("turbo-cable-stream-source").map { |source| source["signed-stream-name"] }
+    assert_equal [ Turbo::StreamsChannel.signed_stream_name(own_conversation),
+                   Turbo::StreamsChannel.signed_stream_name([ @buyer, :notifications ]) ].sort, streams.sort
     assert_not_includes response.body, Turbo::StreamsChannel.signed_stream_name(other_conversation)
   end
 

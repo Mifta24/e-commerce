@@ -76,8 +76,10 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
 
     get admin_conversation_path(@chat_budi)
 
-    assert_select "turbo-cable-stream-source[signed-stream-name=?]", Turbo::StreamsChannel.signed_stream_name(@chat_budi)
-    assert_select "turbo-cable-stream-source", 1
+    # Exactly two streams: the opened conversation, and the navbar's notification bell (the admin's own).
+    streams = css_select("turbo-cable-stream-source").map { |source| source["signed-stream-name"] }
+    assert_equal [ Turbo::StreamsChannel.signed_stream_name(@chat_budi),
+                   Turbo::StreamsChannel.signed_stream_name([ @admin, :notifications ]) ].sort, streams.sort
     assert_select "[data-controller=chat] #messages[data-chat-target=list]"
     assert_select "[data-controller=chat] form[data-chat-target=form][data-action*=?]", "turbo:submit-end->chat#reset"
   end

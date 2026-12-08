@@ -6,6 +6,10 @@ require "test_helper"
 # notifications. The controller always starts from Current.user.notifications, so a notification
 # of someone else is simply "not found" (404), exactly like OrdersController does with orders.
 class NotificationsControllerTest < ActionDispatch::IntegrationTest
+  # One notification in the list (id="notification_12"). The navbar bell is also id="notification_bell",
+  # so it is excluded, otherwise every page would count one extra "notification".
+  ITEM = "[id^=notification_]:not(#notification_bell)".freeze
+
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @other   = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
@@ -52,7 +56,7 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
 
     get notifications_path
 
-    ids = css_select("[id^=notification_]").map { |element| element["id"] }
+    ids = css_select(ITEM).map { |element| element["id"] }
     assert_operator ids.index("notification_#{newer.id}"), :<, ids.index("notification_#{older.id}")
   end
 
@@ -65,10 +69,10 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @user
 
     get notifications_path
-    assert_select "[id^=notification_]", count: 20
+    assert_select ITEM, count: 20
 
     get notifications_path(page: 2)
-    assert_select "[id^=notification_]", count: 1
+    assert_select ITEM, count: 1
   end
 
   # Reading happens with PATCH (it changes data), so every item is a small form (button_to).
@@ -88,7 +92,7 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     get notifications_path
 
     assert_response :success
-    assert_select "[id^=notification_]", count: 0
+    assert_select ITEM, count: 0
     assert_match "Belum ada notifikasi", response.body
   end
 

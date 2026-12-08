@@ -17,6 +17,9 @@ class Notification < ApplicationRecord
   scope :unread, -> { where(read_at: nil) }
   scope :recent, -> { order(created_at: :desc) }
 
+  # after COMMIT: broadcast only once the row is really saved (same idea as Notifier).
+  after_create_commit :broadcast_bell
+
   # Returns the list of users who should receive a notification of the given kind for the given record.
   def self.recipients_for(kind, record)
     case kind.to_s
@@ -39,6 +42,18 @@ class Notification < ApplicationRecord
   # Mark the notification as read by setting the read_at timestamp to the current time.
   def mark_read!
     update!(read_at: Time.current) unless read?
-      self
+    self
+  end
+
+  private
+
+  # Realtime: push the new bell (new unread count) to this user's open pages.
+  # A side effect: if ActionCable/Redis is down, the notification is still saved
+  # (the user sees it on the next page load).
+  def broadcast_bell
+    broadcast_replace_to user, :notifications, target: "notification_bell",
+                         partial: "notifications/bell", locals: { user: user }
+  rescue StandardError => e
+    Rails.logger.error("[notification] broadcast failed for notification #{id}: #{e.class}: #{e.message}")
   end
 end
