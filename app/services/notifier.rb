@@ -4,12 +4,16 @@ module Notifier
 
   def self.call(kind, record)
     ActiveRecord.after_all_transactions_commit do
-      if EMAIL_KINDS.include?(kind)
-        OrderMailer.public_send(kind, record).deliver_later
-      end
-    rescue StandardError => e
-      Rails.logger.error("[notifier] #{kind} for #{record.class}##{record.id} failed: #{e.class}: #{e.message}")
+      safely(kind, record) { NotificationJob.perform_later(kind.to_s, record) }
+      safely(kind, record) { OrderMailer.public_send(kind, record).deliver_later } if EMAIL_KINDS.include?(kind)
     end
     nil
+  end
+
+  # Runs the block; a failure to enqueue is logged instead of breaking the transition that called Notifier.
+  def self.safely(kind, record)
+    yield
+  rescue StandardError => e
+    Rails.logger.error("[notifier] #{kind} for #{record.class}##{record.id} failed: #{e.class}: #{e.message}")
   end
 end
