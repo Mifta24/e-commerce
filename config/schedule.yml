@@ -1,0 +1,22 @@
+# Use this file to define all of your cron jobs.
+
+# expire_unpaid_orders job is scheduled to run every 15 minutes to cancel unpaid orders past the payment deadline.
+expire_unpaid_orders:
+  class: ExpireUnpaidOrdersJob
+  cron: "*/15 * * * *"
+  active_job: true
+  description: "Cancel unpaid orders past the payment deadline"
+
+# Auto complete every hour to mark shipped orders as completed after the delivery period has passed.
+auto_complete_shipped_orders:
+  class: AutoCompleteShippedOrdersJob
+  cron: "0 * * * *"
+  active_job: true
+  description: "Mark shipped orders as completed after the delivery period has passed"
+
+# expire return request job every hour to cancel return requests that have not been processed within the allowed time frame.
+expire_return_requests:
+  class: ExpireReturnRequestsJob
+  cron: "0 * * * *"
+  active_job: true
+  description: "Cancel return requests that have not been processed within the allowed time frame"
