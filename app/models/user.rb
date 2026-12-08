@@ -13,7 +13,7 @@ class User < ApplicationRecord
   # many-to-many relation between User and Product through the Favorite model, so a user's favorite products are available via user.favorite_products
   has_many :favorite_products, through: :favorites, source: :product
   has_many :return_requests, dependent: :restrict_with_error
-
+  has_many :notifications, dependent: :destroy
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :name, presence: true
   # Ensures the password is at least 6 characters, only when creating a new user or changing the password.

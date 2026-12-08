@@ -1,4 +1,5 @@
 require "sidekiq/web"
+require "sidekiq/cron/web"
 
 Rails.application.routes.draw do
   # Sidekiq Web UI (/sidekiq) shows every job in the queue, including its arguments (order ids, etc.).
