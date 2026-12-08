@@ -1,10 +1,14 @@
 require "test_helper"
+require "turbo/broadcastable/test_helper" # not loaded automatically (same as message_test.rb)
 
 # Tests for the Notification model (Task 3, part A).
 # The model is the "in-app inbox": one row = one message for ONE user about ONE record
 # (an order, a payment, a return request, a refund). The record is a POLYMORPHIC association:
 # notifiable_type stores the class name ("Order", "Payment", ...) and notifiable_id the id.
 class NotificationTest < ActiveSupport::TestCase
+  # Gives assert_turbo_stream_broadcasts / assert_no_turbo_stream_broadcasts (Task 4, realtime bell).
+  include Turbo::Broadcastable::TestHelper
+
   setup do
     @customer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @admin_a  = User.create!(name: "Admin A", email_address: "admin-a@example.com", password: "password", role: :admin)
@@ -163,5 +167,41 @@ class NotificationTest < ActiveSupport::TestCase
     assert_includes @admin_a.notifications, notification
     @admin_a.destroy!
     assert_not Notification.exists?(notification.id)
+  end
+
+  # --- realtime bell (Task 4) -------------------------------------------------
+  # When a notification is created, the server pushes a new bell (with the new unread count)
+  # over ActionCable to the stream [user, :notifications]. Only that user's open pages listen there.
+
+  test "creating a notification broadcasts a new bell to that user's stream" do
+    broadcasts = assert_turbo_stream_broadcasts([ @customer, :notifications ], count: 1) do
+      build_notification.save!
+    end
+
+    # The broadcast is a <turbo-stream action="replace" target="notification_bell"> with the new count inside.
+    stream = broadcasts.sole
+    assert_equal "replace", stream["action"]
+    assert_equal "notification_bell", stream["target"]
+    assert_match %r{class="[^"]*badge[^"]*"[^>]*>\s*1\s*<}, stream.to_html # the badge now says 1
+  end
+
+  # Other users' pages must not receive anything (and must not learn that something happened).
+  test "creating a notification broadcasts nothing to another user's stream" do
+    assert_no_turbo_stream_broadcasts([ @admin_a, :notifications ]) do
+      build_notification.save!
+    end
+  end
+
+  # Same rule as the email: the realtime push is a side effect. If ActionCable/Redis is down,
+  # the notification row must still be saved (the user sees it on the next page load).
+  test "a failing broadcast does not prevent saving the notification" do
+    original = Turbo::StreamsChannel.method(:broadcast_replace_to)
+    Turbo::StreamsChannel.define_singleton_method(:broadcast_replace_to) { |*, **| raise StandardError, "cable is down" }
+
+    assert_difference "Notification.count", 1 do
+      assert_nothing_raised { build_notification.save! }
+    end
+  ensure
+    Turbo::StreamsChannel.define_singleton_method(:broadcast_replace_to, original)
   end
 end

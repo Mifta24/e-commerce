@@ -34,6 +34,11 @@ Rails.application.routes.draw do
   resources :message_photos, only: :show
 
   resource :password_change, only: %i[edit update]
+
+  resources :notifications, only: :index do
+    member     { patch :read }       # PATCH /notifications/:id/read  -> read_notification_path(n)
+    collection { patch :read_all }   # PATCH /notifications/read_all  -> read_all_notifications_path
+  end
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
