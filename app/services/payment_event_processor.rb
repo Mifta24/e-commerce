@@ -57,6 +57,7 @@ class PaymentEventProcessor
     refund.with_lock do
       if refund.requested?
         refund.update!(status: status, processed_at: Time.current)
+        Notifier.call(:refund_succeeded, refund) if status == :succeeded
         :applied
       else
         :ignored

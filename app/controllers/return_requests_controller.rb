@@ -10,6 +10,7 @@ class ReturnRequestsController < ApplicationController
     @return_request = @order.return_requests.new(return_request_params.merge(user: current_user))
 
     if @return_request.save
+      Notifier.call(:return_submitted, @return_request)
       redirect_to order_path(@order), notice: "Permintaan pengembalian terkirim. Mohon tunggu persetujuan admin."
     else
       render :new, status: :unprocessable_entity

@@ -9,6 +9,7 @@ class PaymentsController < ApplicationController
       payment.amount = order.total
 
       if payment.save
+        Notifier.call(:payment_submitted, payment)
         redirect_to order_path(order), notice: "Bukti pembayaran terkirim. Mohon tunggu verifikasi admin."
       else
         redirect_to order_path(order), alert: payment.errors.full_messages.to_sentence

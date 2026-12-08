@@ -9,6 +9,7 @@
       redirect_to admin_order_path(@refund.order), alert: "Catatan wajib diisi."
     elsif @refund.requested?
       @refund.update!(status: :succeeded, note: note, processed_at: Time.current)
+      Notifier.call(:refund_succeeded, @refund)
       redirect_to admin_order_path(@refund.order), notice: "Refund ditandai selesai."
     else
       redirect_to admin_order_path(@refund.order), alert: "Refund ini sudah diproses."

@@ -24,12 +24,14 @@ class ReturnRequest < ApplicationRecord
 
   # requested -> approved
   def approve(admin_note: nil, internal_note: nil)
-    transition(from: %i[requested]) do
+    approved = transition(from: %i[requested]) do
       now = Time.current
       update!(status: :approved, approved_at: now,
               ship_back_deadline: now + Rails.configuration.x.returns.ship_back_days.days,
               admin_note: admin_note.to_s.strip.presence, internal_note: internal_note.to_s.strip.presence)
     end
+    Notifier.call(:return_approved, self) if approved
+    approved
   end
 
   # requested -> rejected; a note for the customer is required
@@ -40,9 +42,11 @@ class ReturnRequest < ApplicationRecord
       return false
     end
 
-    transition(from: %i[requested]) do
+    result = transition(from: %i[requested]) do
       update!(status: :rejected, admin_note: note, internal_note: internal_note.to_s.strip.presence, resolved_at: Time.current)
     end
+    Notifier.call(:return_rejected, self) if result
+    result
   end
 
   # requested / approved -> canceled
@@ -95,6 +99,7 @@ class ReturnRequest < ApplicationRecord
     end
 
     SubmitRefundJob.perform_later(refund.id) if result && refund.payment.gateway?
+    Notifier.call(:return_accepted, self) if result
     result
   end
 
@@ -102,21 +107,25 @@ class ReturnRequest < ApplicationRecord
   def reject_item(admin_note:, internal_note: nil)
     return false unless inspection_note?(admin_note)
 
-    transition(from: %i[shipped_back]) do
+    item_rejected = transition(from: %i[shipped_back]) do
       now = Time.current
       update!(status: :item_rejected, received_at: now, resolved_at: now,
               admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
     end
+    Notifier.call(:return_item_rejected, self) if item_rejected
+    item_rejected
   end
 
   # shipped_back -> not_received: the item never arrived
   def mark_not_received(admin_note:, internal_note: nil)
     return false unless inspection_note?(admin_note)
 
-    transition(from: %i[shipped_back]) do
+    not_received = transition(from: %i[shipped_back]) do
       update!(status: :not_received, resolved_at: Time.current,
               admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
     end
+    Notifier.call(:return_not_received, self) if not_received
+    not_received
   end
 
   # approved -> expired: the item was not sent back before the deadline
