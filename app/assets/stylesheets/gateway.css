@@ -53,3 +53,14 @@
 .gw-back:hover { color: var(--ink); text-decoration: underline; }
 
 .gw-footnote { margin-top: 1rem; text-align: center; font-size: .75rem; color: var(--ink-soft); }
+
+/* Test tools: simulate the bank's answer / resend a callback (fake gateway only) */
+.gw-tools { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px dashed #c9c9d6; font-size: .85rem; color: var(--ink-soft); }
+.gw-tool-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.gw-tool-buttons form { margin: 0; }
+.gw-tool { padding: .45rem .9rem; border: 1.5px solid #c9c9d6; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; font-size: .85rem; }
+.gw-tool:hover { background: #f4f4f8; }
+.gw-tool--ok { border-color: #1a9d5c; color: #1a9d5c; }
+.gw-tool--bad { border-color: #d92d20; color: #d92d20; }
+.gw-tool--warn { border-color: #d9a000; color: #a87c00; }
+.gw-tool-select { padding: .45rem .75rem; border: 1.5px solid #c9c9d6; border-radius: 999px; background: #fff; font-size: .85rem; }

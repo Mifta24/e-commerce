@@ -127,6 +127,30 @@
   </div>
 <% end %>
 
+<%# ---------- Gateway callback history ---------- %>
+<%# What the gateway told us, and what we did with it ("applied" changed data, "ignored" was a duplicate
+    or came too late). Useful when a customer says "I paid but the order is still pending". %>
+<h2 class="h4 mt-5">Riwayat callback</h2>
+<% if @webhook_events.empty? %>
+  <p class="text-body-secondary">Belum ada callback dari gateway untuk pesanan ini.</p>
+<% else %>
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr><th>Diterima</th><th>Jenis</th><th>Hasil</th><th>ID event</th></tr>
+    </thead>
+    <tbody>
+      <% @webhook_events.each do |event| %>
+        <tr>
+          <td><%= event.created_at.strftime("%d-%m-%Y %H:%M:%S") %></td>
+          <td><code><%= event.event_type %></code></td>
+          <td><%= event.outcome || "sedang diproses" %></td>
+          <td><code><%= event.event_id %></code></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
 <% if @order.refunds.any? %>
   <h2 class="h4 mt-5">Pengembalian dana</h2>
   <% @order.refunds.order(:id).each do |refund| %>

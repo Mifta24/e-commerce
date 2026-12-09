@@ -1,7 +1,8 @@
 require "test_helper"
 
 class PasswordsControllerTest < ActionDispatch::IntegrationTest
-  setup { @user = User.take }
+  # (The scaffold used User.take with fixtures; fixtures are disabled in this project, so we create the user.)
+  setup { @user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password") }
 
   test "new" do
     get new_password_path
@@ -41,7 +42,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
 
   test "update" do
     assert_changes -> { @user.reload.password_digest } do
-      put password_path(@user.password_reset_token), params: { password: "new", password_confirmation: "new" }
+      put password_path(@user.password_reset_token), params: { password: "newpassword", password_confirmation: "newpassword" }
       assert_redirected_to new_session_path
     end
 

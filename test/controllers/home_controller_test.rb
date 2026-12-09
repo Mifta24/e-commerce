@@ -20,7 +20,19 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
     get root_url
     assert_select ".hero-card", 0
-    assert_select "a", "Tambah Produk"
+    assert_includes response.body, "Belum ada produk untuk ditampilkan."
+  end
+
+  # Only an admin can add products, so only an admin gets the shortcut in the empty state.
+  test "the empty state offers 'Tambah Produk' to an admin only" do
+    Product.destroy_all
+
+    get root_url
+    assert_select "a", text: "Tambah Produk", count: 0
+
+    sign_in_as User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
+    get root_url
+    assert_select "a[href=?]", new_admin_product_path, text: "Tambah Produk"
   end
 
   test "renders brand strip and testimonials" do

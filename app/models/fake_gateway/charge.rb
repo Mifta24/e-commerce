@@ -6,22 +6,21 @@ class FakeGateway::Charge < ApplicationRecord
 
   validates :amount, numericality: { only_integer: true, greater_than: 0 }
 
-  # unpaid -> paid. Returns false for any other status (already paid, failed, etc.).
-  def pay!
-    return false unless unpaid?
-
-    update!(status: :paid)
-    true
-  end
-
-  def cancel!
-  return false unless unpaid?
-
-  update!(status: :canceled)
-  true
-  end
+  # Every outcome is only possible from "unpaid". Each returns true if it happened,
+  # false for any other status (already paid, failed, expired, canceled).
+  def pay!    = finish_as(:paid)
+  def fail!   = finish_as(:failed)
+  def expire! = finish_as(:expired)
+  def cancel! = finish_as(:canceled)
 
   private
+
+  def finish_as(status)
+    return false unless unpaid?
+
+    update!(status: status)
+    true
+  end
 
   def assign_external_id
     self.external_id ||= "ch_#{SecureRandom.hex(8)}"

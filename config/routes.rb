@@ -61,7 +61,9 @@ Rails.application.routes.draw do
   # Fake payment gateway (for learning only): never mounted in production.
   if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
     namespace :fake_gateway do
-      resources :charges, only: %i[show update], param: :external_id
+      resources :charges, only: %i[show update], param: :external_id do
+        member { post :resend } # send a callback again (duplicate / out-of-order testing)
+      end
     end
   end
 

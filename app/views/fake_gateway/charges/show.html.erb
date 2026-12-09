@@ -74,6 +74,19 @@
         <i class="bi bi-lock-fill"></i> Bayar <%= rupiah(@charge.amount) %>
       <% end %>
     <% end %>
+
+    <%# Test tools: decide what the "bank" answers, to try the failure paths of the store. %>
+    <div class="gw-tools">
+      <p class="gw-section">Simulasi jawaban bank (mode uji coba)</p>
+      <div class="gw-tool-buttons">
+        <%= button_to "Bayar berhasil", fake_gateway_charge_path(@charge.external_id), method: :patch,
+              params: { outcome: "paid" }, class: "gw-tool gw-tool--ok" %>
+        <%= button_to "Gagal", fake_gateway_charge_path(@charge.external_id), method: :patch,
+              params: { outcome: "failed" }, class: "gw-tool gw-tool--bad" %>
+        <%= button_to "Kedaluwarsa", fake_gateway_charge_path(@charge.external_id), method: :patch,
+              params: { outcome: "expired" }, class: "gw-tool gw-tool--warn" %>
+      </div>
+    </div>
   <% else %>
     <% result = {
          "paid"     => [ "bi-check-circle-fill", "gw-result--ok",   "Pembayaran berhasil", "Terima kasih, pembayaran Anda sudah kami terima." ],
@@ -86,6 +99,17 @@
       <h1><%= result[2] %></h1>
       <p><%= result[3] %></p>
     </div>
+
+    <%# Test tool: send a callback again, even one that does not match this result (out-of-order delivery). %>
+    <%= form_with url: resend_fake_gateway_charge_path(@charge.external_id), method: :post, class: "gw-tools" do |form| %>
+      <p class="gw-section">Uji coba: kirim ulang callback ke toko</p>
+      <div class="gw-tool-buttons">
+        <%= form.select :type, FakeGateway::ChargesController::RESENDABLE_TYPES,
+              { selected: "payment.#{@charge.status}" }, class: "gw-tool-select" %>
+        <%= form.button "Kirim ulang callback", type: :submit, class: "gw-tool" %>
+      </div>
+      <p class="gw-detail-hint">Toko harus tetap benar walau callback datang dua kali atau tidak berurutan.</p>
+    <% end %>
   <% end %>
 
   <% if @charge.return_url.present? %>
