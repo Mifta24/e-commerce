@@ -15,6 +15,7 @@ class Notification < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
 
   scope :unread, -> { where(read_at: nil) }
+  scope :read,   -> { where.not(read_at: nil) }
   scope :recent, -> { order(created_at: :desc) }
 
   # after COMMIT: broadcast only once the row is really saved (same idea as Notifier).

@@ -17,7 +17,7 @@
   <% @orders.each do |order| %>
     <%= link_to order_path(order), class: "order-card" do %>
       <div>
-        <div class="order-card__no">#<%= order.id %></div>
+        <div class="order-card__no">#<%= order.invoice_number %></div>
         <div class="order-card__date"><%= order.created_at.strftime("%d-%m-%Y %H:%M") %></div>
       </div>
       <div><%= order_status_badge(order) %></div>

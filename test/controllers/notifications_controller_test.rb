@@ -161,6 +161,80 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta 3.days.ago, already_read.reload.read_at, 1.minute
   end
 
+  # --- destroy ----------------------------------------------------------------
+
+  # Deleting is DELETE (it changes data), so every item has its own small form with a trash button.
+  test "each notification has a delete form and the page has a delete-read form" do
+    notification = notify(@user, "order_created", @order)
+    sign_in_as @user
+
+    get notifications_path
+
+    assert_select "form[action=?] input[name=_method][value=delete]", notification_path(notification)
+    assert_select "form[action=?]", destroy_read_notifications_path
+  end
+
+  test "destroy deletes my notification and goes back to the list" do
+    notification = notify(@user, "order_created", @order)
+    sign_in_as @user
+
+    assert_difference -> { @user.notifications.count }, -1 do
+      delete notification_path(notification)
+    end
+
+    assert_redirected_to notifications_path
+    assert_response :see_other # what Turbo expects after a DELETE
+  end
+
+  test "deleting someone else's notification is a 404 and deletes nothing" do
+    theirs = notify(@other, "order_created", create_order(user: @other, product: @product, status: :pending))
+    sign_in_as @user
+
+    assert_no_difference -> { Notification.count } do
+      delete notification_path(theirs)
+    end
+
+    assert_response :not_found
+  end
+
+  test "a guest cannot delete" do
+    notification = notify(@user, "order_created", @order)
+
+    assert_no_difference -> { Notification.count } do
+      delete notification_path(notification)
+    end
+
+    assert_redirected_to new_session_path
+  end
+
+  # The bulk delete: only what I already read, only mine.
+  test "destroy_read deletes my read notifications and keeps unread ones and other users' ones" do
+    read_one   = notify(@user, "order_created", @order, read_at: Time.current)
+    unread_one = notify(@user, "order_shipped", @order)
+    other_read = notify(@other, "order_created", create_order(user: @other, product: @product, status: :pending),
+                        read_at: Time.current)
+    sign_in_as @user
+
+    delete destroy_read_notifications_path
+
+    assert_redirected_to notifications_path
+    assert_not Notification.exists?(read_one.id)
+    assert Notification.exists?(unread_one.id), "an unread notification must survive"
+    assert Notification.exists?(other_read.id), "another user's notification must survive"
+  end
+
+  # The bell badge counts unread ones, so deleting an unread notification lowers it on the next page.
+  test "the bell badge goes down after deleting an unread notification" do
+    first  = notify(@user, "order_created", @order)
+    notify(@user, "order_shipped", @order)
+    sign_in_as @user
+
+    delete notification_path(first)
+    follow_redirect!
+
+    assert_select "#notification_bell .badge", text: "1"
+  end
+
   # --- the bell in the navbar -------------------------------------------------
 
   # The badge shows the number of UNREAD notifications.

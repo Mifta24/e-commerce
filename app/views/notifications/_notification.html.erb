@@ -1,4 +1,5 @@
-<%# The whole item is a button: clicking marks it read (PATCH) and opens the order. Unread items are bold. %>
+<%# The whole item is a button: clicking marks it read (PATCH) and opens the order. Unread items are bold.
+    Next to it, a separate form (forms cannot be nested) with the trash button that deletes just this one. %>
 <div id="<%= dom_id(notification) %>" class="notif-item <%= notification.read? ? '' : 'notif-item--unread fw-semibold' %>">
   <%= button_to read_notification_path(notification), method: :patch, class: "notif-btn" do %>
     <span class="notif-dot" aria-hidden="true"></span>
@@ -6,5 +7,10 @@
       <%= notification_text(notification) %>
       <small class="notif-time"><%= time_ago_in_words(notification.created_at, locale: :id) %> lalu</small>
     </span>
+  <% end %>
+
+  <%= button_to notification_path(notification), method: :delete, class: "notif-delete",
+                title: "Hapus notifikasi", aria: { label: "Hapus notifikasi" } do %>
+    <i class="bi bi-trash"></i>
   <% end %>
 </div>

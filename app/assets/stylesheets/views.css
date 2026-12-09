@@ -126,10 +126,13 @@
 .btn-soft--danger:hover { color: #b42318; }
 
 /* ---------- Notifications ---------- */
-.notif-item { display: block; border: 1px solid var(--line); border-radius: 1.25rem; background: #fff; margin-bottom: .6rem; transition: border-color .15s ease; }
+.notif-item { display: flex; align-items: flex-start; border: 1px solid var(--line); border-radius: 1.25rem; background: #fff; margin-bottom: .6rem; transition: border-color .15s ease; }
 .notif-item:hover { border-color: var(--ink); }
 .notif-item--unread { background: #faf9fd; border-color: var(--pastel-lilac); }
 .notif-item form { margin: 0; }
+.notif-item > form:first-child { flex: 1; min-width: 0; }
+.notif-item .notif-delete { background: none; border: 0; padding: 1rem 1.25rem 1rem .25rem; color: var(--ink-soft); transition: color .15s ease; }
+.notif-item .notif-delete:hover { color: #b42318; }
 .notif-item .notif-btn { display: flex; gap: .85rem; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0; padding: 1rem 1.25rem; color: var(--ink); }
 .notif-dot { flex: none; width: .6rem; height: .6rem; border-radius: 50%; margin-top: .45rem; background: transparent; }
 .notif-item--unread .notif-dot { background: var(--ink); }

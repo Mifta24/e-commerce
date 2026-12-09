@@ -6,7 +6,12 @@
     <h1 class="section-title"><strong>Notifikasi Saya</strong></h1>
   </div>
   <% if @notifications.any? %>
-    <%= button_to "Tandai semua dibaca", read_all_notifications_path, method: :patch, class: "btn btn-outline-ink btn-sm" %>
+    <div class="d-flex gap-2">
+      <%= button_to "Tandai semua dibaca", read_all_notifications_path, method: :patch, class: "btn btn-outline-ink btn-sm" %>
+      <%= button_to "Hapus yang sudah dibaca", destroy_read_notifications_path, method: :delete,
+                    class: "btn btn-outline-ink btn-sm",
+                    data: { turbo_confirm: "Hapus semua notifikasi yang sudah dibaca?" } %>
+    </div>
   <% end %>
 </div>
 

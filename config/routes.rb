@@ -39,9 +39,12 @@ Rails.application.routes.draw do
 
   resource :password_change, only: %i[edit update]
 
-  resources :notifications, only: :index do
+  resources :notifications, only: %i[index destroy] do
     member     { patch :read }       # PATCH /notifications/:id/read  -> read_notification_path(n)
-    collection { patch :read_all }   # PATCH /notifications/read_all  -> read_all_notifications_path
+    collection do
+      patch  :read_all      # PATCH  /notifications/read_all     -> read_all_notifications_path
+      delete :destroy_read  # DELETE /notifications/destroy_read -> destroy_read_notifications_path
+    end
   end
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
