@@ -1,6 +1,6 @@
 module Notifier
   # The kinds of emails that can be sent. If you add a new kind, also add a corresponding method to OrderMailer.
-  EMAIL_KINDS = %i[order_created payment_confirmed payment_rejected order_shipped].freeze
+  EMAIL_KINDS = %i[order_created payment_confirmed payment_rejected order_shipped unpaid_reminder order_auto_canceled].freeze
 
   def self.call(kind, record)
     ActiveRecord.after_all_transactions_commit do

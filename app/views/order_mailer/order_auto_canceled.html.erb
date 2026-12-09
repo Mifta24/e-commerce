@@ -1,0 +1,4 @@
+<p>Halo <%= @order.recipient_name %>,</p>
+<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> dibatalkan otomatis karena pembayaran
+   tidak kami terima sampai batas waktu (<%= l(@order.payment_deadline, format: :long) %>).</p>
+<p>Jika masih ingin membeli, silakan buat pesanan baru.</p>

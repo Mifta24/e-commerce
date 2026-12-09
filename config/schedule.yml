@@ -20,3 +20,10 @@ expire_return_requests:
   cron: "0 * * * *"
   active_job: true
   description: "Cancel return requests that have not been processed within the allowed time frame"
+
+# send unpaid reminders job every 15 minutes to send reminders for unpaid orders that are approaching the payment deadline.
+send_unpaid_reminders:
+  class: SendUnpaidRemindersJob
+  cron: "*/15 * * * *"
+  active_job: true
+  description: "Send reminders for unpaid orders that are approaching the payment deadline"

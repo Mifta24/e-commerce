@@ -112,4 +112,53 @@ class OrderEventsTest < ActiveJob::TestCase
 
     assert_equal [ "payment_rejected" ], queued_order_emails
   end
+
+  # --- automatic cancellation (Task 7) -----------------------------------------------
+  # ExpireUnpaidOrdersJob calls cancel_if_expired. The customer must be told WHY the order disappeared.
+
+  test "an expired unpaid order that gets auto-canceled notifies the customer" do
+    order = create_order(user: @user, product: @product, status: :pending)
+    order.update_columns(created_at: 3.days.ago)
+
+    assert_enqueued_with(job: NotificationJob, args: [ "order_auto_canceled", order ]) do
+      order.cancel_if_expired
+    end
+
+    assert order.reload.canceled?
+    assert_equal [ "order_auto_canceled" ], queued_order_emails
+  end
+
+  # cancel_if_expired re-checks on the locked row: a proof uploaded at the last minute keeps the order.
+  # Nothing was canceled, so nothing must be announced.
+  test "an expired order with a transfer proof under review is not canceled and nobody is notified" do
+    order = create_order(user: @user, product: @product, status: :pending)
+    order.update_columns(created_at: 3.days.ago)
+    create_submitted_payment(order)
+
+    assert_no_enqueued_jobs only: NotificationJob do
+      order.cancel_if_expired
+    end
+
+    assert order.reload.pending?
+    assert_empty queued_order_emails
+  end
+
+  test "an order that is not expired yet is not canceled and nobody is notified" do
+    order = create_order(user: @user, product: @product, status: :pending)
+
+    assert_no_enqueued_jobs only: NotificationJob do
+      order.cancel_if_expired
+    end
+    assert order.reload.pending?
+  end
+
+  # "auto-canceled" is only for the automatic path. An admin canceling by hand is a different event.
+  test "a manual cancel does not send the auto-cancel notification" do
+    order = create_order(user: @user, product: @product, status: :pending)
+
+    assert_no_enqueued_jobs only: NotificationJob do
+      order.cancel
+    end
+    assert_empty queued_order_emails
+  end
 end

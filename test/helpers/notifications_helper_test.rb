@@ -20,7 +20,7 @@ class NotificationsHelperTest < ActionView::TestCase
   # Which record each kind is about (the same pairs as the design table).
   def record_for(kind)
     case kind
-    when "order_created", "order_shipped" then @order
+    when "order_created", "order_shipped", "unpaid_reminder", "order_auto_canceled" then @order
     when "payment_submitted", "payment_confirmed", "payment_rejected" then @payment
     when "refund_succeeded" then @refund
     else @return_request
@@ -61,7 +61,7 @@ class NotificationsHelperTest < ActionView::TestCase
   test "customer kinds open the customer's order page" do
     %w[order_created order_shipped payment_confirmed payment_rejected
        return_approved return_rejected return_accepted return_item_rejected return_not_received
-       refund_succeeded].each do |kind|
+       refund_succeeded unpaid_reminder order_auto_canceled].each do |kind|
       assert_equal order_path(@order), notification_target_path(build(kind)), "wrong target for #{kind}"
     end
   end

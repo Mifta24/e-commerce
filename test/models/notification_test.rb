@@ -40,7 +40,8 @@ class NotificationTest < ActiveSupport::TestCase
   test "KINDS lists every kind from the design" do
     expected = %w[order_created order_shipped payment_confirmed payment_rejected payment_submitted
                   return_submitted return_approved return_rejected return_accepted
-                  return_item_rejected return_not_received refund_succeeded]
+                  return_item_rejected return_not_received refund_succeeded
+                  unpaid_reminder order_auto_canceled]
 
     assert_equal expected.sort, Notification::KINDS.map(&:to_s).sort
   end
@@ -132,6 +133,12 @@ class NotificationTest < ActiveSupport::TestCase
 
   test "order_created goes only to the order owner" do
     assert_equal [ @customer ], Notification.recipients_for(:order_created, @order)
+  end
+
+  # Task 7: both are about the customer's own order.
+  test "unpaid_reminder and order_auto_canceled go only to the order owner" do
+    assert_equal [ @customer ], Notification.recipients_for(:unpaid_reminder, @order)
+    assert_equal [ @customer ], Notification.recipients_for(:order_auto_canceled, @order)
   end
 
   # Return requests: the customer's new request goes to admins; the admin's decision goes back to the customer.

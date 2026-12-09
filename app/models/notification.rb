@@ -5,7 +5,7 @@ class Notification < ApplicationRecord
     order_created order_shipped
     payment_submitted payment_confirmed payment_rejected
     return_submitted return_approved return_rejected return_accepted return_item_rejected return_not_received
-    refund_succeeded
+    refund_succeeded unpaid_reminder order_auto_canceled
   ].freeze
 
   # Associations
@@ -25,7 +25,7 @@ class Notification < ApplicationRecord
     case kind.to_s
     when "payment_submitted", "return_submitted"
       User.admin.to_a                  # something an admin must act on
-    when "order_created", "order_shipped",
+    when "order_created", "order_shipped", "unpaid_reminder", "order_auto_canceled",
          "return_approved", "return_rejected", "return_accepted", "return_item_rejected", "return_not_received"
       [ record.user ]                  # Order and ReturnRequest both have a user
     when "payment_confirmed", "payment_rejected", "refund_succeeded"

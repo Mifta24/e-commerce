@@ -1,0 +1,9 @@
+Halo <%= @order.recipient_name %>,
+
+Pesanan Anda <%= @order.invoice_number %> belum dibayar.
+Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %>
+
+Segera selesaikan pembayaran sebelum <%= l(@order.payment_deadline, format: :long) %>.
+Setelah batas waktu itu, pesanan akan dibatalkan otomatis.
+
+Abaikan email ini jika Anda sudah membayar.

@@ -52,11 +52,34 @@ class OrderMailerTest < ActionMailer::TestCase
   end
 
   # Each email has two versions (html + text), like passwords_mailer. A mail client picks one.
-  test "every email has both an html and a text version" do
-    email = OrderMailer.order_created(@order)
+  # --- Task 7 ---------------------------------------------------------------------
 
-    assert email.html_part.present?, "missing .html.erb view"
-    assert email.text_part.present?, "missing .text.erb view"
+  # The reminder must tell the customer WHICH order, HOW MUCH, and that time is running out.
+  test "unpaid_reminder goes to the customer with the invoice and the total" do
+    email = OrderMailer.unpaid_reminder(@order)
+
+    assert_equal [ "budi@example.com" ], email.to
+    assert_includes email.subject, @order.invoice_number
+    assert_match(/10[.,]?000/, email.text_part.body.to_s)
+  end
+
+  test "order_auto_canceled goes to the customer with the invoice" do
+    @order.update_columns(status: Order.statuses[:canceled])
+
+    email = OrderMailer.order_auto_canceled(@order)
+
+    assert_equal [ "budi@example.com" ], email.to
+    assert_includes email.subject, @order.invoice_number
+    assert_includes email.text_part.body.to_s, @order.invoice_number
+  end
+
+  test "every email has both an html and a text version" do
+    %i[order_created unpaid_reminder order_auto_canceled].each do |kind|
+      email = OrderMailer.public_send(kind, @order)
+
+      assert email.html_part.present?, "#{kind}: missing .html.erb view"
+      assert email.text_part.present?, "#{kind}: missing .text.erb view"
+    end
   end
 
   # Anti-goal "XSS": the recipient name is typed by the customer. In the html version

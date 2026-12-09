@@ -54,6 +54,11 @@ class ScheduleConfigTest < ActiveSupport::TestCase
     assert_equal "0 * * * *", entry_for("ExpireReturnRequestsJob")["cron"]
   end
 
+  # Task 7. Every 15 minutes: the reminder window is 2 hours wide, so every order gets several chances.
+  test "unpaid order reminders are sent every 15 minutes" do
+    assert_equal "*/15 * * * *", entry_for("SendUnpaidRemindersJob")["cron"]
+  end
+
   # Solid Queue needed a cleanup task for finished jobs; Sidekiq does not keep finished jobs, so it must not come back.
   test "no Solid Queue leftovers" do
     assert_not_includes File.read(SCHEDULE_FILE), "SolidQueue"

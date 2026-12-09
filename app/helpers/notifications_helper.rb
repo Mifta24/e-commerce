@@ -23,6 +23,8 @@ module NotificationsHelper
     when "return_item_rejected" then "Barang retur pesanan #{invoice} tidak dapat diterima."
     when "return_not_received"  then "Barang retur pesanan #{invoice} tidak kami terima."
     when "refund_succeeded"     then "Dana untuk pesanan #{invoice} sudah dikembalikan."
+    when "unpaid_reminder"      then "Pesanan #{invoice} belum dibayar. Harap selesaikan pembayaran sebelum waktu habis."
+    when "order_auto_canceled"  then "Pesanan #{invoice} secara otomatis dibatalkan karena tidak dibayar."
     else raise ArgumentError, "unknown notification kind: #{notification.kind}"
     end
   end

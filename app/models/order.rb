@@ -70,6 +70,19 @@ class Order < ApplicationRecord
       .where.not(id: Payment.submitted.select(:order_id))
   }
 
+  # Inside the reminder window ("deadline - N hours" up to the deadline), not reminded yet,
+  # and no transfer proof waiting for the admin (same rule as expired_unpaid).
+  scope :needs_payment_reminder, -> {
+    deadline = Rails.configuration.x.payment.deadline_hours
+    before   = Rails.configuration.x.payment.reminder_hours_before
+    next none unless before.positive? && before < deadline   # a window that makes no sense: no reminders
+
+    pending
+      .where(reminded_at: nil)
+      .where(created_at: deadline.hours.ago..(deadline - before).hours.ago)
+      .where.not(id: Payment.submitted.select(:order_id))
+  }
+
   validates :recipient_name, :phone, :street, :city, :province, :postal_code, presence: true
   validates :invoice_number, uniqueness: true, allow_nil: true
 
@@ -246,14 +259,23 @@ def cancelable_by_customer?
   pending? && (awaiting_payment? || latest_payment&.waiting? || false)
 end
 
-  # Used by the job. The conditions are re-checked after the order is locked, because between
-  # the job building its list and reaching this order, the customer may have just
-  # uploaded proof of payment.
-  def cancel_if_expired
-    with_lock do
-      cancel if Order.expired_unpaid.exists?(id: id)
-    end
+# Used by SendUnpaidRemindersJob. Re-checks on the locked row: the customer may have paid meanwhile.
+def send_payment_reminder
+  reminded = with_lock do
+    next false unless Order.needs_payment_reminder.exists?(id: id)
+    update!(reminded_at: Time.current)
+    true
   end
+  Notifier.call(:unpaid_reminder, self) if reminded
+  reminded
+end
+
+# cancel if order expired with status payment unpaid
+def cancel_if_expired
+  canceled = with_lock { Order.expired_unpaid.exists?(id: id) && cancel }
+  Notifier.call(:order_auto_canceled, self) if canceled
+  canceled
+end
 
   def invoiced? = invoice_number.present?
 
