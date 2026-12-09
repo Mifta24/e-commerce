@@ -72,7 +72,7 @@ class ReturnFlowTest < ActionDispatch::IntegrationTest
 
     assert_not_includes Order.sold, @order, "a refunded order is no longer a sale"
     get admin_root_path
-    revenue, order_count = css_select(".fs-4.fw-semibold").first(2).map { |el| el.text.strip }
+    revenue, order_count = css_select(".stat-card__value").first(2).map { |el| el.text.strip }
     assert_equal "Rp0", revenue
     assert_equal "0", order_count
 

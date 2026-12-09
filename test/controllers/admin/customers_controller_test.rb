@@ -26,7 +26,7 @@ class Admin::CustomersControllerTest < ActionDispatch::IntegrationTest
     get admin_customer_path(@user)
 
     assert_response :success
-    total, order_count = css_select(".fs-4.fw-semibold").first(2).map { |el| el.text.strip }
+    total, order_count = css_select(".stat-card__value").first(2).map { |el| el.text.strip }
     assert_equal "Rp10.000", total
     assert_equal "2", order_count
   end

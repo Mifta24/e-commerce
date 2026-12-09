@@ -21,7 +21,7 @@
     <thead>
       <tr>
         <th>No.</th>
-        <th>Pesanan</th>
+        <th>Invoice Pesanan</th>
         <th>Pelanggan</th>
         <th>Alasan</th>
         <th>Status</th>
@@ -32,8 +32,8 @@
     <tbody>
       <% @return_requests.each do |return_request| %>
         <tr>
-          <td>#<%= return_request.id %></td>
-          <td><%= link_to "##{return_request.order_id}", admin_order_path(return_request.order) %></td>
+          <td><%= return_request.id %></td>
+          <td><%= link_to "##{return_request.order.invoice_number}", admin_order_path(return_request.order) %></td>
           <td><%= return_request.user.name %></td>
           <td><%= return_request.reason %></td>
           <td><%= return_request_status_badge(return_request) %></td>

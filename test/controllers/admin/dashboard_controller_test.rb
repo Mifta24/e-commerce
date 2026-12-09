@@ -10,7 +10,7 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
 
   # the first two summary figures on the dashboard: revenue (rupiah) and the number of paid orders
   def summary_figures
-    css_select(".fs-4.fw-semibold").map { |el| el.text.strip }
+    css_select(".stat-card__value").map { |el| el.text.strip }
   end
 
   test "dashboard revenue and order count exclude refunded orders" do
