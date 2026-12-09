@@ -15,87 +15,106 @@
   <%= link_to "Lihat / cetak invoice", order_invoice_path(@order), class: "btn-text" %>
 </p>
 
-<% if @order.shipped_at %>
-  <div class="form-card mb-4">
-    <h2 class="h5">Pengiriman</h2>
-    <p class="mb-0">
-      Kurir <strong><%= @order.courier %></strong> &middot; No. resi <strong><%= @order.tracking_number %></strong><br>
-      <span class="text-body-secondary small">Dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %></span>
-    </p>
-  </div>
-<% end %>
-
-
-<h2>Dikirim ke</h2>
-<p>
-  <%= @order.recipient_name %> (<%= @order.phone %>)<br>
-  <%= @order.street %><br>
-  <%= @order.city %>, <%= @order.province %> <%= @order.postal_code %>
-</p>
-
-<h2>Barang</h2>
-<table class="table align-middle">
-  <thead>
-    <tr>
-      <th>Produk</th>
-      <th>Harga</th>
-      <th>Jumlah</th>
-      <th>Subtotal</th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @order.order_items.each do |item| %>
-      <tr>
-        <td><%= item.product_name %></td>
-        <td><%= rupiah(item.unit_price) %></td>
-        <td><%= item.quantity %></td>
-        <td><%= rupiah(item.subtotal) %></td>
-      </tr>
+<div class="row g-4 align-items-start">
+  <div class="col-12 col-lg-7">
+    <% if @order.shipped_at %>
+      <div class="panel panel--yellow mb-4">
+        <p class="panel-title">Pengiriman</p>
+        <p class="mb-0">
+          Kurir <strong><%= @order.courier %></strong> &middot; No. resi <strong><%= @order.tracking_number %></strong><br>
+          <span class="text-body-secondary small">Dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %></span>
+        </p>
+      </div>
     <% end %>
-  </tbody>
-</table>
 
-<%= link_to "Tanya soal pesanan ini", conversation_path(order_id: @order.id),
-      class: "btn btn-outline-secondary rounded-pill px-4 mb-4" %>
-      
-<p><strong>Total: <%= rupiah(@order.total) %></strong></p>
-<%= render "orders/payment", order: @order %>
+    <div class="panel mb-4">
+      <p class="panel-title">Barang</p>
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Produk</th>
+            <th class="num">Harga</th>
+            <th class="num">Jumlah</th>
+            <th class="num">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @order.order_items.each do |item| %>
+            <tr>
+              <td><%= item.product_name %></td>
+              <td class="num"><%= rupiah(item.unit_price) %></td>
+              <td class="num"><%= item.quantity %></td>
+              <td class="num"><%= rupiah(item.subtotal) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <div class="summary-row summary-row--total">
+        <span>Total</span>
+        <strong><%= rupiah(@order.total) %></strong>
+      </div>
+    </div>
 
-<% if @order.refunds.any? %>
-  <h2 class="h5 mt-4">Pengembalian dana</h2>
-  <% @order.refunds.order(:id).each do |refund| %>
-    <p class="mb-1">
-      <%= rupiah(refund.amount) %>:
-      <%= { "requested" => "sedang diproses", "succeeded" => "sudah dikembalikan", "failed" => "gagal, admin akan menanganinya" }.fetch(refund.status) %>
-    </p>
-    <%= render "orders/refund_account", order: @order, refund: refund if refund.payment.manual? %>
-  <% end %>
-<% end %>
+    <div class="panel">
+      <p class="panel-title">Dikirim ke</p>
+      <p class="address-lines mb-0">
+        <strong><%= @order.recipient_name %></strong> <span class="text-body-secondary">(<%= @order.phone %>)</span><br>
+        <%= @order.street %><br>
+        <%= @order.city %>, <%= @order.province %> <%= @order.postal_code %>
+      </p>
+    </div>
+  </div>
 
-<% if @order.cancelable_by_customer? %>
-  <%= button_to "Batalkan pesanan", cancel_order_path(@order), method: :patch,
-        class: "btn btn-outline-danger rounded-pill px-4 mt-4",
-        form: { data: { turbo_confirm: "Batalkan pesanan ini?" } } %>
-<% end %>
+  <aside class="col-12 col-lg-5">
+    <div class="panel mb-4">
+      <%= render "orders/payment", order: @order %>
+    </div>
 
-<%# button to confirm the goods were received %>
-<% if @order.shipped? %>
-  <%= button_to "Pesanan Diterima", receive_order_path(@order), method: :patch,
-        class: "btn btn-primary rounded-pill px-4 mt-4",
-        form: { data: { turbo_confirm: "Pastikan barang sudah kamu terima. Lanjutkan?" } } %>
-<% end %>
+    <% if @order.refunds.any? %>
+      <div class="panel mb-4">
+        <h2 class="h5">Pengembalian dana</h2>
+        <% @order.refunds.order(:id).each do |refund| %>
+          <p class="mb-1">
+            <%= rupiah(refund.amount) %>:
+            <%= { "requested" => "sedang diproses", "succeeded" => "sudah dikembalikan", "failed" => "gagal, admin akan menanganinya" }.fetch(refund.status) %>
+          </p>
+          <%= render "orders/refund_account", order: @order, refund: refund if refund.payment.manual? %>
+        <% end %>
+      </div>
+    <% end %>
 
-<% if @order.completed_at %>
-  <p class="text-body-secondary mt-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
-<% end %>
+    <% if @order.completed_at %>
+      <p class="text-body-secondary small mb-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
+    <% end %>
 
-<% if @order.return_blocker.nil? %>
-  <%= link_to "Ajukan Pengembalian", new_order_return_request_path(@order), class: "btn btn-outline-secondary rounded-pill px-4 mt-4" %>
-<% end %>
+    <div class="d-flex flex-wrap gap-2">
+      <%# button to confirm the goods were received %>
+      <% if @order.shipped? %>
+        <%= button_to "Pesanan Diterima", receive_order_path(@order), method: :patch,
+              class: "btn btn-ink",
+              form: { data: { turbo_confirm: "Pastikan barang sudah kamu terima. Lanjutkan?" } } %>
+      <% end %>
 
-<% if (return_request = @order.active_return_request) %>
-  <%= render "orders/return_request", return_request: return_request %>
-<% end %>
+      <%= link_to "Tanya soal pesanan ini", conversation_path(order_id: @order.id), class: "btn btn-outline-ink" %>
+
+      <% if @order.return_blocker.nil? %>
+        <%= link_to "Ajukan Pengembalian", new_order_return_request_path(@order), class: "btn btn-outline-ink" %>
+      <% end %>
+
+      <% if @order.cancelable_by_customer? %>
+        <%= button_to "Batalkan pesanan", cancel_order_path(@order), method: :patch,
+              class: "btn btn-outline-danger rounded-pill",
+              form: { data: { turbo_confirm: "Batalkan pesanan ini?" } } %>
+      <% end %>
+    </div>
+
+    <% if (return_request = @order.active_return_request) %>
+      <div class="panel mt-4">
+        <%= render "orders/return_request", return_request: return_request %>
+      </div>
+    <% end %>
+  </aside>
+</div>
 
 <%# the rating form is hidden while the order has a return request %>
 <% if @can_rate && @order.active_return_request.nil? %>

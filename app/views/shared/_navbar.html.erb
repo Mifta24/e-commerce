@@ -39,7 +39,7 @@
         <%= link_to favorites_path, class: "btn position-relative", title: "Favorit", aria: { label: "Favorit" } do %>
           <i class="bi bi-heart"></i>
           <% if favorites_count > 0 %>
-            <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"><%= favorites_count %></span>
+            <span class="badge rounded-pill nav-badge position-absolute top-0 start-100 translate-middle"><%= favorites_count %></span>
           <% end %>
         <% end %>
 
@@ -48,7 +48,7 @@
         <%= link_to cart_path, class: "btn position-relative", title: "Keranjang" do %>
           <i class="bi bi-bag"></i>
           <% if cart_count > 0 %>
-            <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"><%= cart_count %></span>
+            <span class="badge rounded-pill nav-badge position-absolute top-0 start-100 translate-middle"><%= cart_count %></span>
           <% end %>
         <% end %>
 
@@ -86,7 +86,7 @@
             </ul>
           </div>
         <% else %>
-          <%= link_to new_session_path, class: "btn signin" do %>
+          <%= link_to new_session_path, class: "btn signin signin-pill" do %>
             <i class="bi bi-person me-1"></i>Sign in
           <% end %>
         <% end %>

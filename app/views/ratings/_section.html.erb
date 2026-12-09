@@ -1,22 +1,24 @@
-<section id="rating" class="mt-5 pt-4 border-top">
-  <h2 class="h4 mb-3">Rating</h2>
+<section id="rating" class="review-section">
+  <h2 class="section-heading"><strong>Rating</strong></h2>
   <div class="mb-3"><%= render "ratings/summary", product: product %></div>
 <%= render "ratings/list", reviews: reviews %>
  <% if can_rate %>
   <% if my_rating %>
-    <div class="mb-3">
-      <p class="small text-body-secondary mb-1">Ulasan Anda · <%= my_rating.created_at.strftime("%d-%m-%Y") %></p>
-      <p class="mb-1 text-warning"><%= star_rating(my_rating.stars) %></p>
+    <div class="panel panel--yellow mb-3">
+      <p class="panel-title">Ulasan Anda · <%= my_rating.created_at.strftime("%d-%m-%Y") %></p>
+      <p class="mb-1 fs-4 stars"><%= star_rating(my_rating.stars) %></p>
       <% if my_rating.body.present? %>
         <%= simple_format(h(my_rating.body), { class: "mb-2" }) %>
       <% end %>
+      <details class="mt-2">
+        <summary class="btn-text">Ubah ulasan</summary>
+        <div class="mt-3"><%= render "ratings/form", product: product, my_rating: my_rating %></div>
+      </details>
     </div>
-    <details>
-      <summary class="btn-text">Ubah ulasan</summary>
-      <%= render "ratings/form", product: product, my_rating: my_rating %>
-    </details>
   <% else %>
-    <%= render "ratings/form", product: product, my_rating: my_rating %>
+    <div class="panel">
+      <%= render "ratings/form", product: product, my_rating: my_rating %>
+    </div>
   <% end %>
 <% elsif current_user %>
     <p class="text-body-secondary">Rating dibuka setelah pesanan selesai.</p>

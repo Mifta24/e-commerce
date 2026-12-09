@@ -14,37 +14,37 @@
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Total belanja</div>
-      <div class="fs-4 fw-semibold"><%= rupiah(@customer.total_spent) %></div>
+    <div class="stat-card stat-card--lilac">
+      <div class="stat-card__label">Total belanja</div>
+      <div class="stat-card__value"><%= rupiah(@customer.total_spent) %></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Jumlah pesanan</div>
-      <div class="fs-4 fw-semibold"><%= @customer.order_count %></div>
+    <div class="stat-card stat-card--pink">
+      <div class="stat-card__label">Jumlah pesanan</div>
+      <div class="stat-card__value"><%= @customer.order_count %></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Produk favorit</div>
-      <div class="fs-4 fw-semibold"><%= @favorites_count %></div>
+    <div class="stat-card stat-card--yellow">
+      <div class="stat-card__label">Produk favorit</div>
+      <div class="stat-card__value"><%= @favorites_count %></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Terdaftar</div>
-      <div class="fs-4 fw-semibold"><%= @customer.created_at.strftime("%d-%m-%Y") %></div>
+    <div class="stat-card">
+      <div class="stat-card__label">Terdaftar</div>
+      <div class="stat-card__value"><%= @customer.created_at.strftime("%d-%m-%Y") %></div>
     </div>
   </div>
 </div>
 
-<h2 class="h5">Alamat tersimpan</h2>
+<h2 class="block-title">Alamat tersimpan</h2>
 <% if @addresses.any? %>
   <div class="row g-3 mb-4">
     <% @addresses.each do |address| %>
       <div class="col-12 col-md-6">
-        <div class="form-card h-100">
+        <div class="panel h-100">
           <strong><%= address.recipient_name %></strong> (<%= address.phone %>)<br>
           <%= address.street %><br>
           <%= address.city %>, <%= address.province %> <%= address.postal_code %>
@@ -56,8 +56,9 @@
   <p class="text-body-secondary mb-4">Belum ada alamat tersimpan.</p>
 <% end %>
 
-<h2 class="h5">Riwayat pesanan</h2>
+<h2 class="block-title">Riwayat pesanan</h2>
 <% if @orders.any? %>
+  <div class="table-card">
   <table class="table align-middle">
     <thead>
       <tr><th>No.</th><th>Tanggal</th><th>Status</th><th>Total</th><th></th></tr>
@@ -74,6 +75,7 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% else %>
   <p class="text-body-secondary">Belum pernah memesan.</p>
 <% end %>

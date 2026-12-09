@@ -1,9 +1,21 @@
-<h1>Update your password</h1>
+<% content_for :title, "Atur Ulang Password | E Commerce" %>
 
-<%= tag.div(flash[:alert], style: "color:red") if flash[:alert] %>
+<div class="auth-wrap">
+  <p class="eyebrow mb-1">Bantuan akun</p>
+  <h1 class="auth-title">Password <strong>baru</strong></h1>
+  <p class="auth-sub">Pilih password baru untuk akunmu.</p>
 
-<%= form_with url: password_path(params[:token]), method: :put do |form| %>
-  <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "Enter new password", maxlength: 72 %><br>
-  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: "Repeat new password", maxlength: 72 %><br>
-  <%= form.submit "Save" %>
-<% end %>
+  <%= form_with url: password_path(params[:token]), method: :put, class: "form-card" do |form| %>
+    <div class="mb-3">
+      <%= form.label :password, "Password baru", class: "form-label" %>
+      <%= form.password_field :password, required: true, autocomplete: "new-password",
+            placeholder: "Password baru", maxlength: 72, class: "form-control" %>
+    </div>
+    <div class="mb-4">
+      <%= form.label :password_confirmation, "Ulangi password baru", class: "form-label" %>
+      <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password",
+            placeholder: "Ulangi password baru", maxlength: 72, class: "form-control" %>
+    </div>
+    <%= form.submit "Save", class: "btn btn-ink" %>
+  <% end %>
+</div>

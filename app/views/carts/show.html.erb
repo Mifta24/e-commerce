@@ -1,43 +1,67 @@
+<% content_for :title, "Keranjang | E Commerce" %>
 <% content_for :head do %>
   <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
 <% end %>
 
-<h1>Keranjang Belanja</h1>
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1"><%= @cart ? pluralize(@cart.total_items, "barang", plural: "barang") : "0 barang" %></p>
+    <h1 class="section-title"><strong>Keranjang Belanja</strong></h1>
+  </div>
+</div>
 
 <% if @cart.nil? || @cart.cart_items.empty? %>
-  <p>Keranjang kamu masih kosong.</p>
-  <%= link_to "Lihat produk", products_path %>
+  <div class="empty-state">
+    <i class="bi bi-bag tile-icon" aria-hidden="true"></i>
+    <p>Keranjang kamu masih kosong.</p>
+    <%= link_to "Lihat produk", products_path, class: "btn btn-ink" %>
+  </div>
 <% else %>
-<div data-controller="cart-guard" data-action="input->cart-guard#check">
-  <table class="table align-middle">
-    <thead>
-      <tr>
-        <th>Produk</th>
-        <th>Harga</th>
-        <th>Jumlah</th>
-        <th>Subtotal</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @cart.cart_items.each do |item| %>
-        <tr>
-          <td><%= item.product.name %></td>
-          <td><%= rupiah(item.product.price) %></td>
-          <td>
-            <%= form_with model: item, url: cart_item_path(item), data: { controller: "auto-submit" } do |form| %>
-              <small class="text-muted">Maks. <%= item.product.stock %></small>
-              <%= form.number_field :quantity, min: 1, max: item.product.stock ,data: { action: "input->auto-submit#submit" } %>
+  <div data-controller="cart-guard" data-action="input->cart-guard#check" class="row g-4 align-items-start">
+    <div class="col-12 col-lg-8">
+      <div class="panel py-2">
+        <% @cart.cart_items.each do |item| %>
+          <div class="line-item">
+            <%= link_to product_path(item.product), class: "line-item__thumb tile--#{tone_for(item.product)}" do %>
+              <% if item.product.image.attached? %>
+                <%= image_tag item.product.image.variant(:thumb), alt: item.product.name %>
+              <% else %>
+                <i class="bi bi-bag-heart tile-icon" aria-hidden="true"></i>
+              <% end %>
             <% end %>
-          </td>
-          <td><%= rupiah(item.subtotal) %></td>
-          <td><%= button_to "Hapus", cart_item_path(item), method: :delete %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
 
-  <p><strong>Total: <%= rupiah(@cart.total) %></strong></p>
-  <%= link_to "Checkout", new_order_path, class: "btn btn-ink", data: { cart_guard_target: "checkout" } %>
-</div>
+            <div>
+              <%= link_to item.product.name, product_path(item.product), class: "line-item__name text-decoration-none d-block" %>
+              <div class="line-item__meta mb-2"><%= rupiah(item.product.price) %> &middot; Maks. <%= item.product.stock %></div>
+              <div class="d-flex align-items-center gap-3">
+                <%= form_with model: item, url: cart_item_path(item), data: { controller: "auto-submit" }, class: "m-0" do |form| %>
+                  <%= form.number_field :quantity, min: 1, max: item.product.stock, class: "form-control qty-input",
+                        "aria-label": "Jumlah #{item.product.name}", data: { action: "input->auto-submit#submit" } %>
+                <% end %>
+                <%= button_to "Hapus", cart_item_path(item), method: :delete, class: "btn-remove", form: { class: "m-0" } %>
+              </div>
+            </div>
+
+            <div class="line-item__price"><%= rupiah(item.subtotal) %></div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <aside class="col-12 col-lg-4">
+      <div class="panel panel--tinted sticky-panel">
+        <p class="panel-title">Ringkasan</p>
+        <div class="summary-row">
+          <span>Barang (<%= @cart.total_items %>)</span>
+          <span><%= rupiah(@cart.total) %></span>
+        </div>
+        <div class="summary-row summary-row--total">
+          <span>Total</span>
+          <strong><%= rupiah(@cart.total) %></strong>
+        </div>
+        <%= link_to "Checkout", new_order_path, class: "btn btn-ink w-100 mt-4", data: { cart_guard_target: "checkout" } %>
+        <%= link_to "Lanjut belanja", products_path, class: "btn-text d-block text-center mt-3" %>
+      </div>
+    </aside>
+  </div>
 <% end %>

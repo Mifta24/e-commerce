@@ -12,55 +12,66 @@
 
 <div class="row g-4 mb-4">
   <div class="col-12 col-md-6">
-    <h2 class="h5">Pelanggan</h2>
-    <p>
-            <%= link_to @order.user.name, admin_customer_path(@order.user) %><br>
-      <%= @order.user.email_address %><br>
-      <%= @order.user.phone.presence || "-" %>
-    </p>
+    <div class="panel h-100">
+      <h2 class="panel-title">Pelanggan</h2>
+      <p class="kv mb-0">
+        <%= link_to @order.user.name, admin_customer_path(@order.user), class: "link-ink fw-semibold" %><br>
+        <%= @order.user.email_address %><br>
+        <%= @order.user.phone.presence || "-" %>
+      </p>
+    </div>
   </div>
   <div class="col-12 col-md-6">
-    <h2 class="h5">Dikirim ke</h2>
-    <p>
-      <%= @order.recipient_name %> (<%= @order.phone %>)<br>
-      <%= @order.street %><br>
-      <%= @order.city %>, <%= @order.province %> <%= @order.postal_code %>
-    </p>
+    <div class="panel h-100">
+      <h2 class="panel-title">Dikirim ke</h2>
+      <p class="kv mb-0">
+        <strong><%= @order.recipient_name %></strong> (<%= @order.phone %>)<br>
+        <%= @order.street %><br>
+        <%= @order.city %>, <%= @order.province %> <%= @order.postal_code %>
+      </p>
+    </div>
   </div>
 </div>
 
-<h2 class="h5">Barang</h2>
-<table class="table align-middle">
-  <thead>
-    <tr>
-      <th>Produk</th>
-      <th>Harga</th>
-      <th>Jumlah</th>
-      <th>Subtotal</th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @order.order_items.each do |item| %>
+<div class="panel mb-4">
+  <h2 class="panel-title">Barang</h2>
+  <table class="items-table">
+    <thead>
       <tr>
-        <td><%= item.product_name %></td>
-        <td><%= rupiah(item.unit_price) %></td>
-        <td><%= item.quantity %></td>
-        <td><%= rupiah(item.subtotal) %></td>
+        <th>Produk</th>
+        <th class="num">Harga</th>
+        <th class="num">Jumlah</th>
+        <th class="num">Subtotal</th>
       </tr>
-    <% end %>
-  </tbody>
-</table>
-<p class="fs-5"><strong>Total: <%= rupiah(@order.total) %></strong></p>
+    </thead>
+    <tbody>
+      <% @order.order_items.each do |item| %>
+        <tr>
+          <td><%= item.product_name %></td>
+          <td class="num"><%= rupiah(item.unit_price) %></td>
+          <td class="num"><%= item.quantity %></td>
+          <td class="num"><%= rupiah(item.subtotal) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <div class="summary-row summary-row--total">
+    <span>Total</span>
+    <strong><%= rupiah(@order.total) %></strong>
+  </div>
+</div>
 
 <% if @order.shipped_at %>
-  <p class="mb-0">
-    <strong>Pengiriman:</strong> <%= @order.courier %> &middot; Resi <%= @order.tracking_number %>
-    (dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %>)
-  </p>
+  <div class="panel panel--yellow mb-4">
+    <p class="mb-0">
+      <strong>Pengiriman:</strong> <%= @order.courier %> &middot; Resi <%= @order.tracking_number %>
+      (dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %>)
+    </p>
+  </div>
 <% end %>
 
 <%# ---------- Actions ---------- %>
-<div class="d-flex flex-wrap gap-2 my-4">
+<div class="d-flex flex-wrap gap-2 mb-4">
   <% if @order.paid? %>
   <%= form_with url: ship_admin_order_path(@order), method: :patch, class: "d-flex flex-wrap gap-2 align-items-start" do |form| %>
     <%= form.select :courier, Order::COURIERS, { include_blank: "-- Pilih kurir --" }, class: "form-select w-auto", required: true %>
@@ -79,14 +90,14 @@
 </div>
 
 <%# ---------- Payments ---------- %>
-<h2 class="h4 mt-5">Pembayaran</h2>
+<h2 class="block-title">Pembayaran</h2>
 
 <% if @payments.empty? %>
   <p class="text-body-secondary">Belum ada bukti pembayaran.</p>
 <% end %>
 
 <% @payments.each do |payment| %>
-  <div class="form-card mb-3">
+  <div class="panel mb-3">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <strong><%= rupiah(payment.amount) %></strong>
       <%= payment_status_badge(payment) %>
@@ -130,10 +141,11 @@
 <%# ---------- Gateway callback history ---------- %>
 <%# What the gateway told us, and what we did with it ("applied" changed data, "ignored" was a duplicate
     or came too late). Useful when a customer says "I paid but the order is still pending". %>
-<h2 class="h4 mt-5">Riwayat callback</h2>
+<h2 class="block-title">Riwayat callback</h2>
 <% if @webhook_events.empty? %>
   <p class="text-body-secondary">Belum ada callback dari gateway untuk pesanan ini.</p>
 <% else %>
+  <div class="table-card">
   <table class="table table-sm align-middle">
     <thead>
       <tr><th>Diterima</th><th>Jenis</th><th>Hasil</th><th>ID event</th></tr>
@@ -149,14 +161,15 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>
 
 <% if @order.refunds.any? %>
-  <h2 class="h4 mt-5">Pengembalian dana</h2>
+  <h2 class="block-title">Pengembalian dana</h2>
   <% @order.refunds.order(:id).each do |refund| %>
-    <div class="form-card mb-3">
+    <div class="panel mb-3">
       <strong><%= rupiah(refund.amount) %></strong>
-      <span class="badge text-bg-secondary"><%= refund.status %></span>
+      <span class="badge text-bg-secondary ms-1"><%= refund.status %></span>
       <p class="mb-2"><%= refund.reason %><%= " | #{refund.note}" if refund.note.present? %></p>
 
       <% if refund.payment.manual? && refund.account_number.present? %>
@@ -182,9 +195,9 @@
 <% end %>
 
 <% if @order.return_requests.any? %>
-  <h2 class="h4 mt-5">Retur</h2>
+  <h2 class="block-title">Retur</h2>
   <% @order.return_requests.order(:id).each do |return_request| %>
-    <div class="form-card mb-3">
+    <div class="panel mb-3">
       <p class="mb-1"><%= return_request_status_badge(return_request) %> <strong><%= return_request.reason %></strong></p>
       <% if return_request.description.present? %><p class="mb-1"><%= return_request.description %></p><% end %>
       <p class="mb-2">

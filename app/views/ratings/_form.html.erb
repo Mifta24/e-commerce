@@ -1,13 +1,15 @@
 <%# Usage: render "ratings/form", product:, my_rating: %>
+<%# Radios are listed 5..1 and shown row-reversed, so CSS can light up every star up to the chosen one. %>
 <%= form_with model: Rating.new, url: product_rating_path(product),
-      method: (my_rating ? :patch : :post) do |form| %>
-  <% (1..5).each do |n| %>
-    <label class="me-2">
+      method: (my_rating ? :patch : :post), class: "review-form" do |form| %>
+  <p class="panel-title mb-2">Beri bintang</p>
+  <div class="star-input mb-3" role="radiogroup" aria-label="Beri bintang">
+    <% 5.downto(1) do |n| %>
       <%= form.radio_button :stars, n, required: true, checked: (my_rating&.stars == n) %>
-      <%= star_rating(n) %>
-    </label>
-  <% end %>
+      <%= form.label :stars, "★", value: n, title: "#{n} bintang", "aria-label": "#{n} bintang" %>
+    <% end %>
+  </div>
   <%= form.text_area :body, value: my_rating&.body, rows: 3, maxlength: Rating::MAX_BODY,
-      class: "form-control mb-2", placeholder: "Tulis ulasan (opsional)", "aria-label": "Tulis ulasan" %>
-  <%= form.submit my_rating ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink btn-sm" %>
+      class: "form-control mb-3", placeholder: "Ceritakan pengalamanmu dengan produk ini (opsional)", "aria-label": "Tulis ulasan" %>
+  <%= form.submit my_rating ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink" %>
 <% end %>

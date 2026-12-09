@@ -1,11 +1,13 @@
 <%# Nested layout: wraps admin pages with the sidebar, then hands off to the main layout. %>
 <% content_for :content do %>
   <div class="row g-4">
-    <aside class="col-12 col-lg-2">
-      <p class="eyebrow mb-2">Panel admin</p>
-      <%= render "admin/shared/sidebar" %>
+    <aside class="col-12 col-lg-3 col-xl-2">
+      <div class="admin-side">
+        <p class="eyebrow mb-2">Panel admin</p>
+        <%= render "admin/shared/sidebar" %>
+      </div>
     </aside>
-    <section class="col-12 col-lg-10">
+    <section class="col-12 col-lg-9 col-xl-10">
       <%= yield %>
     </section>
   </div>

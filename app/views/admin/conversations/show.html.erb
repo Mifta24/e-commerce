@@ -1,11 +1,16 @@
 <p><%= link_to "← Semua chat", admin_conversations_path, class: "btn-text" %></p>
 
 <div class="chat" data-viewer="admin" data-controller="chat">
-  <h1 class="section-title mb-1"><strong><%= @conversation.user.name %></strong></h1>
-  <p class="text-body-secondary small">
-    <%= @conversation.user.email_address %> ·
-    <%= link_to "Lihat pelanggan & pesanannya", admin_customer_path(@conversation.user) %>
-  </p>
+  <div class="page-header pb-3">
+    <div>
+      <p class="eyebrow mb-1">Chat pelanggan</p>
+      <h1 class="section-title"><strong><%= @conversation.user.name %></strong></h1>
+      <p class="text-body-secondary small mb-0">
+        <%= @conversation.user.email_address %> ·
+        <%= link_to "Lihat pelanggan & pesanannya", admin_customer_path(@conversation.user), class: "link-ink" %>
+      </p>
+    </div>
+  </div>
 
   <div id="messages" class="chat-messages" data-chat-target="list">
     <%= render partial: "messages/message", collection: @messages %>

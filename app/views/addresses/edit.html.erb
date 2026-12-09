@@ -1,12 +1,10 @@
-<% content_for :title, "Editing address" %>
+<% content_for :title, "Ubah Alamat | E Commerce" %>
 
-<h1>Editing address</h1>
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Alamat pengiriman</p>
+    <h1 class="section-title"><strong>Ubah Alamat</strong></h1>
+  </div>
+</div>
 
 <%= render "form", address: @address %>
-
-<br>
-
-<div>
-  <%= link_to "Show this address", @address %> |
-  <%= link_to "Back to addresses", addresses_path %>
-</div>

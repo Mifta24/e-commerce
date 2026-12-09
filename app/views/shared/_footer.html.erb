@@ -1,5 +1,35 @@
-<footer class="border-top py-3 mt-auto bg-body-tertiary">
-  <div class="container text-center text-body-secondary small">
-    &copy; <%= Date.current.year %> E Commerce
+<footer class="site-footer mt-auto">
+  <div class="container py-5">
+    <div class="row g-4">
+      <div class="col-12 col-md-5">
+        <div class="brand mb-2">E Commerce</div>
+        <p class="text-body-secondary small mb-0" style="max-width: 22rem;">
+          Temukan gaya dan pilihan terbaik untuk Anda, dikirim langsung ke rumah.
+        </p>
+      </div>
+      <div class="col-6 col-md-3">
+        <p class="footer-title">Belanja</p>
+        <ul class="list-unstyled d-grid gap-2 mb-0">
+          <li><%= link_to "Produk", products_path %></li>
+          <li><%= link_to "Kategori", categories_path %></li>
+          <li><%= link_to "Keranjang", cart_path %></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-4">
+        <p class="footer-title">Akun</p>
+        <ul class="list-unstyled d-grid gap-2 mb-0">
+          <% if authenticated? %>
+            <li><%= link_to "Profil Saya", profile_path %></li>
+            <li><%= link_to "Pesanan Saya", orders_path %></li>
+            <li><%= link_to "Chat dengan toko", conversation_path %></li>
+          <% else %>
+            <li><%= link_to "Masuk", new_session_path %></li>
+            <li><%= link_to "Daftar", new_registration_path %></li>
+          <% end %>
+        </ul>
+      </div>
+    </div>
+    <hr class="my-4" style="border-color: var(--line); opacity: 1;">
+    <p class="text-body-secondary small mb-0">&copy; <%= Date.current.year %> E Commerce</p>
   </div>
 </footer>

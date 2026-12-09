@@ -1,6 +1,6 @@
 <%# Usage: render "comments/section", product:, comments:, count: %>
-<section id="discussion" class="mt-5 pt-4 border-top">
-  <h2 class="h4 mb-3">Diskusi (<%= count %>)</h2>
+<section id="discussion" class="review-section">
+  <h2 class="section-heading"><strong>Diskusi</strong> (<%= count %>)</h2>
 
   <% if current_user %>
     <%= render "comments/form", product: product %>

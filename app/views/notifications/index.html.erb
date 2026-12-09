@@ -1,14 +1,22 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="mb-0">Notifikasi Saya</h1>
+<% content_for :title, "Notifikasi | E Commerce" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Akun</p>
+    <h1 class="section-title"><strong>Notifikasi Saya</strong></h1>
+  </div>
   <% if @notifications.any? %>
-    <%= button_to "Tandai semua dibaca", read_all_notifications_path, method: :patch, class: "btn btn-outline-secondary btn-sm" %>
+    <%= button_to "Tandai semua dibaca", read_all_notifications_path, method: :patch, class: "btn btn-outline-ink btn-sm" %>
   <% end %>
 </div>
 
 <% if @notifications.empty? %>
-  <p>Belum ada notifikasi.</p>
+  <div class="empty-state">
+    <i class="bi bi-bell tile-icon" aria-hidden="true"></i>
+    <p>Belum ada notifikasi.</p>
+  </div>
 <% else %>
-  <div class="list-group mb-3">
+  <div class="mb-3">
     <%= render @notifications %>
   </div>
   <%= paginate @notifications %>

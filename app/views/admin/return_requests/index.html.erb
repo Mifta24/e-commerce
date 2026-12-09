@@ -16,6 +16,7 @@
 </div>
 
 <% if @return_requests.any? %>
+  <div class="table-card">
   <table class="table align-middle">
     <thead>
       <tr>
@@ -42,6 +43,7 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% else %>
   <p class="text-center text-body-secondary py-5">Belum ada permintaan retur.</p>
 <% end %>

@@ -1,8 +1,10 @@
 <%# The whole item is a button: clicking marks it read (PATCH) and opens the order. Unread items are bold. %>
-<div id="<%= dom_id(notification) %>" class="list-group-item <%= 'fw-semibold' unless notification.read? %>">
-  <%= button_to read_notification_path(notification), method: :patch, class: "btn btn-link text-start text-reset text-decoration-none p-0 w-100" do %>
-    <% unless notification.read? %><i class="bi bi-circle-fill text-primary me-1 small"></i><% end %>
-    <%= notification_text(notification) %>
-    <small class="text-muted d-block fw-normal"><%= time_ago_in_words(notification.created_at, locale: :id) %> lalu</small>
+<div id="<%= dom_id(notification) %>" class="notif-item <%= notification.read? ? '' : 'notif-item--unread fw-semibold' %>">
+  <%= button_to read_notification_path(notification), method: :patch, class: "notif-btn" do %>
+    <span class="notif-dot" aria-hidden="true"></span>
+    <span>
+      <%= notification_text(notification) %>
+      <small class="notif-time"><%= time_ago_in_words(notification.created_at, locale: :id) %> lalu</small>
+    </span>
   <% end %>
 </div>

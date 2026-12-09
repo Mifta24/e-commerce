@@ -1,7 +1,7 @@
 <% payment = order.latest_payment %>
 <% info = Rails.configuration.x.payment %>
 
-<h2>Pembayaran</h2>
+<p class="panel-title">Pembayaran</p>
 
 <% if order.canceled? %>
   <p class="text-body-secondary">Pesanan ini sudah dibatalkan.</p>
@@ -37,7 +37,7 @@
     </div>
   <% end %>
 
-  <div class="form-card mb-4">
+  <div class="panel panel--tinted mb-4">
     <p>Transfer tepat sebesar <strong><%= rupiah(order.total) %></strong> ke rekening berikut:</p>
     <dl class="row mb-0">
       <dt class="col-sm-4">Bank</dt>
@@ -54,8 +54,8 @@
 
   </div>
 
-  <h3 class="h5">Kirim bukti transfer</h3>
-  <%= form_with model: Payment.new, url: order_payments_path(order), class: "form-card" do |form| %>
+  <h3 class="h6 mb-3">Kirim bukti transfer</h3>
+  <%= form_with model: Payment.new, url: order_payments_path(order) do |form| %>
     <div class="mb-3">
       <%= form.label :sender_name, "Nama pemilik rekening pengirim", class: "form-label" %>
       <%= form.text_field :sender_name, class: "form-control", required: true %>

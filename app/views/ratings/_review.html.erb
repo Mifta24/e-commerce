@@ -1,6 +1,6 @@
 <%# A single written review. Usage: render partial: "ratings/review", collection: reviews, as: :rating %>
-<article class="py-3 border-bottom">
-  <p class="small text-body-secondary mb-1">
+<article class="review-card">
+  <p class="who text-body-secondary mb-1">
     <strong><%= mask_name(rating.user.name) %></strong> ·
     <span class="text-warning"><%= star_rating(rating.stars) %></span> ·
     <%= rating.created_at.strftime("%d-%m-%Y") %>

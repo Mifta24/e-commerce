@@ -6,10 +6,10 @@
     <h1 class="section-title"><strong>Dasbor</strong></h1>
   </div>
   <%# ---------- Period selector ---------- %>
-  <div class="btn-group" role="group" aria-label="Periode">
+  <div class="d-flex gap-2" role="group" aria-label="Periode">
     <% Admin::DashboardController::PERIODS.each do |days| %>
       <%= link_to "#{days} hari", admin_root_path(days: days),
-            class: "btn btn-sm #{@days == days ? 'btn-ink' : 'btn-outline-secondary'}",
+            class: "btn btn-sm #{@days == days ? 'btn-ink' : 'btn-outline-ink'}",
             aria: { current: (@days == days ? "true" : nil) } %>
     <% end %>
   </div>
@@ -19,122 +19,123 @@
 <%# ---------- Summary figures ---------- %>
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Pendapatan (<%= @days %> hari)</div>
-      <div class="fs-4 fw-semibold"><%= rupiah(@revenue) %></div>
+    <div class="stat-card stat-card--lilac">
+      <div class="stat-card__label">Pendapatan (<%= @days %> hari)</div>
+      <div class="stat-card__value"><%= rupiah(@revenue) %></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="form-card h-100">
-      <div class="text-body-secondary small">Pesanan dibayar (<%= @days %> hari)</div>
-      <div class="fs-4 fw-semibold"><%= @order_count %></div>
+    <div class="stat-card stat-card--pink">
+      <div class="stat-card__label">Pesanan dibayar (<%= @days %> hari)</div>
+      <div class="stat-card__value"><%= @order_count %></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <%= link_to admin_orders_path(status: "verification"), class: "text-decoration-none text-reset" do %>
-      <div class="form-card h-100">
-        <div class="text-body-secondary small">Perlu diverifikasi</div>
-        <div class="fs-4 fw-semibold <%= 'text-danger' if @needs_verification > 0 %>"><%= @needs_verification %></div>
-      </div>
+    <%= link_to admin_orders_path(status: "verification"), class: "stat-card stat-card--yellow" do %>
+      <div class="stat-card__label">Perlu diverifikasi</div>
+      <div class="stat-card__value <%= 'stat-card__value--alert' if @needs_verification > 0 %>"><%= @needs_verification %></div>
     <% end %>
   </div>
   <div class="col-6 col-lg-3">
-    <%= link_to admin_orders_path(status: "paid"), class: "text-decoration-none text-reset" do %>
-      <div class="form-card h-100">
-        <div class="text-body-secondary small">Perlu dikirim</div>
-        <div class="fs-4 fw-semibold <%= 'text-danger' if @needs_shipping > 0 %>"><%= @needs_shipping %></div>
-      </div>
+    <%= link_to admin_orders_path(status: "paid"), class: "stat-card" do %>
+      <div class="stat-card__label">Perlu dikirim</div>
+      <div class="stat-card__value <%= 'stat-card__value--alert' if @needs_shipping > 0 %>"><%= @needs_shipping %></div>
     <% end %>
   </div>
 </div>
 
 <div class="row g-4 mb-4">
   <%# ---------- Daily sales chart ---------- %>
-<% highest = @chart.map { |day| day[:total] }.max %>
-<div class="form-card mb-4">
-  <h2 class="h5">Penjualan per hari</h2>
-  <% if highest.zero? %>
-    <p class="text-body-secondary mb-0">Belum ada penjualan dalam <%= @days %> hari terakhir.</p>
-  <% else %>
-    <div class="sales-chart" role="img"
-         aria-label="Grafik penjualan <%= @days %> hari terakhir, tertinggi <%= rupiah(highest) %> per hari">
-      <% @chart.each do |day| %>
-        <% height = day[:total].zero? ? 2 : [ day[:total] * 100.0 / highest, 3 ].max %>
-        <div class="sales-chart__bar <%= 'sales-chart__bar--empty' if day[:total].zero? %>"
-             style="height: <%= height.round(1) %>%;"
-             title="<%= day[:date].strftime('%d-%m-%Y') %>: <%= rupiah(day[:total]) %> (<%= day[:count] %> pesanan)"></div>
+  <% highest = @chart.map { |day| day[:total] }.max %>
+  <div class="col-12">
+    <div class="panel">
+      <h2 class="panel-title">Penjualan per hari</h2>
+      <% if highest.zero? %>
+        <p class="text-body-secondary mb-0">Belum ada penjualan dalam <%= @days %> hari terakhir.</p>
+      <% else %>
+        <div class="sales-chart" role="img"
+             aria-label="Grafik penjualan <%= @days %> hari terakhir, tertinggi <%= rupiah(highest) %> per hari">
+          <% @chart.each do |day| %>
+            <% height = day[:total].zero? ? 2 : [ day[:total] * 100.0 / highest, 3 ].max %>
+            <div class="sales-chart__bar <%= 'sales-chart__bar--empty' if day[:total].zero? %>"
+                 style="height: <%= height.round(1) %>%;"
+                 title="<%= day[:date].strftime('%d-%m-%Y') %>: <%= rupiah(day[:total]) %> (<%= day[:count] %> pesanan)"></div>
+          <% end %>
+        </div>
+        <div class="d-flex justify-content-between small text-body-secondary mt-2">
+          <span><%= @chart.first[:date].strftime("%d-%m-%Y") %></span>
+          <span><%= @chart.last[:date].strftime("%d-%m-%Y") %></span>
+        </div>
       <% end %>
     </div>
-    <div class="d-flex justify-content-between small text-body-secondary mt-2">
-      <span><%= @chart.first[:date].strftime("%d-%m-%Y") %></span>
-      <span><%= @chart.last[:date].strftime("%d-%m-%Y") %></span>
-    </div>
-  <% end %>
-</div>
-
+  </div>
 
   <%# ---------- Best-selling products ---------- %>
   <div class="col-12 col-lg-6">
-    <h2 class="h5">Produk terlaris (<%= @days %> hari)</h2>
-    <% if @best_sellers.empty? %>
-      <p class="text-body-secondary">Belum ada penjualan.</p>
-    <% else %>
-      <ol class="list-group list-group-numbered">
-        <% @best_sellers.each do |product| %>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <%= link_to product.name, product_path(product), class: "me-auto ms-2" %>
-            <span class="badge text-bg-secondary"><%= product.sold %> terjual</span>
-          </li>
-        <% end %>
-      </ol>
-    <% end %>
+    <div class="panel h-100">
+      <h2 class="panel-title">Produk terlaris (<%= @days %> hari)</h2>
+      <% if @best_sellers.empty? %>
+        <p class="text-body-secondary mb-0">Belum ada penjualan.</p>
+      <% else %>
+        <ol class="rank-list">
+          <% @best_sellers.each_with_index do |product, i| %>
+            <li>
+              <span class="rank-no"><%= i + 1 %></span>
+              <%= link_to product.name, product_path(product), class: "me-auto" %>
+              <span class="badge text-bg-secondary"><%= product.sold %> terjual</span>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    </div>
   </div>
 
   <%# ---------- Low stock ---------- %>
   <div class="col-12 col-lg-6">
-    <h2 class="h5">
-      Stok menipis
-      <% if @out_of_stock_count > 0 %><%= link_to "#{@out_of_stock_count} produk habis", admin_products_path(stock: "out"), class: "badge text-bg-danger ms-2 text-decoration-none" %><% end %>
-    </h2>
-    <% if @low_stock_count.empty? %>
-      <p class="text-body-secondary">Tidak ada produk dengan stok menipis.</p>
-    <% else %>
-      <ul class="list-group">
-        <% @low_stock_count.each do |product| %>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <%= product.name %>
-            <span>
+    <div class="panel h-100">
+      <h2 class="panel-title">
+        Stok menipis
+        <% if @out_of_stock_count > 0 %><%= link_to "#{@out_of_stock_count} produk habis", admin_products_path(stock: "out"), class: "badge text-bg-danger ms-2 text-decoration-none" %><% end %>
+      </h2>
+      <% if @low_stock_count.empty? %>
+        <p class="text-body-secondary mb-0">Tidak ada produk dengan stok menipis.</p>
+      <% else %>
+        <ul class="rank-list">
+          <% @low_stock_count.each do |product| %>
+            <li>
+              <span class="me-auto fw-medium"><%= product.name %></span>
               <span class="badge text-bg-warning">sisa <%= product.stock %></span>
-              <%= link_to "Ubah", edit_admin_product_path(product), class: "ms-2 small" %>
-
-            </span>
-          </li>
-        <% end %>
-      </ul>
-    <% end %>
+              <%= link_to "Ubah", edit_admin_product_path(product), class: "btn-text" %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </div>
   </div>
 </div>
 
 <%# ---------- Recent orders ---------- %>
-<h2 class="h5">Pesanan terbaru</h2>
+<h2 class="block-title">Pesanan terbaru</h2>
 <% if @recent_orders.empty? %>
   <p class="text-body-secondary">Belum ada pesanan.</p>
 <% else %>
-  <table class="table align-middle">
-    <thead>
-      <tr><th>No.</th><th>Pelanggan</th><th>Status</th><th>Total</th><th></th></tr>
-    </thead>
-    <tbody>
-      <% @recent_orders.each do |order| %>
-        <tr>
-          <td>#<%= order.id %></td>
-          <td><%= order.user.name %></td>
-          <td><%= order_status_badge(order) %></td>
-          <td><%= rupiah(order.total) %></td>
-          <td><%= link_to "Lihat", admin_order_path(order) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
+  <div class="table-card">
+    <table class="table align-middle">
+      <thead>
+        <tr><th>No.</th><th>Pelanggan</th><th>Status</th><th class="text-end">Total</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% @recent_orders.each do |order| %>
+          <tr>
+            <td>#<%= order.id %></td>
+            <td><%= order.user.name %></td>
+            <td><%= order_status_badge(order) %></td>
+            <td class="text-end"><%= rupiah(order.total) %></td>
+            <td class="text-end"><%= link_to "Lihat", admin_order_path(order) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
   <%= link_to "Semua pesanan →", admin_orders_path, class: "btn-text" %>
 <% end %>

@@ -1,10 +1,14 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, "Alamat | E Commerce" %>
 
-<%= render @address %>
+<p><%= link_to "← Alamat saya", addresses_path, class: "btn-text" %></p>
 
-<div>
-  <%= link_to "Edit this address", edit_address_path(@address) %> |
-  <%= link_to "Back to addresses", addresses_path %>
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Alamat pengiriman</p>
+    <h1 class="section-title"><strong><%= @address.recipient_name %></strong></h1>
+  </div>
+</div>
 
-  <%= button_to "Destroy this address", @address, method: :delete %>
+<div style="max-width: 28rem;">
+  <%= render @address %>
 </div>

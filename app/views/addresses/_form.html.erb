@@ -1,47 +1,35 @@
-<%= form_with(model: address) do |form| %>
-  <% if address.errors.any? %>
-    <div style="color: red">
-      <h2><%= pluralize(address.errors.count, "error") %> prohibited this address from being saved:</h2>
+<%= form_with(model: address, class: "form-card") do |form| %>
+  <%= render "shared/form_errors", record: address %>
 
-      <ul>
-        <% address.errors.each do |error| %>
-          <li><%= error.full_message %></li>
-        <% end %>
-      </ul>
+  <div class="row g-3">
+    <div class="col-12 col-md-6">
+      <%= form.label :recipient_name, "Nama penerima", class: "form-label" %>
+      <%= form.text_field :recipient_name, class: "form-control" %>
     </div>
-  <% end %>
-
-  <div>
-    <%= form.label :recipient_name, style: "display: block" %>
-    <%= form.text_field :recipient_name %>
+    <div class="col-12 col-md-6">
+      <%= form.label :phone, "Telepon", class: "form-label" %>
+      <%= form.text_field :phone, class: "form-control" %>
+    </div>
+    <div class="col-12">
+      <%= form.label :street, "Alamat lengkap", class: "form-label" %>
+      <%= form.textarea :street, rows: 3, class: "form-control" %>
+    </div>
+    <div class="col-12 col-md-4">
+      <%= form.label :city, "Kota", class: "form-label" %>
+      <%= form.text_field :city, class: "form-control" %>
+    </div>
+    <div class="col-12 col-md-5">
+      <%= form.label :province, "Provinsi", class: "form-label" %>
+      <%= form.text_field :province, class: "form-control" %>
+    </div>
+    <div class="col-12 col-md-3">
+      <%= form.label :postal_code, "Kode pos", class: "form-label" %>
+      <%= form.text_field :postal_code, class: "form-control" %>
+    </div>
   </div>
 
-  <div>
-    <%= form.label :phone, style: "display: block" %>
-    <%= form.text_field :phone %>
-  </div>
-
-  <div>
-    <%= form.label :street, style: "display: block" %>
-    <%= form.textarea :street %>
-  </div>
-
-  <div>
-    <%= form.label :city, style: "display: block" %>
-    <%= form.text_field :city %>
-  </div>
-
-  <div>
-    <%= form.label :province, style: "display: block" %>
-    <%= form.text_field :province %>
-  </div>
-
-  <div>
-    <%= form.label :postal_code, style: "display: block" %>
-    <%= form.text_field :postal_code %>
-  </div>
-
-  <div>
-    <%= form.submit %>
+  <div class="d-flex align-items-center gap-3 mt-4">
+    <%= form.submit "Simpan alamat", class: "btn btn-ink" %>
+    <%= link_to "Batal", addresses_path, class: "btn-text" %>
   </div>
 <% end %>

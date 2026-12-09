@@ -1,15 +1,33 @@
-<%= form_with model: @user, url: registration_path do |form| %>
-  <% if @user.errors.any? %>
-    <ul style="color:red">
-      <% @user.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
-    </ul>
+<% content_for :title, "Daftar | E Commerce" %>
+
+<div class="auth-wrap">
+  <p class="eyebrow mb-1">Akun baru</p>
+  <h1 class="auth-title">Buat <strong>akun</strong></h1>
+  <p class="auth-sub">Daftar untuk belanja, menyimpan favorit, dan melacak pesanan.</p>
+
+  <%= form_with model: @user, url: registration_path, class: "form-card" do |form| %>
+    <%= render "shared/form_errors", record: @user %>
+
+    <div class="mb-3">
+      <%= form.label :name, "Nama lengkap", class: "form-label" %>
+      <%= form.text_field :name, required: true, autofocus: true, placeholder: "Nama lengkap", class: "form-control" %>
+    </div>
+    <div class="mb-3">
+      <%= form.label :email_address, "Email", class: "form-label" %>
+      <%= form.email_field :email_address, required: true, autocomplete: "username", placeholder: "nama@email.com", class: "form-control" %>
+    </div>
+    <div class="mb-3">
+      <%= form.label :password, "Password", class: "form-label" %>
+      <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "Password", maxlength: 72, class: "form-control" %>
+    </div>
+    <div class="mb-4">
+      <%= form.label :password_confirmation, "Ulangi password", class: "form-label" %>
+      <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: "Ulangi password", maxlength: 72, class: "form-control" %>
+    </div>
+    <%= form.submit "Sign up", class: "btn btn-ink" %>
   <% end %>
 
-  <%= form.text_field :name, required: true, autofocus: true, placeholder: "Nama lengkap" %><br>
-  <%= form.email_field :email_address, required: true, autocomplete: "username", placeholder: "Email" %><br>
-  <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "Password", maxlength: 72 %><br>
-  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: "Ulangi password", maxlength: 72 %><br>
-  <%= form.submit "Sign up" %>
-<% end %>
-
-<%= link_to "Sudah punya akun? Sign in", new_session_path %>
+  <div class="auth-links">
+    <%= link_to "Sudah punya akun? Sign in", new_session_path %>
+  </div>
+</div>

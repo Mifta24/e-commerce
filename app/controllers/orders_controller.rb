@@ -11,7 +11,9 @@ class OrdersController < ApplicationController
     # the product of the order's first item
     @product = @order.order_items.first&.product
     @my_rating = current_user&.ratings&.find_by(product: @product)
-    @can_rate = current_user&.purchased?(@product) || false
+    # rating opens only once THIS order has been received; purchased? looks at all of the user's
+    # orders, so on its own it would open the form for a new order whose product was received earlier
+    @can_rate = (@order.completed? || @order.returned?) && current_user.purchased?(@product)
   end
 
   def new

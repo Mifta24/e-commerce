@@ -1,37 +1,18 @@
-<div id="<%= dom_id address %>">
+<div id="<%= dom_id address %>" class="address-card address-card--<%= address.id.to_i % 3 %>">
   <div>
-    <strong>UserName:</strong>
-    <%= address.user.name %>
+    <div class="name"><%= address.recipient_name %></div>
+    <div class="small mb-2"><i class="bi bi-telephone me-1"></i><%= address.phone %></div>
+    <p class="address-lines mb-0">
+      <%= address.street %><br>
+      <%= address.city %>, <%= address.province %> <%= address.postal_code %>
+    </p>
   </div>
 
-  <div>
-    <strong>Recipient name:</strong>
-    <%= address.recipient_name %>
-  </div>
-
-  <div>
-    <strong>Phone:</strong>
-    <%= address.phone %>
-  </div>
-
-  <div>
-    <strong>Street:</strong>
-    <%= address.street %>
-  </div>
-
-  <div>
-    <strong>City:</strong>
-    <%= address.city %>
-  </div>
-
-  <div>
-    <strong>Province:</strong>
-    <%= address.province %>
-  </div>
-
-  <div>
-    <strong>Postal code:</strong>
-    <%= address.postal_code %>
-  </div>
-
+  <% if local_assigns.fetch(:actions, true) %>
+    <div class="actions">
+      <%= link_to "Ubah", edit_address_path(address), class: "btn-soft" %>
+      <%= button_to "Hapus", address, method: :delete, class: "btn-soft btn-soft--danger",
+            form: { data: { turbo_confirm: "Hapus alamat ini?" } } %>
+    </div>
+  <% end %>
 </div>

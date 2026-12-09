@@ -5,7 +5,7 @@
   <%= link_to notifications_path, class: "btn position-relative", title: "Notifikasi", aria: { label: "Notifikasi" } do %>
     <i class="bi bi-bell"></i>
     <% if unread > 0 %>
-      <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"><%= unread %></span>
+      <span class="badge rounded-pill nav-badge position-absolute top-0 start-100 translate-middle"><%= unread %></span>
     <% end %>
   <% end %>
 </span>

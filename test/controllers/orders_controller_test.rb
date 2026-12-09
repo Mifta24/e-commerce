@@ -203,6 +203,26 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Diterima/, response.body)
   end
 
+  # ---- rating form on the order page: only once THIS order is completed ----
+
+  test "paid order page hides the rating form even if the same product was received in an earlier order" do
+    create_order(user: @user, product: @product, status: :completed)
+    paid_order = create_order(user: @user, product: @product, status: :paid)
+
+    get order_path(paid_order)
+
+    assert_response :success
+    assert_select "#rating", count: 0
+  end
+
+  test "completed order page shows the rating form" do
+    completed_order = create_order(user: @user, product: @product, status: :completed)
+
+    get order_path(completed_order)
+
+    assert_select "#rating form"
+  end
+
   # ---- return request submission on the order page (return stage 2) ----
 
   test "eligible order shows the Ajukan Pengembalian link" do

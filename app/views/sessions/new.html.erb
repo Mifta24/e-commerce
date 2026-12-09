@@ -1,11 +1,26 @@
-<%= tag.div(flash[:alert], style: "color:red") if flash[:alert] %>
-<%= tag.div(flash[:notice], style: "color:green") if flash[:notice] %>
+<% content_for :title, "Masuk | E Commerce" %>
 
-<%= form_with url: session_path do |form| %>
-  <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", placeholder: "Enter your email address", value: params[:email_address] %><br>
-  <%= form.password_field :password, required: true, autocomplete: "current-password", placeholder: "Enter your password", maxlength: 72 %><br>
-  <%= form.submit "Sign in" %>
-<% end %>
-<br>
-<%= link_to "Don't have an account? Sign up", new_registration_path %>
-<%= link_to "Forgot password?", new_password_path %>
+<div class="auth-wrap">
+  <p class="eyebrow mb-1">Selamat datang kembali</p>
+  <h1 class="auth-title">Masuk ke <strong>akunmu</strong></h1>
+  <p class="auth-sub">Lanjutkan belanja dan pantau pesananmu.</p>
+
+  <%= form_with url: session_path, class: "form-card" do |form| %>
+    <div class="mb-3">
+      <%= form.label :email_address, "Email", class: "form-label" %>
+      <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username",
+            placeholder: "nama@email.com", value: params[:email_address], class: "form-control" %>
+    </div>
+    <div class="mb-4">
+      <%= form.label :password, "Password", class: "form-label" %>
+      <%= form.password_field :password, required: true, autocomplete: "current-password",
+            placeholder: "Masukkan password", maxlength: 72, class: "form-control" %>
+    </div>
+    <%= form.submit "Sign in", class: "btn btn-ink" %>
+  <% end %>
+
+  <div class="auth-links">
+    <%= link_to "Belum punya akun? Daftar", new_registration_path %>
+    <%= link_to "Lupa password?", new_password_path %>
+  </div>
+</div>

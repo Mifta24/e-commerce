@@ -1,7 +1,7 @@
 <%# A single comment. reply: true means this is a reply (it cannot be replied to again) %>
 <% reply = local_assigns.fetch(:reply, false) %>
-<article class="<%= reply ? 'ms-4 mt-3' : 'py-3 border-bottom' %>">
-  <p class="small text-body-secondary mb-1">
+<article class="<%= reply ? 'ms-4 mt-3 ps-3 border-start' : 'review-card' %>">
+  <p class="who text-body-secondary mb-1">
     <strong><%= comment.user.name %></strong> · <%= comment.created_at.strftime("%d-%m-%Y %H:%M") %>
   </p>
 
