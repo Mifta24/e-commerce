@@ -72,7 +72,7 @@ class ReturnRequest < ApplicationRecord
   end
 
 
-  # shipped_back -> accepted: stock is restored once and the refund is created in a single transaction
+  # shipped_back -> accepted: stock is restored once, the refund is created, and the order becomes returned, in a single transaction
   def accept(admin_note:, internal_note: nil)
     return false unless inspection_note?(admin_note)
 
@@ -92,6 +92,7 @@ class ReturnRequest < ApplicationRecord
         end
 
         refund = Refund.request!(payment: payment, reason: "Retur disetujui")
+        order.returned!
         now = Time.current
         update!(status: :accepted, refund: refund, received_at: now, resolved_at: now,
                 admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)

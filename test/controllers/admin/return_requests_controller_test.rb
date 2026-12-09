@@ -156,7 +156,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Kondisi mulus", @return_request.internal_note
     assert_equal 4, @product.reload.stock
     assert_not_nil @return_request.refund
-    assert @order.reload.completed?
+    assert @order.reload.returned?
   end
 
   test "accepting a gateway payment schedules SubmitRefundJob" do

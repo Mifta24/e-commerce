@@ -3,6 +3,6 @@
   <%= button_to read_notification_path(notification), method: :patch, class: "btn btn-link text-start text-reset text-decoration-none p-0 w-100" do %>
     <% unless notification.read? %><i class="bi bi-circle-fill text-primary me-1 small"></i><% end %>
     <%= notification_text(notification) %>
-    <small class="text-muted d-block fw-normal"><%= time_ago_in_words(notification.created_at) %> lalu</small>
+    <small class="text-muted d-block fw-normal"><%= time_ago_in_words(notification.created_at, locale: :id) %> lalu</small>
   <% end %>
 </div>

@@ -1,0 +1,41 @@
+<%# Destination account of a manual refund: the customer fills it in, the admin transfers the money there.
+    Bank and holder are prefilled from the transfer proof, since most customers get the money back to the same account. %>
+<% payment = refund.payment %>
+
+<% if refund.account_number.present? %>
+  <p class="refund-account small mb-2">
+    <%= refund.succeeded? ? "Ditransfer ke" : "Dana akan ditransfer ke" %>
+    <strong><%= refund.account_bank %> <%= refund.account_number %></strong>
+    a.n. <%= refund.account_holder %>.
+  </p>
+<% end %>
+
+<% if refund.account_editable? %>
+  <% if refund.awaiting_account? %>
+    <div class="alert alert-warning small mb-2">
+      Pembayaranmu lewat transfer manual, jadi dana dikembalikan lewat transfer juga.
+      Isi rekening tujuan supaya admin bisa mentransfer.
+    </div>
+  <% else %>
+    <p class="small text-body-secondary mb-2">Rekening masih bisa diubah sebelum admin mentransfer.</p>
+  <% end %>
+
+  <%= form_with url: order_refund_account_path(order, refund), method: :patch, class: "form-card mb-3" do |form| %>
+    <div class="mb-3">
+      <%= form.label :account_bank, "Bank tujuan", class: "form-label" %>
+      <%= form.select :account_bank, Payment::BANKS, { selected: refund.account_bank || payment.sender_bank },
+            class: "form-select", required: true %>
+    </div>
+    <div class="mb-3">
+      <%= form.label :account_number, "Nomor rekening", class: "form-label" %>
+      <%= form.text_field :account_number, value: refund.account_number, class: "form-control",
+            inputmode: "numeric", autocomplete: "off", required: true %>
+    </div>
+    <div class="mb-3">
+      <%= form.label :account_holder, "Nama pemilik rekening", class: "form-label" %>
+      <%= form.text_field :account_holder, value: refund.account_holder || payment.sender_name,
+            class: "form-control", required: true %>
+    </div>
+    <%= form.submit refund.awaiting_account? ? "Simpan rekening" : "Ubah rekening", class: "btn btn-ink" %>
+  <% end %>
+<% end %>

@@ -68,6 +68,7 @@
       <%= rupiah(refund.amount) %>:
       <%= { "requested" => "sedang diproses", "succeeded" => "sudah dikembalikan", "failed" => "gagal, admin akan menanganinya" }.fetch(refund.status) %>
     </p>
+    <%= render "orders/refund_account", order: @order, refund: refund if refund.payment.manual? %>
   <% end %>
 <% end %>
 
@@ -84,7 +85,7 @@
         form: { data: { turbo_confirm: "Pastikan barang sudah kamu terima. Lanjutkan?" } } %>
 <% end %>
 
-<% if @order.completed? && @order.completed_at %>
+<% if @order.completed_at %>
   <p class="text-body-secondary mt-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
 <% end %>
 

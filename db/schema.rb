@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_013239) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_090200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -112,6 +112,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_013239) do
     t.string "return_url"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "fail_refunds", default: false, null: false
     t.index ["external_id"], name: "index_fake_gateway_charges_on_external_id", unique: true
   end
 
@@ -246,6 +247,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_013239) do
     t.datetime "processed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "account_bank"
+    t.string "account_number"
+    t.string "account_holder"
     t.index ["external_id"], name: "index_refunds_on_external_id", unique: true, where: "(external_id IS NOT NULL)"
     t.index ["order_id"], name: "index_refunds_on_order_id"
     t.index ["payment_id"], name: "index_refunds_on_payment_id"

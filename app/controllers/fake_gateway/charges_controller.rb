@@ -54,6 +54,19 @@ class FakeGateway::ChargesController < ApplicationController
     end
   end
 
+  # Test switch: decides whether the refunds the store asks for later succeed or fail.
+  # Only the next refunds are affected; a refund already answered keeps its answer.
+  def refund_outcome
+    case params[:refund_outcome]
+    when "succeeded", "failed"
+      @charge.update!(fail_refunds: params[:refund_outcome] == "failed")
+      redirect_to fake_gateway_charge_path(@charge.external_id),
+                  notice: "Refund berikutnya untuk tagihan ini akan #{@charge.fail_refunds? ? 'gagal' : 'berhasil'}."
+    else
+      redirect_to fake_gateway_charge_path(@charge.external_id), alert: "Hasil refund tidak dikenal."
+    end
+  end
+
   private
 
   def set_charge

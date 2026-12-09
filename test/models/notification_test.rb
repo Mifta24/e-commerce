@@ -41,6 +41,7 @@ class NotificationTest < ActiveSupport::TestCase
     expected = %w[order_created order_shipped payment_confirmed payment_rejected payment_submitted
                   return_submitted return_approved return_rejected return_accepted
                   return_item_rejected return_not_received refund_succeeded
+                  refund_account_needed refund_account_submitted
                   unpaid_reminder order_auto_canceled]
 
     assert_equal expected.sort, Notification::KINDS.map(&:to_s).sort
@@ -156,6 +157,16 @@ class NotificationTest < ActiveSupport::TestCase
     refund = create_refund(order)
 
     assert_equal [ @customer ], Notification.recipients_for(:refund_succeeded, refund)
+  end
+
+  # Manual refunds: the customer is asked for an account; the admins hear when it is filled in.
+  test "refund_account_needed goes to the customer, refund_account_submitted goes to admins" do
+    order = create_completed_order(user: @customer, product: @product)
+    refund = create_refund(order)
+
+    assert_equal [ @customer ], Notification.recipients_for(:refund_account_needed, refund)
+    assert_equal [ @admin_a, @admin_b ].sort_by(&:id),
+                 Notification.recipients_for(:refund_account_submitted, refund).sort_by(&:id)
   end
 
   # recipients_for accepts the kind as a Symbol or a String: the job receives a String

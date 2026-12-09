@@ -22,7 +22,7 @@ class NotificationsHelperTest < ActionView::TestCase
     case kind
     when "order_created", "order_shipped", "unpaid_reminder", "order_auto_canceled" then @order
     when "payment_submitted", "payment_confirmed", "payment_rejected" then @payment
-    when "refund_succeeded" then @refund
+    when "refund_succeeded", "refund_account_needed", "refund_account_submitted" then @refund
     else @return_request
     end
   end
@@ -61,14 +61,14 @@ class NotificationsHelperTest < ActionView::TestCase
   test "customer kinds open the customer's order page" do
     %w[order_created order_shipped payment_confirmed payment_rejected
        return_approved return_rejected return_accepted return_item_rejected return_not_received
-       refund_succeeded unpaid_reminder order_auto_canceled].each do |kind|
+       refund_succeeded refund_account_needed unpaid_reminder order_auto_canceled].each do |kind|
       assert_equal order_path(@order), notification_target_path(build(kind)), "wrong target for #{kind}"
     end
   end
 
   # Admin notifications open the admin page of the order, where the admin can act on it.
   test "admin kinds open the admin order page" do
-    %w[payment_submitted return_submitted].each do |kind|
+    %w[payment_submitted return_submitted refund_account_submitted].each do |kind|
       assert_equal admin_order_path(@order), notification_target_path(build(kind, user: @admin)), "wrong target for #{kind}"
     end
   end

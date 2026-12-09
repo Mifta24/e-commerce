@@ -25,6 +25,10 @@ Rails.application.routes.draw do
     resources :payments, only: :create
     resource :online_payment, only: :create
     resource :invoice, only: :show
+    # PATCH /orders/:order_id/refunds/:refund_id/account: the customer says where a manual refund goes
+    resources :refunds, only: [] do
+      resource :account, only: :update, controller: "refund_accounts"
+    end
   end
   resource :profile, only: %i[show edit update]
 
@@ -62,7 +66,10 @@ Rails.application.routes.draw do
   if Rails.configuration.x.gateway.provider == :fake && !Rails.env.production?
     namespace :fake_gateway do
       resources :charges, only: %i[show update], param: :external_id do
-        member { post :resend } # send a callback again (duplicate / out-of-order testing)
+        member do
+          post :resend          # send a callback again (duplicate / out-of-order testing)
+          patch :refund_outcome # choose whether later refunds of this charge succeed or fail
+        end
       end
     end
   end

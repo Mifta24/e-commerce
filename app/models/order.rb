@@ -5,7 +5,8 @@ class Order < ApplicationRecord
   has_many :refunds, through: :payments
   has_many :return_requests, dependent: :restrict_with_error
 
-  enum :status, { pending: 0, paid: 1, shipped: 2, completed: 3, canceled: 4 }
+  # returned: the customer sent the item back and the admin accepted it (ReturnRequest#accept); the money goes back via a refund.
+  enum :status, { pending: 0, paid: 1, shipped: 2, completed: 3, canceled: 4, returned: 5 }
   # List of available couriers. It limits which couriers can be chosen when shipping an order,
   # and keeping it in a constant makes it easy to manage and update across the app.
   COURIERS = [ "JNE", "J&T Express", "SiCepat", "AnterAja", "Pos Indonesia", "Ninja Xpress" ].freeze

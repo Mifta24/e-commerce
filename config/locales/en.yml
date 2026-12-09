@@ -34,3 +34,7 @@ en:
       message:
         body: "Pesan"
         photo: "Foto"
+      refund:
+        account_bank: "Bank tujuan"
+        account_number: "Nomor rekening"
+        account_holder: "Nama pemilik rekening"

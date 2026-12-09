@@ -5,7 +5,8 @@ module OrdersHelper
     "paid"      => { label: "Pembayaran Sukses",             color: "info" },
     "shipped"   => { label: "Dikirim",             color: "primary" },
     "completed" => { label: "Selesai",             color: "success" },
-    "canceled"  => { label: "Dibatalkan",          color: "secondary" }
+    "canceled"  => { label: "Dibatalkan",          color: "secondary" },
+    "returned"  => { label: "Dikembalikan",        color: "dark" }
   }.freeze
 
   PAYMENT_STATUS = {

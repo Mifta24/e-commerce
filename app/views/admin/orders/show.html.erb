@@ -159,8 +159,18 @@
       <span class="badge text-bg-secondary"><%= refund.status %></span>
       <p class="mb-2"><%= refund.reason %><%= " | #{refund.note}" if refund.note.present? %></p>
 
-      <% if refund.requested? && refund.payment.manual? %>
+      <% if refund.payment.manual? && refund.account_number.present? %>
+        <p class="refund-account mb-2">
+          Rekening tujuan: <strong><%= refund.account_bank %> <%= refund.account_number %></strong> a.n. <%= refund.account_holder %>
+        </p>
+      <% end %>
+
+      <% if refund.awaiting_account? %>
+        <p class="text-body-secondary mb-0">Menunggu pelanggan mengisi rekening tujuan refund.</p>
+      <% elsif refund.requested? && refund.payment.manual? %>
+        <%# account_number = the account the admin is looking at; complete refuses if the customer changed it meanwhile %>
         <%= form_with url: complete_admin_refund_path(refund), method: :patch, class: "d-flex gap-2" do |form| %>
+          <%= hidden_field_tag :account_number, refund.account_number %>
           <%= form.text_field :note, class: "form-control", required: true, placeholder: "Catatan transfer balik" %>
           <%= form.submit "Tandai refund selesai", class: "btn btn-ink" %>
         <% end %>

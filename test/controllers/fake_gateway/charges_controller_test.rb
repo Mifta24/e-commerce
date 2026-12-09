@@ -119,4 +119,44 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to fake_gateway_charge_path(@charge.external_id)
     assert flash[:alert].present?
   end
+
+  # ---- refund simulation ----
+
+  test "a new charge lets refunds succeed" do
+    assert_not @charge.fail_refunds?
+  end
+
+  test "paid charge page offers the refund simulation; unpaid page does not" do
+    get fake_gateway_charge_path(@charge.external_id)
+    assert_select "button", text: /Refund gagal/, count: 0
+
+    @charge.pay!
+    get fake_gateway_charge_path(@charge.external_id)
+    assert_select ".gw-tools", text: /Refund berikutnya: berhasil/
+    assert_select "button", text: /Refund gagal/
+    assert_select "button", text: /Refund berhasil/
+  end
+
+  test "refund_outcome failed makes later refunds fail, and succeeded switches back" do
+    @charge.pay!
+
+    patch refund_outcome_fake_gateway_charge_path(@charge.external_id), params: { refund_outcome: "failed" }
+    assert @charge.reload.fail_refunds?
+    assert_redirected_to fake_gateway_charge_path(@charge.external_id)
+    follow_redirect!
+    assert_select ".gw-tools", text: /Refund berikutnya: gagal/
+
+    patch refund_outcome_fake_gateway_charge_path(@charge.external_id), params: { refund_outcome: "succeeded" }
+    assert_not @charge.reload.fail_refunds?
+  end
+
+  test "unknown refund_outcome changes nothing" do
+    @charge.pay!
+
+    patch refund_outcome_fake_gateway_charge_path(@charge.external_id), params: { refund_outcome: "explode" }
+
+    assert_not @charge.reload.fail_refunds?
+    assert_redirected_to fake_gateway_charge_path(@charge.external_id)
+    assert flash[:alert].present?
+  end
 end

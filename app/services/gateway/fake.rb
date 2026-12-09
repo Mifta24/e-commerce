@@ -10,19 +10,21 @@ class Gateway::Fake
   end
 
   # Cancels a charge that has not been paid. Paid or unknown charges are left alone.
-def cancel_charge(payment)
-  FakeGateway::Charge.find_by(external_id: payment.external_id)&.cancel!
-  nil
-end
+  def cancel_charge(payment)
+    FakeGateway::Charge.find_by(external_id: payment.external_id)&.cancel!
+    nil
+  end
 
-# Returns a refund to the customer. Only possible for charges that have been paid. Unpaid or unknown charges are left alone.
-def refund(refund)
-  charge = FakeGateway::Charge.find_by(external_id: refund.payment.external_id)
-  raise Gateway::Error, "charge not found or not paid" unless charge&.paid?
+  # Returns a refund to the customer. Only possible for charges that have been paid; unpaid or unknown charges raise.
+  # The answer (refund.succeeded / refund.failed) follows the charge's test switch, set on the gateway page.
+  def refund(refund)
+    charge = FakeGateway::Charge.find_by(external_id: refund.payment.external_id)
+    raise Gateway::Error, "charge not found or not paid" unless charge&.paid?
 
-  FakeGateway::DeliverWebhookJob.perform_later(charge.id, "refund.succeeded", refund.external_id)
-  nil
-end
+    type = charge.fail_refunds? ? "refund.failed" : "refund.succeeded"
+    FakeGateway::DeliverWebhookJob.perform_later(charge.id, type, refund.external_id)
+    nil
+  end
 
   # Order matters: the signature is checked FIRST. The body is not touched until it is proven genuine.
   def parse_webhook(raw_body, headers)

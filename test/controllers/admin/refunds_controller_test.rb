@@ -12,11 +12,12 @@ class Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
                                        external_id: "ch_abc", paid_at: Time.current)
     @payment.update_columns(channel: Payment.channels[:manual]) # manual transfer: the admin handles the refund outside the app
     @refund  = Refund.request!(payment: @payment, reason: "Pesanan dibatalkan")
+    @refund.submit_account(bank: "BCA", number: "0123456789", holder: "Budi Santoso") # the customer said where the money goes
     sign_in_as @admin
   end
 
   test "admin marks a manual refund as complete with a note" do
-    patch complete_admin_refund_path(@refund), params: { note: "Transfer balik BCA 1 Des" }
+    patch complete_admin_refund_path(@refund), params: { note: "Transfer balik BCA 1 Des", account_number: "0123456789" }
 
     assert_redirected_to admin_order_path(@order)
     assert @refund.reload.succeeded?
@@ -71,5 +72,45 @@ class Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to root_path
     assert @refund.reload.requested?
+  end
+
+  # ---- destination account ----
+
+  test "a manual refund cannot be completed before the customer fills in the account" do
+    @refund.update_columns(account_bank: nil, account_number: nil, account_holder: nil)
+
+    patch complete_admin_refund_path(@refund), params: { note: "Transfer balik", account_number: "" }
+
+    assert_redirected_to admin_order_path(@order)
+    assert_equal "Pelanggan belum mengisi rekening tujuan refund.", flash[:alert]
+    assert @refund.reload.requested?
+  end
+
+  # The admin transferred to the account shown on the page; if the customer changed it meanwhile, stop.
+  test "completing is refused when the account changed after the admin opened the page" do
+    @refund.submit_account(bank: "BRI", number: "9876543210", holder: "Budi Santoso")
+
+    patch complete_admin_refund_path(@refund), params: { note: "Transfer balik", account_number: "0123456789" }
+
+    assert_match(/diubah pelanggan/, flash[:alert])
+    assert @refund.reload.requested?
+  end
+
+  test "the order page shows the account and the complete form, carrying the account number shown" do
+    get admin_order_path(@order)
+
+    assert_select ".refund-account", text: /BCA.*0123456789.*Budi Santoso/m
+    assert_select "form[action=?]", complete_admin_refund_path(@refund) do
+      assert_select "input[type=hidden][name=account_number][value=?]", "0123456789"
+    end
+  end
+
+  test "the order page says it waits for the account and hides the complete form" do
+    @refund.update_columns(account_bank: nil, account_number: nil, account_holder: nil)
+
+    get admin_order_path(@order)
+
+    assert_select "body", text: /Menunggu pelanggan mengisi rekening tujuan refund/
+    assert_select "form[action=?]", complete_admin_refund_path(@refund), count: 0
   end
 end

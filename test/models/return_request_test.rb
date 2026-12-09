@@ -633,12 +633,23 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert return_request.reload.refund.requested?
   end
 
-  test "accept does not change the order status" do
+  test "accept marks the order as returned and keeps completed_at" do
     return_request = create_shipped_back
+    completed_at = @order.reload.completed_at
 
     return_request.accept(admin_note: "Barang layak")
 
-    assert @order.reload.completed?
+    assert @order.reload.returned?
+    assert_equal completed_at, @order.completed_at
+  end
+
+  %i[reject_item mark_not_received].each do |decision|
+    test "#{decision} leaves the order completed" do
+      return_request = create_shipped_back
+
+      assert return_request.public_send(decision, admin_note: "Catatan"), return_request.errors.full_messages.to_sentence
+      assert @order.reload.completed?
+    end
   end
 
   test "accept twice: stock increases once and there is only one refund" do
@@ -682,6 +693,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_includes return_request.errors[:base], "Pesanan ini tidak punya pembayaran yang lunas."
     assert_equal [ 3, 5 ], stock
     assert return_request.reload.shipped_back?
+    assert @order.reload.completed?
     assert_nil return_request.refund_id
     assert_nil return_request.resolved_at
   end
@@ -697,6 +709,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
 
     assert_equal [ 3, 5 ], stock, "stock must return to what it was"
     assert return_request.reload.shipped_back?
+    assert @order.reload.completed?, "the order status must roll back too"
   end
 
   test "accept when an active refund already exists does not create a second refund" do

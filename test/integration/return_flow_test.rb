@@ -68,7 +68,7 @@ class ReturnFlowTest < ActionDispatch::IntegrationTest
     assert_equal 10_000, refund.amount
     assert_equal refund, return_request.refund
     assert_enqueued_with(job: SubmitRefundJob, args: [ refund.id ])
-    assert @order.reload.completed?, "the order status does not change"
+    assert @order.reload.returned?, "an accepted return marks the order as returned"
 
     assert_not_includes Order.sold, @order, "a refunded order is no longer a sale"
     get admin_root_path
@@ -78,6 +78,7 @@ class ReturnFlowTest < ActionDispatch::IntegrationTest
 
     switch_to @customer
     get order_path(@order)
+    assert_select ".badge", text: "Dikembalikan"
     assert_match(/Barang diterima\. Dana dikembalikan lewat refund\./, response.body)
     assert_match(/Pengembalian dana/, response.body)
     assert_no_match(/RAHASIA-ALUR/, response.body)

@@ -26,9 +26,9 @@ class User < ApplicationRecord
 
   sold_statuses = Order.statuses.values_at(*Order::SOLD_STATUSES).join(",")
   active_refund_statuses = Refund.statuses.values_at(*Order::ACTIVE_REFUND_STATUSES).join(",")
-  # true if the user has a completed order containing this product
+  # true if the user received this product: a completed order, or one returned afterwards (they may still rate it)
   def purchased?(product)
-    orders.completed.joins(:order_items).exists?(order_items: { product_id: product.id })
+    orders.where(status: %i[completed returned]).joins(:order_items).exists?(order_items: { product_id: product.id })
   end
 
   # search by customer name or email

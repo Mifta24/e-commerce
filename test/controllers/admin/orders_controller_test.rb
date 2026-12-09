@@ -52,8 +52,9 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     Refund.request!(payment: payment, reason: "Pesanan dibatalkan").tap { |r| r.update!(status: status) }
   end
 
-  test "admin sees the order's refund and the mark-complete button for a pending manual refund" do
+  test "admin sees the order's refund and the mark-complete button for a pending manual refund with an account" do
     refund = prepare_refund(channel: :manual)
+    refund.submit_account(bank: "BCA", number: "0123456789", holder: "Budi")
 
     get admin_order_path(@order)
 

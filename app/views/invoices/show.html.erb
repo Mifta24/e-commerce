@@ -29,6 +29,8 @@
 
   <% if @order.canceled? %>
     <div class="alert alert-secondary">Pesanan ini sudah dibatalkan<%= "; dana dikembalikan atau sedang diproses." if @order.refunds.any? %></div>
+  <% elsif @order.returned? %>
+    <div class="alert alert-secondary">Barang pesanan ini sudah diretur; dana dikembalikan atau sedang diproses.</div>
   <% end %>
 
   <div class="mb-4">

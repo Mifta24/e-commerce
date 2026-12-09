@@ -160,6 +160,54 @@ class NotificationTriggersTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # === refund_account_needed / refund_account_submitted: a manual refund needs the customer's account ==
+
+  def manual_paid_order
+    order = create_completed_order(user: @user, product: @product)
+    order.payments.confirmed.sole.update_columns(channel: Payment.channels[:manual], sender_name: "Budi", sender_bank: "BCA")
+    order
+  end
+
+  test "a new manual refund asks the customer for an account (refund_account_needed)" do
+    payment = manual_paid_order.payments.confirmed.sole
+
+    assert_enqueued_jobs 1, only: NotificationJob do
+      Refund.request!(payment: payment, reason: "Pesanan dibatalkan")
+    end
+    assert_enqueued_with(job: NotificationJob, args: [ "refund_account_needed", payment.refunds.sole ])
+  end
+
+  test "a gateway refund, or asking for the same refund again, does not ask for an account" do
+    payment = create_completed_order(user: @user, product: @product).payments.confirmed.sole
+    assert_no_notification_enqueued { Refund.request!(payment: payment, reason: "x") }
+
+    manual_payment = manual_paid_order.payments.confirmed.sole
+    Refund.request!(payment: manual_payment, reason: "x")
+    assert_no_notification_enqueued { Refund.request!(payment: manual_payment, reason: "x") }
+  end
+
+  test "the customer filling in the account notifies the admins (refund_account_submitted)" do
+    order  = manual_paid_order
+    refund = create_refund(order)
+    sign_in_as @user
+
+    assert_notification_enqueued("refund_account_submitted", refund) do
+      patch order_refund_account_path(order, refund),
+            params: { account_bank: "BCA", account_number: "0123456789", account_holder: "Budi" }
+    end
+  end
+
+  test "an invalid account notifies nobody" do
+    order  = manual_paid_order
+    refund = create_refund(order)
+    sign_in_as @user
+
+    assert_no_notification_enqueued do
+      patch order_refund_account_path(order, refund),
+            params: { account_bank: "BCA", account_number: "12", account_holder: "Budi" }
+    end
+  end
+
   # === refund_succeeded: two different places can finish a refund ================================
 
   # 1) Manual transfer: the admin transfers the money back and clicks "complete" (Admin::RefundsController).

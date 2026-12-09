@@ -28,3 +28,5 @@ Terminal 1: bundle exec sidekiq -C config/sidekiq.yml
 <!-- server -->
 Terminal 2: bin/rails server
 <!-- bin/rails runner 'FakeGateway::DeliverWebhookJob.perform_now(1, "payment.paid")' -->
+
+<!-- Implement seo -->

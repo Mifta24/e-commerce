@@ -95,6 +95,17 @@ class Gateway::FakeTest < ActiveSupport::TestCase
     end
   end
 
+  test "refund requests a refund.failed callback when the charge is set to fail refunds" do
+    charge.pay!
+    charge.update!(fail_refunds: true)
+    payment = Payment.new(external_id: charge.external_id, amount: 10_000)
+    refund  = Refund.new(payment: payment, amount: 10_000, external_id: "rf_abc")
+
+    assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ charge.id, "refund.failed", "rf_abc" ]) do
+      @gateway.refund(refund)
+    end
+  end
+
   test "refund for an unpaid charge is rejected with Gateway::Error" do
     payment = Payment.new(external_id: charge.external_id, amount: 10_000)
     refund  = Refund.new(payment: payment, amount: 10_000, external_id: "rf_abc")

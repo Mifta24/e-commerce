@@ -66,4 +66,19 @@ class UserTest < ActiveSupport::TestCase
     assert_equal 10_000, User.with_stats.find(other_user.id).total_spent
     assert_includes Order.sold, other_order
   end
+
+  test "purchased? is true for completed and returned orders, false otherwise" do
+    user    = User.create!(name: "Rina", email_address: "rina@example.com", password: "password")
+    product = Product.create!(name: "Produk R", price: 10_000, stock: 3)
+
+    order = create_order(user: user, product: product, status: :shipped)
+    assert_not user.purchased?(product)
+
+    order.update_columns(status: Order.statuses[:completed])
+    assert user.purchased?(product)
+
+    # a returned item was still bought and received, so the customer may still rate it
+    order.update_columns(status: Order.statuses[:returned])
+    assert user.purchased?(product)
+  end
 end

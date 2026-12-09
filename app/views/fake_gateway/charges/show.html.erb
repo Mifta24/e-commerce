@@ -110,6 +110,21 @@
       </div>
       <p class="gw-detail-hint">Toko harus tetap benar walau callback datang dua kali atau tidak berurutan.</p>
     <% end %>
+
+    <%# Test tool: decide how the gateway answers the store's next refund request for this charge. %>
+    <% if @charge.paid? %>
+      <div class="gw-tools">
+        <p class="gw-section">Uji coba: simulasi refund</p>
+        <p>Refund berikutnya: <strong><%= @charge.fail_refunds? ? "gagal" : "berhasil" %></strong></p>
+        <div class="gw-tool-buttons">
+          <%= button_to "Refund berhasil", refund_outcome_fake_gateway_charge_path(@charge.external_id), method: :patch,
+                params: { refund_outcome: "succeeded" }, class: "gw-tool gw-tool--ok" %>
+          <%= button_to "Refund gagal", refund_outcome_fake_gateway_charge_path(@charge.external_id), method: :patch,
+                params: { refund_outcome: "failed" }, class: "gw-tool gw-tool--bad" %>
+        </div>
+        <p class="gw-detail-hint">Atur sebelum admin membatalkan pesanan atau menerima retur. Refund gagal bisa diulang admin dari halaman pesanan.</p>
+      </div>
+    <% end %>
   <% end %>
 
   <% if @charge.return_url.present? %>
