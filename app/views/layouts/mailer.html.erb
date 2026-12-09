@@ -1,13 +1,38 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <style>
-      /* Email styles need to be inline */
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
   </head>
 
-  <body>
-    <%= yield %>
+  <%# Emails are laid out with tables and inline styles: that is what Gmail/Outlook render reliably.
+      Grey page -> white 600px card -> blue header, content (yield), grey footer. %>
+  <body style="margin:0;padding:0;background:<%= MailerHelper::COLORS[:soft] %>;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:<%= MailerHelper::COLORS[:soft] %>;">
+      <tr>
+        <td align="center" style="padding:24px 12px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                 style="max-width:600px;background:#ffffff;border:1px solid <%= MailerHelper::COLORS[:border] %>;border-radius:8px;
+                        font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:<%= MailerHelper::COLORS[:text] %>;">
+            <tr>
+              <td style="background:<%= MailerHelper::COLORS[:brand] %>;padding:18px 28px;border-radius:8px 8px 0 0;">
+                <%= link_to "E Commerce", root_url, style: "color:#ffffff;font-size:20px;font-weight:bold;text-decoration:none;" %>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <%= yield %>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 28px;border-top:1px solid <%= MailerHelper::COLORS[:border] %>;font-size:12px;color:<%= MailerHelper::COLORS[:muted] %>;">
+                Email ini dikirim otomatis, mohon tidak membalas email ini.<br>
+                &copy; <%= Date.current.year %> E Commerce
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

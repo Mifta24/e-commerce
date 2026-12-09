@@ -92,4 +92,56 @@ class OrderMailerTest < ActionMailer::TestCase
     assert_not_includes html, "<script>alert(1)</script>"
     assert_includes html, "&lt;script&gt;"
   end
+
+  # --- Email layout and content -------------------------------------------------------------
+
+  # Every email built from an order, so one test can check them all the same way.
+  def all_order_emails
+    payment = create_payment(status: :rejected, note: "Nominal tidak sesuai")
+    @order.update!(courier: "JNE", tracking_number: "JNE123")
+    {
+      order_created:       OrderMailer.order_created(@order),
+      payment_confirmed:   OrderMailer.payment_confirmed(payment),
+      payment_rejected:    OrderMailer.payment_rejected(payment),
+      order_shipped:       OrderMailer.order_shipped(@order),
+      unpaid_reminder:     OrderMailer.unpaid_reminder(@order),
+      order_auto_canceled: OrderMailer.order_auto_canceled(@order)
+    }
+  end
+
+  # The customer should see WHAT they bought, not only an invoice number.
+  test "every order email lists the bought products in both versions" do
+    all_order_emails.each do |kind, email|
+      assert_includes email.html_part.body.to_s, "Produk A", "#{kind}: html has no product list"
+      assert_includes email.text_part.body.to_s, "Produk A x1", "#{kind}: text has no product list"
+    end
+  end
+
+  # One click from the email to the order page (except the canceled one, which links to the shop).
+  test "order emails link to the order page in both versions" do
+    order_url = "http://example.com/orders/#{@order.id}"
+
+    all_order_emails.except(:order_auto_canceled).each do |kind, email|
+      assert_includes email.html_part.body.to_s, %(href="#{order_url}"), "#{kind}: html has no order button"
+      assert_includes email.text_part.body.to_s, order_url, "#{kind}: text has no order link"
+    end
+  end
+
+  # Customers read Indonesian: the deadline must say "Desember", not "December".
+  test "deadline dates are written in Indonesian" do
+    @order.update!(created_at: Time.zone.local(2026, 12, 9, 10, 0))
+
+    text = OrderMailer.unpaid_reminder(@order).text_part.body.to_s
+
+    assert_includes text, "Desember 2026"
+    assert_not_includes text, "December"
+  end
+
+  # The html layout carries the store name, so every email is recognizably from the shop.
+  test "emails use the shared layout and a named sender" do
+    email = OrderMailer.order_created(@order)
+
+    assert_includes email.html_part.body.to_s, "E Commerce"
+    assert_equal "E Commerce", email[:from].display_names.first
+  end
 end

@@ -1,6 +1,11 @@
-<p>Halo <%= @order.recipient_name %>,</p>
-<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> belum dibayar.</p>
-<p>Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
-<p>Segera selesaikan pembayaran sebelum <strong><%= l(@order.payment_deadline, format: :long) %></strong>.
-   Setelah batas waktu itu, pesanan akan dibatalkan otomatis.</p>
-<p>Abaikan email ini jika Anda sudah membayar.</p>
+<p><%= email_badge "Menunggu pembayaran", tone: :warning %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Pesanan <strong><%= @order.invoice_number %></strong> belum dibayar. Jangan sampai terlewat!</p>
+
+<%= render "order_mailer/info_box", accent: :warning, rows: { "Bayar sebelum" => email_date(@order.payment_deadline) } %>
+<p>Setelah batas waktu itu, pesanan akan dibatalkan otomatis.</p>
+
+<%= render "order_mailer/items", order: @order %>
+
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Bayar sekarang", order_url(@order) %></p>
+<p style="font-size:13px;color:<%= MailerHelper::COLORS[:muted] %>;">Abaikan email ini jika Anda sudah membayar.</p>

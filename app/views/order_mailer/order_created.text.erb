@@ -1,7 +1,10 @@
 Halo <%= @order.recipient_name %>,
 
-Pesanan Anda <%= @order.invoice_number %> sudah kami terima.
-Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %>
+Terima kasih! Pesanan <%= @order.invoice_number %> sudah kami terima.
 
-Silakan lakukan pembayaran dan unggah bukti transfer sebelum
-<%= l(@order.payment_deadline, format: :long) %>.
+<%= render "order_mailer/items", order: @order %>
+
+Bayar sebelum: <%= email_date(@order.payment_deadline) %>
+Selesaikan pembayaran sebelum batas waktu di atas agar pesanan tidak dibatalkan otomatis.
+
+Bayar sekarang: <%= order_url(@order) %>

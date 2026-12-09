@@ -1,5 +1,12 @@
-<p>Halo <%= @payment.order.recipient_name %>,</p>
-<p>Pembayaran untuk pesanan Anda <strong><%= @payment.order.invoice_number %></strong> tidak dapat kami proses.</p>
-<p>Alasan penolakan: <%= @payment.note %></p>
-<p>Total: <%= number_to_currency(@payment.order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
-<p>Terima kasih telah berbelanja di toko kami.</p>
+<p><%= email_badge "Pembayaran ditolak", tone: :danger %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Maaf, pembayaran untuk pesanan <strong><%= @order.invoice_number %></strong> tidak dapat kami proses.</p>
+
+<%= render "order_mailer/info_box", accent: :danger, rows: { "Alasan" => @payment.note.presence || "-" } %>
+
+<p>Silakan periksa kembali lalu kirim ulang pembayaran Anda sebelum
+   <strong><%= email_date(@order.payment_deadline) %></strong>.</p>
+
+<%= render "order_mailer/items", order: @order %>
+
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Kirim ulang pembayaran", order_url(@order) %></p>

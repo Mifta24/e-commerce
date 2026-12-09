@@ -1,6 +1,10 @@
-<p>
-  You can reset your password on
-  <%= link_to "this password reset page", edit_password_url(@user.password_reset_token) %>.
+<p><%= email_badge "Atur ulang kata sandi" %></p>
+<p>Halo,</p>
+<p>Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda. Klik tombol di bawah untuk membuat kata sandi baru.</p>
 
-  This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.
+<p style="text-align:center;margin:28px 0;"><%= email_button "Atur ulang kata sandi", edit_password_url(@user.password_reset_token) %></p>
+
+<p style="font-size:13px;color:<%= MailerHelper::COLORS[:muted] %>;">
+  Tautan ini berlaku selama <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in, locale: :id) %>.
+  Jika Anda tidak meminta ini, abaikan saja email ini; kata sandi Anda tidak akan berubah.
 </p>

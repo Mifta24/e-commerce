@@ -1,6 +1,8 @@
 Halo <%= @order.recipient_name %>,
 
-Pesanan Anda <%= @order.invoice_number %> dibatalkan otomatis karena pembayaran
-tidak kami terima sampai batas waktu (<%= l(@order.payment_deadline, format: :long) %>).
+Pesanan <%= @order.invoice_number %> dibatalkan otomatis karena pembayaran
+tidak kami terima sampai batas waktu (<%= email_date(@order.payment_deadline) %>).
 
-Jika masih ingin membeli, silakan buat pesanan baru.
+<%= render "order_mailer/items", order: @order %>
+
+Masih ingin membeli? Silakan buat pesanan baru: <%= root_url %>

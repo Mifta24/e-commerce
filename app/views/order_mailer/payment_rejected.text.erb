@@ -1,7 +1,11 @@
-Halo <%= @payment.order.recipient_name %>,
+Halo <%= @order.recipient_name %>,
 
-Pembayaran untuk pesanan Anda <%= @payment.order.invoice_number %> tidak dapat kami proses.
-Alasan penolakan: <%= @payment.note %>
-Total: <%= number_to_currency(@payment.order.total, unit: "Rp", delimiter: ".", precision: 0) %>
+Maaf, pembayaran untuk pesanan <%= @order.invoice_number %> tidak dapat kami proses.
+Alasan: <%= @payment.note.presence || "-" %>
 
-Terima kasih telah berbelanja di toko kami.
+Silakan periksa kembali lalu kirim ulang pembayaran Anda sebelum
+<%= email_date(@order.payment_deadline) %>.
+
+<%= render "order_mailer/items", order: @order %>
+
+Kirim ulang pembayaran: <%= order_url(@order) %>

@@ -1,6 +1,12 @@
-<p>Halo <%= @order.recipient_name %>,</p>
-<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> sudah kami kirim.</p>
-    Kurir: <%= @order.courier %>
-    Nomor resi: <%= @order.tracking_number %>
-<p>Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
+<p><%= email_badge "Sedang dikirim", tone: :success %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Kabar baik! Pesanan <strong><%= @order.invoice_number %></strong> sudah kami kirim.</p>
+
+<%= render "order_mailer/info_box", accent: :success,
+           rows: { "Kurir" => @order.courier, "Nomor resi" => @order.tracking_number,
+                   "Dikirim ke" => "#{@order.street}, #{@order.city}, #{@order.province} #{@order.postal_code}" } %>
+
+<%= render "order_mailer/items", order: @order %>
+
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Lacak pesanan", order_url(@order) %></p>
 <p>Terima kasih telah berbelanja di toko kami.</p>

@@ -1,4 +1,8 @@
-<p>Halo <%= @payment.order.recipient_name %>,</p>
-<p>Pembayaran untuk pesanan Anda <strong><%= @payment.order.invoice_number %></strong> sudah kami terima.</p>
-<p>Total: <%= number_to_currency(@payment.order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
-<p>Terima kasih telah berbelanja di toko kami.</p>
+<p><%= email_badge "Pembayaran diterima", tone: :success %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Pembayaran untuk pesanan <strong><%= @order.invoice_number %></strong> sudah kami terima.
+   Pesanan Anda sedang kami siapkan, dan kami akan mengabari Anda lagi saat paket dikirim.</p>
+
+<%= render "order_mailer/items", order: @order %>
+
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Lihat pesanan", order_url(@order) %></p>

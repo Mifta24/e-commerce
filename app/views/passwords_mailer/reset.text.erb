@@ -1,4 +1,8 @@
-You can reset your password on
+Halo,
+
+Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda.
+Buka tautan ini untuk membuat kata sandi baru:
 <%= edit_password_url(@user.password_reset_token) %>
 
-This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.
+Tautan ini berlaku selama <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in, locale: :id) %>.
+Jika Anda tidak meminta ini, abaikan saja email ini; kata sandi Anda tidak akan berubah.

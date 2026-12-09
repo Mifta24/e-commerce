@@ -1,4 +1,9 @@
-<p>Halo <%= @order.recipient_name %>,</p>
-<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> dibatalkan otomatis karena pembayaran
-   tidak kami terima sampai batas waktu (<%= l(@order.payment_deadline, format: :long) %>).</p>
-<p>Jika masih ingin membeli, silakan buat pesanan baru.</p>
+<p><%= email_badge "Pesanan dibatalkan", tone: :danger %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Pesanan <strong><%= @order.invoice_number %></strong> dibatalkan otomatis karena pembayaran
+   tidak kami terima sampai batas waktu (<%= email_date(@order.payment_deadline) %>).</p>
+
+<%= render "order_mailer/items", order: @order %>
+
+<p>Masih ingin membeli? Silakan buat pesanan baru.</p>
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Belanja lagi", root_url %></p>

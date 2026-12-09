@@ -1,4 +1,10 @@
-<p>Halo <%= @order.recipient_name %>,</p>
-<p>Pesanan Anda <strong><%= @order.invoice_number %></strong> sudah kami terima.</p>
-<p>Total: <%= number_to_currency(@order.total, unit: "Rp", delimiter: ".", precision: 0) %></p>
-<p>Silakan lakukan pembayaran dan unggah bukti transfer sebelum <%= l(@order.payment_deadline, format: :long) %>.</p>
+<p><%= email_badge "Pesanan dibuat" %></p>
+<p>Halo <strong><%= @order.recipient_name %></strong>,</p>
+<p>Terima kasih! Pesanan <strong><%= @order.invoice_number %></strong> sudah kami terima.</p>
+
+<%= render "order_mailer/items", order: @order %>
+
+<%= render "order_mailer/info_box", accent: :warning, rows: { "Bayar sebelum" => email_date(@order.payment_deadline) } %>
+<p>Selesaikan pembayaran sebelum batas waktu di atas agar pesanan tidak dibatalkan otomatis.</p>
+
+<p style="text-align:center;margin:28px 0 8px;"><%= email_button "Bayar sekarang", order_url(@order) %></p>
