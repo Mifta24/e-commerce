@@ -75,6 +75,18 @@ class NotificationJobTest < ActiveJob::TestCase
     assert Notification.exists?(user: admin_c, kind: "payment_submitted")
   end
 
+  # Review Focus 4 (Task 5). The job stores only a GlobalID ("gid://.../Payment/42"). If the payment is
+  # deleted before the worker gets to it, loading it fails with ActiveJob::DeserializationError.
+  # Retrying is pointless (the record will not come back), so the job must be DISCARDED:
+  # no exception (no retry loop in Sidekiq) and no notification.
+  test "a job whose record was deleted in the meantime is discarded" do
+    NotificationJob.perform_later("payment_confirmed", @payment)
+    @payment.destroy!
+
+    assert_nothing_raised { perform_enqueued_jobs }
+    assert_equal 0, Notification.count
+  end
+
   # The recipients are looked up when the job RUNS, not when the event happened.
   # With no admin in the system there is simply nobody to notify: that is not an error.
   test "no recipients means no notifications and no error" do
