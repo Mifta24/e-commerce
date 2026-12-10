@@ -1,6 +1,6 @@
 require "test_helper"
 
-# config/schedule.yml is read by sidekiq-cron when the Sidekiq worker starts (production only).
+# config/schedule.yml is read by sidekiq-cron when the Sidekiq worker starts (every environment).
 # A typo there would not crash anything: the job would just silently never run.
 # These tests catch that early, without starting Sidekiq or touching Redis.
 #

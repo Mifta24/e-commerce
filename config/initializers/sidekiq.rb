@@ -5,11 +5,9 @@ Sidekiq.default_job_options = { "retry" => 3 }
 # Configure Sidekiq server to use Redis URL from environment variable or default to localhost
 Sidekiq.configure_server do |config|
   config.redis = { url: ENV.fetch("SIDEKIQ_REDIS_URL", "redis://localhost:6379/2") }
-  # Load Sidekiq cron jobs from config/schedule.yml if in production environment
-  if Rails.env.production?
-    schedule_file = Rails.root.join("config/schedule.yml")
-    Sidekiq::Cron::Job.load_from_hash!(YAML.load_file(schedule_file))
-  end
+  # No code needed for the cron jobs: sidekiq-cron reads config/schedule.yml by itself when the
+  # Sidekiq worker starts, in every environment (development too). Jobs removed from the file are
+  # also removed from Redis on the next restart, so the file is the single source of truth.
 end
 # Configure Sidekiq client to use the same Redis URL as the server
 Sidekiq.configure_client do |config|
