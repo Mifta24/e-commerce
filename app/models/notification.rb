@@ -20,6 +20,7 @@ class Notification < ApplicationRecord
 
   # after COMMIT: broadcast only once the row is really saved (same idea as Notifier).
   after_create_commit :broadcast_bell
+  after_create_commit :enqueue_web_push
 
   # Returns the list of users who should receive a notification of the given kind for the given record.
   def self.recipients_for(kind, record)
@@ -56,5 +57,15 @@ class Notification < ApplicationRecord
                          partial: "notifications/bell", locals: { user: user }
   rescue StandardError => e
     Rails.logger.error("[notification] broadcast failed for notification #{id}: #{e.class}: #{e.message}")
+  end
+
+  def enqueue_web_push
+    # Only kinds that can be pushed at all; WebPushJob decides the rest (keys, preferences, devices).
+    return unless NotificationPreference::KINDS.include?(kind)
+
+  # Enqueue the job to send a web push notification for this notification. If there is an error while enqueuing the job, it logs the error message.
+  WebPushJob.perform_later(self)
+  rescue StandardError => e
+    Rails.logger.error("[notification] enqueue web push failed for notification #{id}: #{e.class}: #{e.message}")
   end
 end

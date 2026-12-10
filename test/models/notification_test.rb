@@ -8,6 +8,8 @@ require "turbo/broadcastable/test_helper" # not loaded automatically (same as me
 class NotificationTest < ActiveSupport::TestCase
   # Gives assert_turbo_stream_broadcasts / assert_no_turbo_stream_broadcasts (Task 4, realtime bell).
   include Turbo::Broadcastable::TestHelper
+  # Gives assert_enqueued_with / assert_enqueued_jobs (Task 6, web push hook).
+  include ActiveJob::TestHelper
 
   setup do
     @customer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
@@ -222,5 +224,45 @@ class NotificationTest < ActiveSupport::TestCase
     end
   ensure
     Turbo::StreamsChannel.define_singleton_method(:broadcast_replace_to, original)
+  end
+
+  # --- web push (Task 6) --------------------------------------------------------
+  # Same hook point as the bell: after the row is COMMITTED, so WebPushJob can always load it.
+
+  test "creating a pushable notification enqueues WebPushJob" do
+    notification = nil
+
+    assert_enqueued_with(job: WebPushJob) do
+      notification = build_notification(kind: "order_shipped").tap(&:save!)
+    end
+
+    assert_enqueued_with(job: WebPushJob, args: [ notification ])
+  end
+
+  test "creating a non-pushable notification enqueues no WebPushJob" do
+    assert_no_enqueued_jobs(only: WebPushJob) do
+      build_notification(kind: "order_created").save! # the customer just placed it: bell only
+    end
+  end
+
+  # NotificationJob uses create_or_find_by!, and Sidekiq may run it twice. The second run FINDS the
+  # row instead of creating it, so after_create_commit does not fire again: still one push.
+  test "running NotificationJob twice enqueues WebPushJob only once" do
+    assert_enqueued_jobs 1, only: WebPushJob do
+      NotificationJob.perform_now("order_shipped", @order)
+      NotificationJob.perform_now("order_shipped", @order)
+    end
+  end
+
+  # Review Focus 1. Redis down while a notification is created: the row (and the bell) must survive.
+  test "the notification is still saved when enqueueing the push fails" do
+    original = WebPushJob.method(:perform_later)
+    WebPushJob.define_singleton_method(:perform_later) { |*| raise StandardError, "redis is down" }
+
+    assert_difference "Notification.count", 1 do
+      assert_nothing_raised { build_notification(kind: "order_shipped").save! }
+    end
+  ensure
+    WebPushJob.define_singleton_method(:perform_later, original)
   end
 end
