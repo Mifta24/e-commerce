@@ -74,3 +74,5 @@ gem "kaminari", "~> 1.3"
 gem "sidekiq", "~> 8.1"
 
 gem "sidekiq-cron", "~> 2.4"
+
+gem "web-push", "~> 3.1"
