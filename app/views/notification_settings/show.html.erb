@@ -20,3 +20,21 @@
     <p>Notifikasi push belum tersedia.</p>
   <% end %>
 </div>
+
+<div class="form-card mb-4">
+  <h2 class="h6 mb-3">Kirim notifikasi push untuk</h2>
+
+  <%= form_with url: notification_settings_path, method: :patch do %>
+    <%= hidden_field_tag "push_kinds[]", "", id: nil %>
+
+    <% NotificationPreference::KINDS.each do |kind| %>
+      <div class="form-check mb-2">
+        <%= check_box_tag "push_kinds[]", kind, current_user.push_enabled_for?(kind),
+                          id: "push_kind_#{kind}", class: "form-check-input" %>
+        <%= label_tag "push_kind_#{kind}", NotificationPreference::LABELS[kind], class: "form-check-label" %>
+      </div>
+    <% end %>
+
+    <%= submit_tag "Simpan", class: "btn btn-ink mt-2" %>
+  <% end %>
+</div>
