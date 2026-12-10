@@ -1,0 +1,15 @@
+Halo Admin,
+
+Ada bukti pembayaran baru untuk pesanan <%= @order.invoice_number %> yang menunggu verifikasi.
+
+Pembeli: <%= @order.user.name %> (<%= @order.user.email_address %>)
+Nama pengirim: <%= @payment.sender_name.presence || "-" %>
+Bank: <%= @payment.sender_bank.presence || "-" %>
+Nominal: <%= rupiah(@payment.amount) %>
+Dikirim pada: <%= email_date(@payment.created_at) %>
+
+<%= render "order_mailer/items", order: @order %>
+
+Periksa pembayaran: <%= admin_order_url(@order) %>
+
+Cocokkan nominal dan bukti transfer dengan mutasi rekening sebelum mengonfirmasi.

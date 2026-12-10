@@ -51,6 +51,19 @@ class NotificationTriggersTest < ActionDispatch::IntegrationTest
     assert_equal order.payments.sole.to_global_id.to_s, job[:args][1]["_aj_globalid"]
   end
 
+  # The admins also get an email, so a payment is checked quickly even when nobody has the site open.
+  test "uploading a transfer proof also emails the admins" do
+    order = create_order(user: @user, product: @product, status: :pending)
+    sign_in_as @user
+
+    assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+      post order_payments_path(order), params: { payment: { sender_name: "Budi", sender_bank: "BCA", proof: png_upload } }
+    end
+
+    job = enqueued_jobs.find { |enqueued| enqueued[:job] == ActionMailer::MailDeliveryJob }
+    assert_equal [ "AdminMailer", "payment_submitted" ], job[:args].first(2)
+  end
+
   # A rejected upload (no sender name) creates no Payment: there is nothing for the admins to review.
   test "an invalid transfer proof notifies nobody" do
     order = create_order(user: @user, product: @product, status: :pending)

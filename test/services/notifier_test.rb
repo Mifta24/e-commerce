@@ -4,11 +4,14 @@ require "test_helper"
 #   Notifier.call(:payment_confirmed, payment)
 # It decides what to enqueue:
 #   - NotificationJob (the in-app notification) for EVERY kind
-#   - an OrderMailer email only for the kinds in Notifier::EMAIL_KINDS
+#   - an OrderMailer email only for the kinds in Notifier::EMAIL_KINDS (to the customer)
+#   - an AdminMailer email only for the kinds in Notifier::ADMIN_EMAIL_KINDS (to the admins)
 #
 # ActiveJob::TestCase swaps the real queue for an in-memory recorder, so no Redis is needed here.
 # We can then ask "which jobs were enqueued?" with assert_enqueued_jobs.
 class NotifierTest < ActiveJob::TestCase
+  include ActionMailer::TestHelper # assert_enqueued_email_with
+
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
@@ -48,11 +51,21 @@ class NotifierTest < ActiveJob::TestCase
     OrderMailer.define_singleton_method(:order_created, original)
   end
 
-  # Kinds without an email (e.g. admin-only notifications in Task 3) must not try to build a mailer.
+  # Kinds without an email (e.g. return_submitted: admins only get the bell) must not try to build a mailer.
   test "does not send an email for a kind that has no mailer" do
     assert_no_enqueued_jobs only: ActionMailer::MailDeliveryJob do
-      Notifier.call(:payment_submitted, @order)
+      Notifier.call(:return_submitted, @order)
     end
+  end
+
+  # payment_submitted: an admin must check the transfer proof, so the admins get an email too.
+  test "payment_submitted enqueues the admin email and the notification" do
+    payment = @order.payments.create!(channel: :gateway, status: :submitted, amount: @order.total)
+
+    assert_enqueued_email_with AdminMailer, :payment_submitted, args: [ payment ] do
+      Notifier.call(:payment_submitted, payment)
+    end
+    assert_enqueued_jobs 1, only: NotificationJob
   end
 
   # --- in-app notification (Task 3) -------------------------------------------
@@ -76,8 +89,8 @@ class NotifierTest < ActiveJob::TestCase
 
   # A kind without an email still gets the in-app notification.
   test "a kind without an email still enqueues the notification" do
-    assert_enqueued_with(job: NotificationJob, args: [ "payment_submitted", @order ]) do
-      Notifier.call(:payment_submitted, @order)
+    assert_enqueued_with(job: NotificationJob, args: [ "return_submitted", @order ]) do
+      Notifier.call(:return_submitted, @order)
     end
   end
 
