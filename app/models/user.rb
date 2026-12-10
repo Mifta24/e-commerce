@@ -14,6 +14,7 @@ class User < ApplicationRecord
   has_many :favorite_products, through: :favorites, source: :product
   has_many :return_requests, dependent: :restrict_with_error
   has_many :notifications, dependent: :destroy
+  has_many :push_subscriptions, dependent: :destroy
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :name, presence: true
   # Ensures the password is at least 6 characters, only when creating a new user or changing the password.
