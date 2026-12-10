@@ -1,0 +1,22 @@
+<% content_for :title, "Pengaturan Notifikasi | E Commerce" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Akun</p>
+    <h1 class="section-title"><strong>Pengaturan Notifikasi</strong></h1>
+  </div>
+</div>
+
+<div class="form-card mb-4">
+<%# if vapid configuration is available %>
+  <% if PushSubscription.vapid_configured? %>
+    <div data-controller="push-subscription"
+        data-push-subscription-public-key-value="<%= Rails.configuration.x.vapid.public_key %>">
+        <p data-push-subscription-target="status">Memeriksa status notifikasi push...</p>
+        <button type="button" data-push-subscription-target="enableButton"  data-action="push-subscription#enable"  class="btn btn-primary">Aktifkan di perangkat ini</button>
+        <button type="button" data-push-subscription-target="disableButton" data-action="push-subscription#disable" class="btn btn-outline-primary">Matikan di perangkat ini</button>
+    </div>
+  <% else %>
+    <p>Notifikasi push belum tersedia.</p>
+  <% end %>
+</div>
