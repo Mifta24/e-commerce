@@ -4,6 +4,7 @@ require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/order_test_helper"
 require_relative "test_helpers/photo_test_helper"
+require_relative "test_helpers/web_push_test_helper"
 
 module ActiveSupport
   class TestCase
@@ -11,6 +12,7 @@ module ActiveSupport
     parallelize(workers: :number_of_processors)
     include OrderTestHelper
     include PhotoTestHelper
+    include WebPushTestHelper
     # `fixtures :all` is disabled: the default scaffold fixtures are outdated (duplicate cart tokens, users without a name).
     # Tests create their own data in setup.
 
