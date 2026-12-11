@@ -50,6 +50,14 @@ class Product < ApplicationRecord
       order(created_at: :desc).first
   end
 
+  # "Highest Rated": weighted score, products without ratings last, then more ratings first
+  scope :by_rating, -> { order(Arel.sql("rating_score DESC NULLS LAST"), ratings_count: :desc, id: :desc) }
+
+  # average rounded to one decimal (same as shown on the card) is at least `stars`; unrated products excluded
+  scope :min_rating, ->(stars) {
+    where("ratings_count > 0 AND ROUND(ratings_stars_sum::numeric / ratings_count, 1) >= ?", stars)
+  }
+
   def self.search(keyword)
     return all if keyword.blank?
 

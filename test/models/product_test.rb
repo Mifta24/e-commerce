@@ -106,4 +106,72 @@ class ProductTest < ActiveSupport::TestCase
     assert_equal 2, product.ratings_total
     assert_equal 3.0, product.average_rating
   end
+
+  # ---- stage 4: weighted score, by_rating, min_rating ----
+  # The scopes only read the cached columns, so most tests set them directly
+  # (much faster than creating dozens of buyers). One test goes through real ratings.
+
+  # a product whose cache says: `count` ratings adding up to `sum` stars
+  def product_with(name, count:, sum:)
+    Product.create!(name: name, price: 10_000, stock: 5).tap do |product|
+      product.update_columns(ratings_count: count, ratings_stars_sum: sum)
+    end
+  end
+
+  test "rating_score is null without ratings and weighted otherwise" do
+    product = Product.create!(name: "Topi", price: 30_000, stock: 5)
+    assert_nil product.reload.rating_score
+
+    rate(product, 5)   # (5 + 15) / (1 + 5)
+    assert_in_delta 3.33, product.reload.rating_score, 0.01
+
+    product.update_columns(ratings_count: 10, ratings_stars_sum: 47)   # (47 + 15) / (10 + 5)
+    assert_in_delta 4.13, product.reload.rating_score, 0.01
+  end
+
+  test "rating_score has an index" do
+    assert ActiveRecord::Base.connection.index_exists?(:products, :rating_score)
+  end
+
+  test "by_rating puts many good ratings above one perfect rating" do
+    one_perfect = product_with("A", count: 1, sum: 5)     # average 5.0, score 3.33
+    many_good   = product_with("B", count: 10, sum: 47)   # average 4.7, score 4.13
+
+    assert_equal [ many_good, one_perfect ], Product.where(id: [ one_perfect, many_good ]).by_rating.to_a
+  end
+
+  test "by_rating puts products without ratings last, even below bad ones" do
+    unrated = product_with("Baru", count: 0, sum: 0)
+    bad     = product_with("Jelek", count: 10, sum: 20)   # average 2.0, score 2.33
+
+    assert_equal [ bad, unrated ], Product.where(id: [ unrated, bad ]).by_rating.to_a
+  end
+
+  test "by_rating breaks ties by number of ratings" do
+    fewer = product_with("Sedikit", count: 5, sum: 15)   # score 30 / 10 = 3.0
+    more  = product_with("Banyak", count: 10, sum: 30)   # score 45 / 15 = 3.0
+
+    assert_equal [ more, fewer ], Product.where(id: [ fewer, more ]).by_rating.to_a
+  end
+
+  test "min_rating(4) matches the rounded average that is shown" do
+    shown_as_4_0 = product_with("3,95", count: 20, sum: 79)   # 19 x 4 + 1 x 3 = 3.95 -> shown 4,0
+    shown_as_3_9 = product_with("3,94", count: 50, sum: 197)  # 47 x 4 + 3 x 3 = 3.94 -> shown 3,9
+    exactly_four = product_with("4,0", count: 1, sum: 4)
+    perfect      = product_with("5,0", count: 3, sum: 15)
+    unrated      = product_with("Baru", count: 0, sum: 0)
+    ids = [ shown_as_4_0, shown_as_3_9, exactly_four, perfect, unrated ]
+
+    assert_equal [ shown_as_4_0, exactly_four, perfect ].sort_by(&:id),
+                 Product.where(id: ids).min_rating(4).order(:id).to_a
+    assert_equal 4.0, shown_as_4_0.reload.average_rating   # same rule as the card
+  end
+
+  test "min_rating and by_rating can be chained with other scopes" do
+    match = product_with("Sepatu Lari", count: 4, sum: 18)
+    product_with("Sepatu Butut", count: 4, sum: 8)
+    product_with("Topi Bagus", count: 4, sum: 18)
+
+    assert_equal [ match ], Product.search("Sepatu").min_rating(4).by_rating.to_a
+  end
 end
