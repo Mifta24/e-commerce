@@ -1,6 +1,6 @@
 # Rating Produk dari Pembeli — Desain Singkat
 
-Tanggal: 2026-11-26 (tahap 2 ditambahkan 2026-11-27, tahap 3 ditambahkan 2026-12-11). Status: tahap 1 (bintang) dan tahap 2 (teks ulasan) selesai, termasuk pengaman agregat (check constraint bintang, satu query rata-rata+jumlah, klik ganda tidak error 500); tahap 3 (foto + moderasi admin) selesai 2026-12-11 (rencana: plans/2026-11-26-rating-produk.md, Task 9–13).
+Tanggal: 2026-11-26 (tahap 2 ditambahkan 2026-11-27, tahap 3 dan 4 ditambahkan 2026-12-11). Status: tahap 1 (bintang) dan tahap 2 (teks ulasan) selesai, termasuk pengaman agregat (check constraint bintang, satu query rata-rata+jumlah, klik ganda tidak error 500); tahap 3 (foto + moderasi admin) selesai 2026-12-11 (rencana: plans/2026-11-26-rating-produk.md, Task 9–13). Tahap 4 (rating di kartu produk, urut dan saring) disetujui pemilik 2026-12-11 (rencana: Task 14–18).
 
 ## Tujuan dan alasan
 Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menampilkan rata-rata bintang dan jumlah rating. Hanya user yang pesanannya sudah `completed` dan berisi produk itu yang boleh memberi rating, supaya angkanya bisa dipercaya. Fitur ini juga bahan belajar Rails untuk pemilik proyek, jadi polanya harus mudah diikuti dan mirip kode yang sudah ada (`Favorite`, `CommentsController`).
@@ -121,6 +121,44 @@ Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menamp
 **Risiko yang diterima.**
 - URL foto Active Storage yang sudah pernah dibuka (misalnya disalin seseorang) tetap bisa diakses walau ulasannya disembunyikan, karena foto tidak dihapus (supaya bisa ditampilkan kembali). Halaman produk tidak lagi menautkannya.
 - Tanpa notifikasi, pembeli baru tahu ulasannya disembunyikan saat membuka halaman produk atau pesanannya.
+
+## Tahap 4: Rating di kartu produk, urut, dan saring
+
+**Alasan.** Pembeli ingin membandingkan produk dari daftar tanpa membuka satu per satu. Menghitung rata-rata per kartu dengan query terpisah membuat N+1 di empat halaman yang memakai `products/_card` (daftar produk, kategori, favorit, beranda). **Keputusan pemilik:** sekalian bisa mengurutkan "Rating tertinggi" dan menyaring "★ 4 ke atas".
+
+**Tujuan.**
+- Kartu produk menampilkan `★ 4,7 (120)` tanpa query tambahan per kartu.
+- Halaman daftar produk punya urutan "Terbaru" (default) dan "Rating tertinggi", serta filter "★ 4 ke atas", yang bisa digabung dengan pencarian dan filter kategori yang sudah ada.
+- Halaman produk membaca rata-rata dan jumlah dari kolom, bukan query.
+
+**Bukan tujuan.** Urut/saring di halaman kategori (`categories/show`), favorit, dan beranda (cukup menampilkan bintang; daftar produk sudah punya filter kategori). Filter selain ★4. Rata-rata seluruh toko sebagai rating bayangan. Menampilkan skor urutan kepada pembeli.
+
+**Anti-tujuan.**
+- Angka di kartu berbeda dengan halaman produk, atau tidak berubah setelah rating dibuat, diubah bintangnya, atau dihapus (termasuk saat user dihapus).
+- Produk dengan 1 rating 5★ berada di atas produk dengan 120 rating rata-rata 4,7 pada "Rating tertinggi".
+- Produk tanpa rating berada di atas produk yang punya rating pada "Rating tertinggi".
+- Produk yang kartunya menampilkan "★ 4,0" tidak muncul di filter "★ 4 ke atas".
+- Nilai `sort`/`min_rating` yang aneh membuat error.
+
+**Keputusan pemilik.**
+- Urutan "Rating tertinggi" memakai **skor tertimbang** (setiap produk dianggap punya rating bayangan bernilai tengah), bukan rata-rata biasa atau batas minimal.
+- Produk tanpa rating **selalu paling bawah** pada "Rating tertinggi".
+- Angka dijaga dengan **menghitung ulang setelah setiap perubahan rating** (bukan menambah/mengurangi selisih, bukan trigger database).
+
+**Pendekatan (cara menjaga angka).**
+1. **Hitung ulang setelah commit (dipilih pemilik).** Mudah dipahami, memperbaiki diri sendiri bila angka pernah meleset, perubahan bintang otomatis benar. Biaya: query tambahan per penulisan rating, yang jarang terjadi.
+2. `Product.update_counters` dengan selisih. Ditolak: angka yang meleset tetap salah selamanya, dan kasus ubah bintang rawan salah.
+3. Trigger PostgreSQL. Ditolak: logika tersembunyi di SQL, sulit dibaca dan dites dengan cara yang dipelajari pemilik.
+
+**Desain (pilihan saya, disetujui bersama pendekatan).**
+- **Data.** Di `products`: `ratings_count` (integer, `null: false`, `default: 0`) dan `ratings_stars_sum` (integer, `null: false`, `default: 0`). Kolom terhitung PostgreSQL `rating_score` (`t.virtual ..., stored: true`, decimal): `NULL` bila `ratings_count = 0`, selain itu `(ratings_stars_sum + 15.0) / (ratings_count + 5)` (5 rating bayangan bernilai 3★). Indeks pada `rating_score`. Migrasi mengisi kedua kolom untuk rating yang sudah ada. Konstanta 5 dan 3 ditulis di SQL kolom; mengubahnya berarti migrasi baru (dicatat di komentar `Product`).
+- **Menjaga angka.** `Rating` memakai `after_commit` (create, update, destroy) untuk menghitung ulang angka produknya dari tabel `ratings`. Pilihan saya: satu `update_all` dengan subquery `COUNT(*)` dan `COALESCE(SUM(stars), 0)` pada `Product.where(id: product_id)`, supaya tidak error saat produknya ikut terhapus dan tidak memakai objek produk yang basi. Rating `hidden` tetap dihitung.
+- **Model `Product`.** `ratings_total` membaca `ratings_count`; `average_rating` = `ratings_stars_sum / ratings_count` dibulatkan 1 desimal, `nil` bila 0. Method `rating_stats` dan override `reload` dari tahap pengaman agregat dihapus karena tidak diperlukan lagi. Scope `by_rating` (`rating_score` DESC NULLS LAST, lalu `ratings_count` DESC, `id` DESC) dan `min_rating(4)` (rata-rata **dibulatkan 1 desimal** ≥ 4, jadi sama dengan yang tampil; produk tanpa rating tidak ikut).
+- **Daftar produk (`ProductsController#index`).** `?sort=rating` memakai `by_rating`; nilai lain atau kosong = urutan sekarang (terbaru). `?min_rating=4` memakai `min_rating(4)`; nilai lain diabaikan. Pill "Terbaru" / "Rating tertinggi" dan pill sakelar "★ 4 ke atas" di bawah pill kategori; setiap tautan pill membawa `q`, `category`, `sort`, `min_rating` yang sedang aktif. Paginasi membawa parameter (Kaminari sudah melakukannya).
+- **Kartu produk.** Di bawah nama: `★ 4,7 (120)` dengan pemformatan yang sama seperti ringkasan di halaman produk (koma desimal). Tidak ada apa-apa bila belum ada rating. Tidak ada query baru.
+- **Pengujian (ditulis Claude, kode ditulis pemilik).** Model: angka berubah setelah create, ubah bintang, hapus rating, dan hapus user; rating `hidden` tetap terhitung; migrasi mengisi data lama; `by_rating` mengurutkan contoh A (1×5★) di bawah B (banyak 4,7★) dan produk tanpa rating paling bawah; `min_rating(4)` memasukkan rata-rata 3,95 (tampil 4,0) dan mengecualikan 3,94 serta produk tanpa rating. Controller/tampilan: kartu menampilkan angka, tanpa rating tidak menampilkan apa-apa; daftar produk dengan banyak produk tidak menambah query per kartu; `sort`/`min_rating` aneh tidak error; parameter digabung dengan `q` dan `category`. Tes tahap pengaman agregat yang mengharuskan "1 query" disesuaikan menjadi "0 query" karena angka kini dibaca dari kolom.
+
+**Risiko yang diterima.** Dua penulisan rating yang hampir bersamaan bisa sesaat menghasilkan angka basi; penulisan berikutnya atau commit terakhir membetulkannya. `update_column`/SQL langsung pada `ratings` tidak memicu hitung ulang.
 
 ## Cara kerja
 Dikerjakan bertahap sambil belajar: pemilik menulis kode, saya menjelaskan tiap langkah, mengecek, dan menjalankan tes. Urutan: migrasi → model + tes → controller + rute → tampilan.

@@ -32,7 +32,7 @@ class ProductTest < ActiveSupport::TestCase
     assert_equal popular, Product.top_of_the_month
   end
 
-  # ---- rating aggregates: one query for both numbers ----
+  # ---- rating aggregates: read from the cached columns, no query ----
 
   def rate(product, stars)
     buyer = User.create!(name: "Pembeli", email_address: "rater-#{SecureRandom.hex(4)}@example.com", password: "password")
@@ -40,38 +40,61 @@ class ProductTest < ActiveSupport::TestCase
     Rating.create!(user: buyer, product: product, stars: stars)
   end
 
-  test "average_rating and ratings_total come from one query, however often they are read" do
+  test "average_rating and ratings_total need no query" do
     product = Product.create!(name: "Topi", price: 30_000, stock: 5)
     [ 5, 4, 4 ].each { |stars| rate(product, stars) }
     product = Product.find(product.id)   # fresh object, like a new request
 
-    assert_queries_count(1) do
+    assert_queries_count(0) do
       assert_equal 3, product.ratings_total
       assert_equal 4.3, product.average_rating
-      product.ratings_total
-      product.average_rating
     end
   end
 
-  test "product without ratings has total 0 and average nil, also in one query" do
+  test "product without ratings has total 0 and average nil, without a query" do
     product = Product.create!(name: "Topi", price: 30_000, stock: 5)
 
-    assert_queries_count(1) do
+    assert_queries_count(0) do
       assert_equal 0, product.ratings_total
       assert_nil product.average_rating
     end
   end
 
-  test "reload forgets the remembered numbers" do
+  test "average_rating is rounded to one decimal" do
+    product = Product.create!(name: "Topi", price: 30_000, stock: 5)
+    [ 5, 5, 4 ].each { |stars| rate(product, stars) }   # 14 / 3 = 4.666...
+
+    assert_equal 4.7, product.reload.average_rating
+  end
+
+  test "reload reads the latest cached numbers" do
     product = Product.create!(name: "Topi", price: 30_000, stock: 5)
     rate(product, 5)
-    assert_equal 1, product.ratings_total
-
     rate(product, 1)
 
-    assert_equal 1, product.ratings_total            # remembered for this object
-    assert_equal 2, product.reload.ratings_total     # reload reads again
+    assert_equal 0, product.ratings_total             # this object was loaded before the ratings
+    assert_equal 2, product.reload.ratings_total
     assert_equal 3.0, product.average_rating
+  end
+
+  test "refresh_rating_cache repairs numbers that went wrong" do
+    product = Product.create!(name: "Topi", price: 30_000, stock: 5)
+    [ 5, 3 ].each { |stars| rate(product, stars) }
+    product.update_columns(ratings_count: 99, ratings_stars_sum: 0)
+
+    Product.refresh_rating_cache(product.id)
+
+    assert_equal [ 2, 8 ], product.reload.values_at(:ratings_count, :ratings_stars_sum)
+  end
+
+  test "refresh_rating_cache for a product that no longer exists does not raise" do
+    assert_nothing_raised { Product.refresh_rating_cache(0) }
+  end
+
+  test "new products start with an empty cache" do
+    product = Product.create!(name: "Topi", price: 30_000, stock: 5)
+
+    assert_equal [ 0, 0 ], product.reload.values_at(:ratings_count, :ratings_stars_sum)
   end
 
   test "hidden ratings still count toward average and total" do

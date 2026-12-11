@@ -425,3 +425,158 @@ Jalankan tes per file: `bin/rails test <file>`. Fixture global sudah dimatikan; 
 - [ ] **Step 1: Jalankan** `bin/rails test`. Syarat selesai: semua tes rating hijau; failure lain tidak bertambah dari baseline (saat ini 1 failure lama: `NotificationsControllerTest#test_index_is_paginated_20_per_page`, tidak terkait rating).
 - [ ] **Step 2:** `bin/rubocop` untuk file yang diubah di tahap 3.
 - [ ] **Step 3 (Claude):** ubah baris Status di spec menjadi "tahap 3 selesai". **Step 4 (pemilik): Commit.**
+
+---
+
+# Tahap 4: Rating di kartu produk, urut, dan saring
+
+**Spec:** bagian "Tahap 4: Rating di kartu produk, urut, dan saring" di [desain](../specs/2026-11-26-product-ratings-design.md).
+
+**Tujuan:** Kartu produk menampilkan `★ 4,7 (120)` tanpa N+1, dan daftar produk bisa diurutkan "Rating tertinggi" (skor tertimbang, produk tanpa rating paling bawah) serta disaring "★ 4 ke atas".
+
+**Arsitektur:** Dua kolom cache di `products` (`ratings_count`, `ratings_stars_sum`) dihitung ulang dari tabel `ratings` oleh `after_commit` di `Rating`. Kolom terhitung PostgreSQL `rating_score` (stored + indeks) dipakai untuk mengurutkan. `Product#average_rating`/`ratings_total` membaca kolom, jadi kartu dan halaman produk tidak butuh query rating sama sekali.
+
+**Aturan kerja:** sama seperti tahap 3: **Claude menulis tes merah**, **pemilik menulis kode**, Claude memeriksa, **pemilik commit**.
+
+**Constraints tahap 4:**
+- Kolom `products.ratings_count` dan `products.ratings_stars_sum`: integer, `null: false`, `default: 0`. Rating `hidden` tetap dihitung.
+- `products.rating_score`: kolom terhitung stored, `NULL` bila `ratings_count = 0`, selain itu `(ratings_stars_sum + 15.0) / (ratings_count + 5)` (5 rating bayangan × 3★). Diberi indeks.
+- `?sort=rating` → "Rating tertinggi"; selain itu urutan lama (`created_at: :desc, id: :desc`). `?min_rating=4` → filter; nilai lain diabaikan.
+- Filter memakai rata-rata **dibulatkan 1 desimal** ≥ 4 (3,95 ikut; 3,94 tidak); produk tanpa rating tidak ikut.
+- Teks: pill `"Terbaru"`, `"Rating tertinggi"`, `"★ 4 ke atas"`; kartu `★ 4,7 (120)` (koma desimal, sama dengan `ratings/_summary`); kosong bila belum ada rating.
+- Urut/saring hanya di `products#index`; halaman kategori, favorit, beranda hanya menampilkan bintang di kartu.
+
+**Review Focus tahap 4:**
+1. Pembeli mengubah bintang (5 → 2) tanpa membuat rating baru: angka kartu ikut berubah (Task 14).
+2. User dihapus beserta ratingnya: angka produk turun dan tidak ada error karena produk/rating sudah hilang (Task 14).
+3. Rata-rata 3,95 (tampil "4,0") ikut filter ★4; produk tanpa rating tidak ikut (Task 15).
+4. Pill urut/saring tidak membuang pencarian `q` dan kategori yang sedang aktif, dan sebaliknya (Task 17).
+5. `?sort=abc`, `?min_rating=9`, `?min_rating=abc` tidak error dan tidak menyaring aneh (Task 17).
+
+**Struktur file tahap 4:**
+
+| File | Tugas |
+|------|-------|
+| `db/migrate/<ts>_add_rating_cache_to_products.rb` (baru), `app/models/rating.rb`, `app/models/product.rb` (ubah) | kolom cache, hitung ulang, baca dari kolom |
+| `db/migrate/<ts>_add_rating_score_to_products.rb` (baru), `app/models/product.rb` (ubah) | skor tertimbang, scope `by_rating`, `min_rating` |
+| `app/views/products/_card.html.erb` (ubah) | bintang di kartu |
+| `app/controllers/products_controller.rb`, `app/views/products/index.html.erb` (ubah) | urut dan saring |
+| `test/models/product_test.rb`, `test/models/rating_test.rb`, `test/controllers/products_controller_test.rb` (ubah) | tes (ditulis Claude) |
+
+---
+
+### Task 14: Kolom cache dan hitung ulang
+
+**Konsep:** kolom cache (denormalisasi), `after_commit`, `update_all` dengan subquery, dan mengisi data lama di migrasi.
+
+**Files:**
+- Create: `db/migrate/<ts>_add_rating_cache_to_products.rb`
+- Modify: `app/models/rating.rb`, `app/models/product.rb`
+- Test: `test/models/rating_test.rb`, `test/models/product_test.rb`
+
+**Interfaces:**
+- Produces: `products.ratings_count`, `products.ratings_stars_sum`; `Product.refresh_rating_cache(product_id) -> Integer` (class method, menghitung ulang dari `ratings` untuk satu produk, aman bila produk sudah tidak ada); `Product#ratings_total -> Integer` (= `ratings_count`); `Product#average_rating -> Float | nil` (= `(ratings_stars_sum.to_f / ratings_count).round(1)`, `nil` bila 0).
+
+- [ ] **Step 1 (Claude): Tulis tes merah.** Di `rating_test.rb` (memakai `@product.reload`):
+  - `"creating a rating updates the product cache"` → `[ratings_count, ratings_stars_sum] == [1, 5]`
+  - `"changing stars updates the cache without changing the count"` → 5 lalu 2: `[1, 2]`
+  - `"hidden ratings stay in the cache"` → `hidden!` tidak mengubah `[1, 5]`
+  - `"destroying a rating updates the cache"` → `[0, 0]`
+  - `"destroying the user removes their stars from the cache"` → 2 pembeli (5★, 3★), hapus satu user → `[1, 3]`
+  - `"destroying the product with its ratings does not raise"` → `assert_nothing_raised { @product.destroy! }`
+
+  Di `product_test.rb`: tes "one query" lama diganti `"average_rating and ratings_total need no query"` (`assert_queries_count(0)` pada produk yang dimuat ulang, nilai `3` dan `4.3`); `"product without ratings has total 0 and average nil"` (`assert_queries_count(0)`); `"reload forgets the remembered numbers"` diganti `"reload reads the latest cached numbers"`; `Product.refresh_rating_cache` membetulkan kolom yang sengaja dirusak dengan `update_columns(ratings_count: 99, ratings_stars_sum: 0)`.
+- [ ] **Step 2: Jalankan** `bin/rails test test/models/rating_test.rb test/models/product_test.rb` → merah.
+- [ ] **Step 3 (pemilik): Migrasi** `bin/rails g migration AddRatingCacheToProducts`: dua `add_column` (lihat Constraints), lalu di `up` isi data lama dengan satu `UPDATE products SET ... = (SELECT ... FROM ratings WHERE ratings.product_id = products.id)`. Pakai `up`/`down` (bukan `change`) karena ada SQL. `bin/rails db:migrate`.
+- [ ] **Step 4 (pemilik): `Product.refresh_rating_cache(product_id)`.** Satu `where(id: product_id).update_all(...)` dengan subquery `COUNT(*)` dan `COALESCE(SUM(stars), 0)` dari `ratings` (SQL yang sama dengan migrasi; tulis sekali sebagai konstanta atau method privat dan pakai di keduanya kalau mau). Hapus `rating_stats` dan override `reload`; ubah `average_rating` dan `ratings_total` menurut Interfaces.
+- [ ] **Step 5 (pemilik): `Rating`.** `after_commit :refresh_product_rating_cache` (create, update, destroy) yang memanggil `Product.refresh_rating_cache(product_id)`.
+- [ ] **Step 6: Jalankan** perintah Step 2, lalu `test/controllers/product_ratings_test.rb` dan `test/controllers/admin/ratings_controller_test.rb` → hijau.
+- [ ] **Step 7: Cek data development:** `bin/rails runner 'p Product.all.reject { |p| p.ratings_count == p.ratings.count && p.ratings_stars_sum == p.ratings.sum(:stars) }.map(&:id)'` → `[]`.
+- [ ] **Step 8 (Claude): Periksa kode.** **Step 9 (pemilik): Commit.**
+
+---
+
+### Task 15: Skor tertimbang, `by_rating`, dan `min_rating`
+
+**Konsep:** kolom terhitung PostgreSQL (`t.virtual ... stored: true`), indeks, `NULLS LAST`, dan membandingkan angka yang dibulatkan di SQL.
+
+**Files:**
+- Create: `db/migrate/<ts>_add_rating_score_to_products.rb`
+- Modify: `app/models/product.rb`
+- Test: `test/models/product_test.rb`
+
+**Interfaces:**
+- Consumes: `ratings_count`, `ratings_stars_sum` (Task 14).
+- Produces: `products.rating_score` (decimal, terhitung, berindeks); scope `Product.by_rating` (`rating_score` DESC NULLS LAST, `ratings_count` DESC, `id` DESC); scope `Product.min_rating(stars)` (hanya produk dengan rating, rata-rata dibulatkan 1 desimal ≥ `stars`).
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `product_test.rb` (rating dibuat lewat helper `rate`, angka cache dari Task 14):
+  - `"rating_score is null without ratings and weighted otherwise"` → tanpa rating `nil`; 1×5★ → `3.33` (dibulatkan 2 desimal)
+  - `"by_rating puts many good ratings above one perfect rating"` → A (1×5★) di bawah B (10 rating rata-rata 4,7)
+  - `"by_rating puts products without ratings last, even below bad ones"` → produk 10×2★ di atas produk tanpa rating
+  - `"by_rating breaks ties by number of ratings"`
+  - `"min_rating(4) includes an average shown as 4,0 and excludes 3,9"` → 20 rating (19×4★ + 1×3★ = 3,95) ikut; 3,94 tidak ikut (misalnya 50 rating: 47×4★ + 3×3★); produk tanpa rating tidak ikut
+- [ ] **Step 2: Jalankan** `bin/rails test test/models/product_test.rb` → merah.
+- [ ] **Step 3 (pemilik): Migrasi** `bin/rails g migration AddRatingScoreToProducts`: `add_column :products, :rating_score, :virtual, type: :decimal, as: "<rumus dari Constraints dengan CASE WHEN>", stored: true` lalu `add_index :products, :rating_score`. Komentar di migrasi: angka 5 dan 3 tidak bisa diubah tanpa migrasi baru.
+- [ ] **Step 4 (pemilik): Scope** `by_rating` dan `min_rating(stars)` di `Product`. Untuk `min_rating`, pembulatan di SQL: `ROUND(ratings_stars_sum::numeric / ratings_count, 1) >= ?`, didahului `ratings_count > 0` (urutan penting: mencegah pembagian dengan nol). `NULLS LAST` lewat `Arel.sql("rating_score DESC NULLS LAST")`.
+- [ ] **Step 5: Jalankan** perintah Step 2 → hijau.
+- [ ] **Step 6 (Claude): Periksa kode.** **Step 7 (pemilik): Commit.**
+
+---
+
+### Task 16: Bintang di kartu produk
+
+**Konsep:** partial yang dipakai di banyak halaman, dan membuktikan tidak ada N+1 dengan menghitung query.
+
+**Files:**
+- Modify: `app/views/products/_card.html.erb`
+- Test: `test/controllers/products_controller_test.rb`
+
+**Interfaces:**
+- Consumes: `Product#average_rating`, `#ratings_total` (Task 14), helper `star_rating` tidak dipakai di kartu (terlalu lebar); cukup satu `★`.
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `products_controller_test.rb`:
+  - `"card shows the average and count of rated products"` → `.pick` berisi `★ 4,5 (2)`
+  - `"card of a product without ratings shows no stars"` → tidak ada `★` di kartu itu
+  - `"rating on cards does not add queries per product"` → jumlah query `get products_url` sama untuk 2 dan 6 produk berating (pola `count_queries` dari `product_ratings_test.rb`)
+  - `"category, favorites, and home pages show the stars too"` → masing-masing memuat `★ 4,5 (2)`
+- [ ] **Step 2: Jalankan** `bin/rails test test/controllers/products_controller_test.rb` → merah.
+- [ ] **Step 3 (pemilik): Kartu.** Di bawah `.pick-name`: kalau `product.ratings_total.positive?`, satu baris kecil `★ <rata-rata> (<jumlah>)`, rata-rata dengan `number_with_precision(..., precision: 1, separator: ",")` seperti `ratings/_summary`. Bintang diberi `text-warning`, baris diberi `aria-label` "Rating 4,5 dari 5, 2 rating".
+- [ ] **Step 4: Jalankan** perintah Step 2 → hijau. Cek juga `test/controllers/categories_controller_test.rb`, `test/controllers/favorites_controller_test.rb`, `test/controllers/home_controller_test.rb` bila ada.
+- [ ] **Step 5 (Claude): Periksa kode.** **Step 6 (pemilik): Commit.**
+
+---
+
+### Task 17: Urut dan saring di daftar produk
+
+**Konsep:** membaca parameter URL dengan aman (`presence_in`), menggabungkan scope, dan tautan yang membawa parameter lain.
+
+**Files:**
+- Modify: `app/controllers/products_controller.rb`, `app/views/products/index.html.erb`
+- Test: `test/controllers/products_controller_test.rb`
+
+**Interfaces:**
+- Consumes: `Product.by_rating`, `Product.min_rating(4)` (Task 15).
+- Produces: di `ProductsController#index`: `@sort` (`"rating"` atau `nil`), `@min_rating` (`4` atau `nil`); helper privat atau di view untuk membuat tautan pill yang membawa `q`, `category`, `sort`, `min_rating` aktif.
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `products_controller_test.rb`:
+  - `"sort=rating orders by weighted score with unrated products last"` → urutan nama di `.pick-name`
+  - `"default order stays newest first"`
+  - `"min_rating=4 shows only products rated 4 and above"`
+  - `"sort and filter combine with search and category"` → `?q=...&category=...&sort=rating&min_rating=4`
+  - `"pills keep the other active parameters"` → tautan "Rating tertinggi" membawa `q` dan `category`; pill kategori membawa `sort` dan `min_rating`; pill "★ 4 ke atas" aktif menjadi tautan untuk mematikannya
+  - `"odd sort and min_rating values are ignored"` → `sort=abc`, `min_rating=9`, `min_rating=abc` → 200, semua produk tampil, urutan default
+  - `"pagination keeps sort and filter"` → tautan halaman 2 membawa `sort=rating`
+- [ ] **Step 2: Jalankan** `bin/rails test test/controllers/products_controller_test.rb` → merah.
+- [ ] **Step 3 (pemilik): Controller.** `@sort = params[:sort].presence_in(%w[rating])`, `@min_rating = 4 if params[:min_rating] == "4"`; terapkan `min_rating` sebelum paginasi dan `by_rating` sebagai ganti `order` lama bila `@sort`.
+- [ ] **Step 4 (pemilik): View.** Baris pill kedua di bawah pill kategori: "Terbaru", "Rating tertinggi", lalu "★ 4 ke atas" (sakelar). Pill kategori dan "Hapus pencarian" ikut membawa `sort`/`min_rating`. Kelas `filter-pill` + `active` seperti yang ada.
+- [ ] **Step 5: Jalankan** perintah Step 2 → hijau.
+- [ ] **Step 6: Cek di browser:** urutkan "Rating tertinggi", nyalakan ★4, pindah kategori, cari kata, dan pindah halaman; pilihan tetap terbawa.
+- [ ] **Step 7 (Claude): Periksa kode.** **Step 8 (pemilik): Commit.**
+
+---
+
+### Task 18: Penutup tahap 4
+
+- [ ] **Step 1: Jalankan** `bin/rails test`. Syarat selesai: semua tes rating dan produk hijau; failure lain tidak bertambah (baseline: 1 failure lama `NotificationsControllerTest#test_index_is_paginated_20_per_page`).
+- [ ] **Step 2:** `bin/rubocop` untuk file yang diubah di tahap 4.
+- [ ] **Step 3 (Claude):** ubah Status di spec menjadi "tahap 4 selesai". **Step 4 (pemilik): Commit.**

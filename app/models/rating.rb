@@ -25,6 +25,9 @@ class Rating < ApplicationRecord
 
   private
 
+  # after the rating is really saved (or deleted), recount the product's cached numbers
+  after_commit :refresh_product_rating_cache
+
   # validates the attached photos: maximum number is MAX_PHOTOS, each photo must be JPG, PNG, or WebP, and each photo must be no larger than 5 MB.
   def photos_must_be_valid
     attached_photos = photos.attachments
@@ -44,5 +47,9 @@ class Rating < ApplicationRecord
     unless user.purchased?(product)
       errors.add(:base, "Hanya pelanggan yang sudah membeli produk ini yang boleh memberi rating")
     end
+  end
+
+  def refresh_product_rating_cache
+    Product.refresh_rating_cache(product_id)
   end
 end

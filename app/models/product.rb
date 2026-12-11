@@ -59,25 +59,26 @@ class Product < ApplicationRecord
     where("name ILIKE :q OR description ILIKE :q", q: pattern)
   end
 
-  # average stars to one decimal; nil when there are no ratings yet
+  # average stars to one decimal, read from the cached columns (no query); nil when there are no ratings yet
   def average_rating
-    rating_stats[1]&.round(1)&.to_f      # [1] = AVG
+    return nil if ratings_count.zero?
+
+    (ratings_stars_sum.to_f / ratings_count).round(1)
   end
 
-  def ratings_total = rating_stats[0]    # [0] = COUNT
+  def ratings_total = ratings_count
 
-  # reload re-reads the row from the database; also forget the remembered numbers. this is super method
-  def reload(*)
-    @rating_stats = nil
-    super
+  # Recounts the cached rating numbers of one product from the ratings table.
+  # Called by Rating after every change. A product that no longer exists matches no row, so nothing happens.
+  def self.refresh_rating_cache(product_id)
+    where(id: product_id).update_all(<<~SQL)
+      ratings_count     = (SELECT COUNT(*) FROM ratings WHERE ratings.product_id = products.id),
+      ratings_stars_sum = (SELECT COALESCE(SUM(stars), 0) FROM ratings WHERE ratings.product_id = products.id)
+    SQL
   end
 
   private
 
-  # [count, average] in ONE query, remembered for this object
-  def rating_stats
-    @rating_stats ||= ratings.pick(Arel.sql("COUNT(*)"), Arel.sql("AVG(stars)"))
-  end
   # Ensures the uploaded image is JPG, PNG, or WebP and no larger than 5 MB.
   # If the image is invalid, an error message is added to the product.
   def image_must_be_valid

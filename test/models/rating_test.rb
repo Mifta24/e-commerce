@@ -197,4 +197,86 @@ class RatingTest < ActiveSupport::TestCase
       Rating.transaction(requires_new: true) { rating.update_column(:status, nil) }
     end
   end
+
+  # ---- stage 4: the product's cached numbers follow every change ----
+
+  def cache
+    @product.reload.values_at(:ratings_count, :ratings_stars_sum)
+  end
+
+  test "creating a rating updates the product cache" do
+    build_rating(stars: 5).save!
+
+    assert_equal [ 1, 5 ], cache
+  end
+
+  test "changing stars updates the cache without changing the count" do
+    rating = build_rating(stars: 5).tap(&:save!)
+
+    rating.update!(stars: 2)
+
+    assert_equal [ 1, 2 ], cache
+  end
+
+  test "editing only the text keeps the cache the same" do
+    rating = build_rating(stars: 4).tap(&:save!)
+
+    rating.update!(body: "Ternyata bagus")
+
+    assert_equal [ 1, 4 ], cache
+  end
+
+  test "hidden ratings stay in the cache" do
+    rating = build_rating(stars: 5).tap(&:save!)
+
+    rating.hidden!
+
+    assert_equal [ 1, 5 ], cache
+  end
+
+  test "destroying a rating updates the cache" do
+    rating = build_rating(stars: 5).tap(&:save!)
+
+    rating.destroy!
+
+    assert_equal [ 0, 0 ], cache
+  end
+
+  test "several buyers add up" do
+    build_rating(stars: 5).save!
+    Rating.create!(user: another_buyer("Sari"), product: @product, stars: 3)
+    Rating.create!(user: another_buyer("Tono"), product: @product, stars: 4)
+
+    assert_equal [ 3, 12 ], cache
+  end
+
+  test "destroying the user removes their stars from the cache" do
+    build_rating(stars: 5).save!
+    sari = another_buyer("Sari")
+    Rating.create!(user: sari, product: @product, stars: 3)
+
+    sari.orders.destroy_all   # orders would otherwise block deleting the user
+    sari.destroy!
+
+    assert_equal [ 1, 5 ], cache
+  end
+
+  # In the app a product that was ever ordered cannot be deleted (order_items: restrict_with_error),
+  # so the order items are removed first. What matters: the ratings' after_commit runs after the
+  # product row is already gone, and that must not raise.
+  test "destroying the product with its ratings does not raise" do
+    build_rating(stars: 5).save!
+    OrderItem.where(product: @product).delete_all
+
+    assert_nothing_raised { @product.destroy! }
+    assert_equal 0, Rating.where(product_id: @product.id).count
+  end
+
+  test "a rating that fails validation leaves the cache alone" do
+    build_rating(stars: 5).save!
+
+    refute build_rating(stars: 1).save   # duplicate for the same user
+
+    assert_equal [ 1, 5 ], cache
+  end
 end
