@@ -279,4 +279,21 @@ class RatingTest < ActiveSupport::TestCase
 
     assert_equal [ 1, 5 ], cache
   end
+
+  # ---- owner's decision 2026-12-11: a returned order does not allow rating ----
+
+  test "a buyer whose only order was returned cannot rate" do
+    returner = User.create!(name: "Dewi", email_address: "dewi@example.com", password: "password")
+    create_order(user: returner, product: @product, status: :returned)
+
+    refute build_rating(user: returner).valid?
+  end
+
+  test "a rating made before the return can no longer be edited, but its stars still count" do
+    rating = build_rating(stars: 2).tap(&:save!)
+    Order.where(user: @user).update_all(status: Order.statuses[:returned])
+
+    refute rating.update(stars: 5)
+    assert_equal [ 1, 2 ], @product.reload.values_at(:ratings_count, :ratings_stars_sum)
+  end
 end

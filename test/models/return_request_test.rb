@@ -1014,4 +1014,33 @@ class ReturnRequestTest < ActiveSupport::TestCase
       delete_return_requests
     end
   end
+
+  # ---- return in progress (pesanan sampai, Task 1) ----
+  # requested, approved, shipped_back: the return is still running, so the order may not be completed.
+
+  test "IN_PROGRESS_STATUSES is exactly requested, approved and shipped_back" do
+    assert_equal %w[requested approved shipped_back], ReturnRequest::IN_PROGRESS_STATUSES
+  end
+
+  test "in_progress holds only requested, approved and shipped_back" do
+    by_status = ReturnRequest.statuses.keys.index_with do |status|
+      order = create_completed_order
+      create_return_request(order, status: status.to_sym)
+    end
+
+    expected = by_status.values_at("requested", "approved", "shipped_back").map(&:id).sort
+    assert_equal expected, ReturnRequest.in_progress.order(:id).ids
+  end
+
+  test "return_in_progress? follows the request status" do
+    assert_not @order.return_in_progress?, "without a request"
+
+    ReturnRequest.statuses.each_key do |status|
+      create_return_request(@order, status: status.to_sym)
+      expected = %w[requested approved shipped_back].include?(status)
+
+      assert_equal expected, @order.return_in_progress?, "status #{status}"
+      delete_return_requests
+    end
+  end
 end

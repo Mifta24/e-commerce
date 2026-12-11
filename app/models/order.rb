@@ -6,7 +6,7 @@ class Order < ApplicationRecord
   has_many :return_requests, dependent: :restrict_with_error
 
   # returned: the customer sent the item back and the admin accepted it (ReturnRequest#accept); the money goes back via a refund.
-  enum :status, { pending: 0, paid: 1, shipped: 2, completed: 3, canceled: 4, returned: 5 }
+  enum :status, { pending: 0, paid: 1, shipped: 2, delivered: 3,completed: 4, canceled: 5, returned: 6 }
   # List of available couriers. It limits which couriers can be chosen when shipping an order,
   # and keeping it in a constant makes it easy to manage and update across the app.
   COURIERS = [ "JNE", "J&T Express", "SiCepat", "AnterAja", "Pos Indonesia", "Ninja Xpress" ].freeze
@@ -14,7 +14,7 @@ class Order < ApplicationRecord
   # Refund statuses for orders whose money has been or is being returned. A failed refund has not paid anything out, so it is excluded.
   ACTIVE_REFUND_STATUSES = %w[requested succeeded].freeze
   # Order statuses that count as sales: already paid
-  SOLD_STATUSES = %w[paid shipped completed].freeze
+  SOLD_STATUSES = %w[paid shipped delivered completed].freeze
   scope :sold, -> { where(status: SOLD_STATUSES).where.not(id: Refund.where(status: ACTIVE_REFUND_STATUSES).select(:order_id)) }
 
   # Orders within the last N days, counted by calendar date: today + the previous (N - 1) days,
@@ -154,6 +154,9 @@ class Order < ApplicationRecord
     nil
   end
 
+  # true if there is a return request in progress
+  def return_in_progress? = return_requests.in_progress.exists?
+    
   # the return request whose status is not canceled
   def active_return_request = return_requests.where.not(status: :canceled).first
 

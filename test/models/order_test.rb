@@ -318,6 +318,21 @@ class OrderTest < ActiveSupport::TestCase
     assert_equal "Pesanan belum diterima.", order.return_blocker
   end
 
+  # ---- delivered status (pesanan sampai, Task 1) ----
+
+  test "delivered is status 6 and old values keep their numbers" do
+    expected = { "pending" => 0, "paid" => 1, "shipped" => 2, "completed" => 3,
+                 "canceled" => 4, "returned" => 5, "delivered" => 6 }
+
+    assert_equal expected, Order.statuses
+  end
+
+  test "sold includes delivered orders" do
+    order = create_delivered_order
+
+    assert_includes Order.sold, order
+  end
+
   # ---- sales reports exclude refunded orders (returns stage 5, Task 3) ----
 
   test "sold includes paid, shipped, and completed orders that are not refunded" do

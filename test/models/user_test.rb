@@ -67,7 +67,23 @@ class UserTest < ActiveSupport::TestCase
     assert_includes Order.sold, other_order
   end
 
-  test "purchased? is true for completed and returned orders, false otherwise" do
+  test "total_spent counts delivered orders" do
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    create_delivered_order
+
+    assert_equal 10_000, User.with_stats.find(@user.id).total_spent
+  end
+
+  test "purchased? is false for a delivered order" do
+    @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
+    create_delivered_order
+
+    assert_not @user.purchased?(@product)
+  end
+
+  test "purchased? is true only for completed orders" do
     user    = User.create!(name: "Rina", email_address: "rina@example.com", password: "password")
     product = Product.create!(name: "Produk R", price: 10_000, stock: 3)
 
@@ -77,8 +93,8 @@ class UserTest < ActiveSupport::TestCase
     order.update_columns(status: Order.statuses[:completed])
     assert user.purchased?(product)
 
-    # a returned item was still bought and received, so the customer may still rate it
+    # owner's decision (2026-12-11): a returned order no longer counts as a purchase for rating
     order.update_columns(status: Order.statuses[:returned])
-    assert user.purchased?(product)
+    assert_not user.purchased?(product)
   end
 end

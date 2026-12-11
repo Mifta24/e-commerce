@@ -4,6 +4,7 @@ class ReturnRequest < ApplicationRecord
   belongs_to :refund, optional: true
   has_many_attached :photos
 
+  IN_PROGRESS_STATUSES = %w[requested approved shipped_back].freeze
   # Return reasons as a constant, to make data analysis easier. "Lainnya" (Other) covers reasons not in this list.
   REASONS = [ "Barang rusak", "Tidak sesuai deskripsi", "Salah kirim", "Jumlah kurang", "Lainnya" ].freeze
   enum :status, { requested: 0, approved: 1, shipped_back: 2, accepted: 3, rejected: 4,
@@ -11,6 +12,8 @@ class ReturnRequest < ApplicationRecord
 
   # Scope for all return requests that can expire
   scope :expirable, -> { approved.where(ship_back_deadline: ...Time.current) }
+
+  scope :in_progress, -> { where(status: IN_PROGRESS_STATUSES) }
 
   # the two statuses awaiting an admin decision
   scope :awaiting_admin, -> { where(status: %i[requested shipped_back]) }

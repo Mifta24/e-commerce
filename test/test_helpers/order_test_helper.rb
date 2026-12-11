@@ -21,6 +21,17 @@ module OrderTestHelper
     order
   end
 
+  # delivered (arrived) and paid order: shipped one day before delivered_at, with a confirmed payment.
+  # Since 2026-12-11 this is the only status from which a return can be requested.
+  def create_delivered_order(user: @user, product: @product, delivered_at: 1.day.ago)
+    order = create_order(user: user, product: product, status: :delivered)
+    order.update!(courier: "JNE", tracking_number: "JNE123",
+                  shipped_at: delivered_at - 1.day, delivered_at: delivered_at)
+    order.payments.create!(channel: :gateway, status: :confirmed, amount: product.price,
+                           external_id: "ch_#{SecureRandom.hex(4)}", paid_at: delivered_at - 2.days)
+    order
+  end
+
   # valid return request with one PNG photo; the final status can be set
   def create_return_request(order, status: :requested)
     return_request = ReturnRequest.new(order: order, user: order.user, reason: "Barang rusak")

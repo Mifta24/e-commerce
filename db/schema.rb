@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_082504) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_094524) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -195,6 +195,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_082504) do
     t.datetime "completed_at"
     t.string "invoice_number"
     t.datetime "reminded_at"
+    t.datetime "delivered_at"
     t.index ["invoice_number"], name: "index_orders_on_invoice_number", unique: true
     t.index ["status", "created_at"], name: "index_orders_on_status_and_created_at"
     t.index ["user_id"], name: "index_orders_on_user_id"

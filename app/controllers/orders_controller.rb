@@ -3,7 +3,6 @@ class OrdersController < ApplicationController
 
   def index
     @orders = current_user.orders.includes(:payments).order(created_at: :desc)
-
   end
 
   def show
@@ -13,7 +12,7 @@ class OrdersController < ApplicationController
     @my_rating = current_user&.ratings&.find_by(product: @product)
     # rating opens only once THIS order has been received; purchased? looks at all of the user's
     # orders, so on its own it would open the form for a new order whose product was received earlier
-    @can_rate = (@order.completed? || @order.returned?) && current_user.purchased?(@product)
+    @can_rate = @order.completed? && current_user.purchased?(@product)
   end
 
   def new
