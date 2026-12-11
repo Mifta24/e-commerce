@@ -3,11 +3,16 @@ class ProductsController < ApplicationController
   allow_unauthenticated_access # the catalog is open to the public
 
   def index
+    # only known values are used; anything else falls back to the default
+    @sort = params[:sort].presence_in(%w[rating])
+    @min_rating = 4 if params[:min_rating] == "4"
     @categories = Category.order(:name)
     @selected_category = @categories.find_by(id: params[:category])
     # Optional filter via ?category=ID. An unknown ID is treated as "All".
-    @products = Product.search(params[:q]).order(created_at: :desc, id: :desc)
+    @products = Product.search(params[:q]).with_attached_image.order(created_at: :desc, id: :desc)
     @products = @products.where(category: @selected_category) if @selected_category
+    @products = @products.reorder(nil).by_rating if @sort
+    @products = @products.min_rating(@min_rating) if @min_rating
     @products = @products.page(params[:page]).per(12)
   end
 

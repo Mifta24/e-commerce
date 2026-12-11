@@ -2,15 +2,22 @@
   <div class="fav-slot">
     <%= render "favorites/button", product: product %>
   </div>
- <div class="pick-image tile--<%= tone_for(product) %>">
-  <% if product.image.attached? %>
-    <%= image_tag product.image.variant(:thumb), alt: product.name, class: "product-img" %>
-  <% else %>
-    <i class="bi bi-bag-heart tile-icon" aria-hidden="true"></i>
-  <% end %>
-</div>
+  <div class="pick-image tile--<%= tone_for(product) %>">
+    <% if product.image.attached? %>
+      <%= image_tag product.image.variant(:thumb), alt: product.name, class: "product-img" %>
+    <% else %>
+      <i class="bi bi-bag-heart tile-icon" aria-hidden="true"></i>
+    <% end %>
+  </div>
 
   <div class="pick-name text-truncate" title="<%= product.name %>"><%= product.name %></div>
+  <% if product.ratings_total.positive? %>
+    <% average = number_with_precision(product.average_rating, precision: 1, separator: ",") %>
+    <div class="pick-rating small text-body-secondary"
+         aria-label="Rating <%= average %> dari 5, <%= product.ratings_total %> rating">
+      <span class="text-warning" aria-hidden="true">★</span> <%= average %> (<%= product.ratings_total %>)
+    </div>
+  <% end %>
   <div class="pick-price">
     <%= rupiah(product.price) %>
     <% if product.stock.zero? %><span class="pill-tag pill-tag--danger ms-1">Habis</span><% end %>

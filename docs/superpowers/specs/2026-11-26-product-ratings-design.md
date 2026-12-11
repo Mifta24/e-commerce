@@ -1,6 +1,6 @@
 # Rating Produk dari Pembeli — Desain Singkat
 
-Tanggal: 2026-11-26 (tahap 2 ditambahkan 2026-11-27, tahap 3 dan 4 ditambahkan 2026-12-11). Status: tahap 1 (bintang) dan tahap 2 (teks ulasan) selesai, termasuk pengaman agregat (check constraint bintang, satu query rata-rata+jumlah, klik ganda tidak error 500); tahap 3 (foto + moderasi admin) selesai 2026-12-11 (rencana: plans/2026-11-26-rating-produk.md, Task 9–13). Tahap 4 (rating di kartu produk, urut dan saring) disetujui pemilik 2026-12-11 (rencana: Task 14–18).
+Tanggal: 2026-11-26 (tahap 2 ditambahkan 2026-11-27, tahap 3 dan 4 ditambahkan 2026-12-11). Status: tahap 1 (bintang) dan tahap 2 (teks ulasan) selesai, termasuk pengaman agregat (check constraint bintang, satu query rata-rata+jumlah, klik ganda tidak error 500); tahap 3 (foto + moderasi admin) selesai 2026-12-11 (rencana: plans/2026-11-26-rating-produk.md, Task 9–13). Tahap 4 (rating di kartu produk, urut dan saring) selesai 2026-12-11 (rencana: Task 14–18).
 
 ## Tujuan dan alasan
 Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menampilkan rata-rata bintang dan jumlah rating. Hanya user yang pesanannya sudah `completed` dan berisi produk itu yang boleh memberi rating, supaya angkanya bisa dipercaya. Fitur ini juga bahan belajar Rails untuk pemilik proyek, jadi polanya harus mudah diikuti dan mirip kode yang sudah ada (`Favorite`, `CommentsController`).
