@@ -15,6 +15,9 @@ class RatingsController < ApplicationController
     else
       redirect_to_rating(alert: rating.errors.full_messages.to_sentence)
     end
+  rescue ActiveRecord::RecordNotUnique
+    # This rescue handles the case where a user tries to create a second rating for the same product. The database enforces uniqueness, so if a duplicate is attempted, it raises an error. We catch that and redirect with an alert.
+    redirect_to_rating(alert: "Anda sudah memberi rating untuk produk ini.")
   end
 
   def update

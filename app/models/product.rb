@@ -61,13 +61,23 @@ class Product < ApplicationRecord
 
   # average stars to one decimal; nil when there are no ratings yet
   def average_rating
-    ratings.average(:stars)&.round(1)&.to_f
+    rating_stats[1]&.round(1)&.to_f      # [1] = AVG
   end
 
-  def ratings_total = ratings.count
+  def ratings_total = rating_stats[0]    # [0] = COUNT
+
+  # reload re-reads the row from the database; also forget the remembered numbers. this is super method
+  def reload(*)
+    @rating_stats = nil
+    super
+  end
     
   private
 
+  # [count, average] in ONE query, remembered for this object
+  def rating_stats
+    @rating_stats ||= ratings.pick(Arel.sql("COUNT(*)"), Arel.sql("AVG(stars)"))
+  end
   # Ensures the uploaded image is JPG, PNG, or WebP and no larger than 5 MB.
   # If the image is invalid, an error message is added to the product.
   def image_must_be_valid
