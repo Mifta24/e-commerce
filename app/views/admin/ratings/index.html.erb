@@ -1,0 +1,74 @@
+<% content_for :title, "Ulasan | Admin" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Admin · <%= @ratings.total_count %> ulasan</p>
+    <h1 class="section-title"><strong>Ulasan</strong></h1>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <%= link_to "Semua", admin_ratings_path, class: "filter-pill #{'active' if @status.blank?}" %>
+  <%= link_to "Tampil", admin_ratings_path(status: "visible"),
+        class: "filter-pill #{'active' if @status == 'visible'}" %>
+  <%= link_to "Disembunyikan", admin_ratings_path(status: "hidden"),
+        class: "filter-pill #{'active' if @status == 'hidden'}" %>
+</div>
+
+<% if @ratings.any? %>
+  <div class="table-card">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Produk</th>
+          <th>Pembeli</th>
+          <th>Bintang</th>
+          <th>Isi</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @ratings.each do |rating| %>
+          <tr>
+            <td class="text-nowrap"><%= rating.created_at.strftime("%d-%m-%Y %H:%M") %></td>
+            <td><%= link_to rating.product.name, product_path(rating.product, anchor: "rating") %></td>
+            <td>
+              <%= rating.user.name %>
+              <div class="small text-body-secondary"><%= rating.user.email_address %></div>
+            </td>
+            <td class="text-warning text-nowrap"><%= star_rating(rating.stars) %></td>
+            <td>
+              <%# body can be nil on a photo-only review %>
+              <% if rating.body.present? %>
+                <p class="mb-2"><%= truncate(rating.body, length: 120) %></p>
+              <% end %>
+              <%= render "ratings/photos", rating: rating %>
+            </td>
+            <td>
+              <% if rating.hidden? %>
+                <span class="pill-tag pill-tag--danger">Disembunyikan</span>
+              <% else %>
+                <span class="pill-tag pill-tag--muted">Tampil</span>
+              <% end %>
+            </td>
+            <td class="text-end">
+              <% if rating.hidden? %>
+                <%= button_to "Tampilkan", restore_admin_rating_path(rating), method: :patch,
+                      class: "btn btn-sm btn-ink" %>
+              <% else %>
+                <%= button_to "Sembunyikan", hide_admin_rating_path(rating), method: :patch,
+                      class: "btn btn-sm btn-outline-danger" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= paginate @ratings %>
+<% else %>
+  <p class="text-center text-body-secondary py-5">Belum ada ulasan.</p>
+<% end %>

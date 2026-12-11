@@ -51,7 +51,7 @@ Rails.application.routes.draw do
 
 
   resource :notification_settings, only: %i[show update]
-  
+
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
@@ -102,6 +102,14 @@ Rails.application.routes.draw do
         patch :restore
       end
     end
+
+    resources :ratings, only: :index do
+      member do
+        patch :hide
+        patch :restore
+      end
+    end
+
     # admin chat inbox: view conversations and reply
     resources :conversations, only: %i[index show] do
       resources :messages, only: :create

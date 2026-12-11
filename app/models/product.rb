@@ -18,7 +18,7 @@ class Product < ApplicationRecord
     # image optimization: creates thumbnail and medium versions of the uploaded image, so the app can
     # show the size it needs, e.g. the thumbnail in product lists and the medium version on the product detail page.
     # The thumbnail is at most 300x300 pixels.
-    attachable.variant :thumb, resize_to_limit: [ 300, 300 ] , preprocessed: true , format: :webp
+    attachable.variant :thumb, resize_to_limit: [ 300, 300 ], preprocessed: true, format: :webp
     # the medium version is at most 800x800 pixels.
     attachable.variant :medium, resize_to_limit: [ 800, 800 ], format: :webp
   end
@@ -28,7 +28,7 @@ class Product < ApplicationRecord
   LOW_STOCK = 5
   scope :low_stock, -> { where(stock: 1..LOW_STOCK) }
   scope :out_of_stock, -> { where(stock: 0) }
- 
+
   # Best-selling product of the last 30 days, based on the item quantity
   # in paid orders. If there are no sales yet, fall back to the newest product.
   def self.top_of_the_month
@@ -71,7 +71,7 @@ class Product < ApplicationRecord
     @rating_stats = nil
     super
   end
-    
+
   private
 
   # [count, average] in ONE query, remembered for this object
@@ -91,6 +91,4 @@ class Product < ApplicationRecord
       errors.add(:image, "maksimal 5 MB")
     end
   end
-
- 
 end

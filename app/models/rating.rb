@@ -15,14 +15,14 @@ class Rating < ApplicationRecord
   normalizes :body, with: ->(text) { text.strip.presence }
 
   # numericality reads the raw form value, so "4.5" and "abc" are rejected
-  validates :stars, numericality: {only_integer: true, in: 1..5}
-  validates :user_id, uniqueness: {scope: :product_id, message: "hanya boleh memberi rating satu kali untuk setiap produk"}
+  validates :stars, numericality: { only_integer: true, in: 1..5 }
+  validates :user_id, uniqueness: { scope: :product_id, message: "hanya boleh memberi rating satu kali untuk setiap produk" }
   validates :body, length: { maximum: MAX_BODY }
   validate :must_have_purchased
   validate :photos_must_be_valid
 
-  scope :with_review, -> {where.not(body: nil).or(where(id: ActiveStorage::Attachment.where(record_type: "Rating", name: "photos").select(:record_id)))}
-  
+  scope :with_review, -> { where.not(body: nil).or(where(id: ActiveStorage::Attachment.where(record_type: "Rating", name: "photos").select(:record_id))) }
+
   private
 
   # validates the attached photos: maximum number is MAX_PHOTOS, each photo must be JPG, PNG, or WebP, and each photo must be no larger than 5 MB.
