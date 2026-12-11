@@ -35,7 +35,8 @@ module Authentication
     end
 
     def after_authentication_url
-      session.delete(:return_to_after_authenticating) || root_url
+      # admins land on the admin dashboard; everyone else on the storefront
+      session.delete(:return_to_after_authenticating) || (Current.user&.admin? ? admin_root_url : root_url)
     end
 
     def start_new_session_for(user)

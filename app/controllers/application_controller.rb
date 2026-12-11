@@ -61,7 +61,7 @@ class ApplicationController < ActionController::Base
   def require_admin
     redirect_to root_path, alert: "Anda tidak punya akses." unless admin?
   end
-  
+
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
 end
