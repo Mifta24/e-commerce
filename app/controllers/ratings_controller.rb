@@ -38,10 +38,8 @@ class RatingsController < ApplicationController
 
   # raw values: do not call to_i here, otherwise "4.5" would slip through as 4
   def rating_attributes
-    # extracts the star value (and body) from the params submitted by the form.
-    # Expects a params[:rating][:stars] structure; params.expect ensures only the
-    # expected parameters are taken, reducing the risk of errors or data tampering.
-    params.expect(rating: %i[ stars body ])
+    attributes = params.expect(rating: [ :stars, :body, photos: [] ])
+   Array(attributes[:photos]).compact_blank.empty? ? attributes.except(:photos) : attributes
   end
 
   def redirect_to_rating(**flash_messages)

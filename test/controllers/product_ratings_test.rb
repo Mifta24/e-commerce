@@ -118,4 +118,148 @@ class ProductRatingsTest < ActionDispatch::IntegrationTest
     get product_url(@product, reviews_page: 999)
     assert_response :success
   end
+
+  # ---- stage 3: photo field in the form ----
+
+  test "rating form has a labelled photo field for up to three images" do
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating form[enctype='multipart/form-data']"
+    assert_select "#rating form input[type=file][name='rating[photos][]'][multiple][accept='image/jpeg,image/png,image/webp']"
+    assert_select "#rating form label", text: "Foto (opsional, maks 3, JPG/PNG/WebP, maks 5 MB)"
+  end
+
+  test "owner with photos sees their thumbnails and that new photos replace them" do
+    rating = Rating.new(user: @buyer, product: @product, stars: 4, body: "Bagus")
+    rating.photos.attach(uploaded_photo)
+    rating.save!
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating form img[alt='Foto ulasan']", 1
+    assert_select "#rating form", text: /Memilih foto baru akan mengganti foto lama\./
+  end
+
+  test "rating form without photos does not show the replace note" do
+    Rating.create!(user: @buyer, product: @product, stars: 4)
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating form img", 0
+    assert_no_match "Memilih foto baru", response.body
+  end
+
+  # ---- stage 3: photos in the review list and hidden reviews ----
+
+  # a completed buyer of @product whose rating has the given number of photos
+  def rated_with_photos(name, photos: 1, **attributes)
+    user = User.create!(name: name, email_address: "#{name.downcase}-#{SecureRandom.hex(3)}@example.com", password: "password")
+    create_order(user: user, product: @product)
+    Rating.new({ user: user, product: @product, stars: 4 }.merge(attributes)).tap do |rating|
+      photos.times { |i| rating.photos.attach(uploaded_photo(name: "foto#{i}.png")) }
+      rating.save!
+    end
+  end
+
+  # number of SQL queries one request makes (schema and transaction noise excluded).
+  # Cached queries still count: in tests the query cache can outlive a request, and an
+  # N+1 is the same mistake whether or not the database is actually hit.
+  def count_queries
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
+    count
+  end
+
+  test "photo-only review appears in the list with a thumbnail linking to the larger photo" do
+    rated_with_photos("Andi", photos: 1)   # no text
+
+    get product_url(@product)
+
+    links = css_select("#rating .review-card a[target=_blank][rel~=noopener]")
+    assert_equal 1, links.size
+    image = links.first.at_css("img[alt='Foto ulasan']")
+    assert image, "the link should wrap the thumbnail"
+    assert_match %r{/rails/active_storage/representations/}, links.first["href"]
+    assert_not_equal image["src"], links.first["href"], "the link should open the larger version, not the thumbnail"
+  end
+
+  test "each photo of a review is shown" do
+    rated_with_photos("Andi", photos: 3, body: "Lengkap")
+
+    get product_url(@product)
+
+    assert_select "#rating .review-card img[alt='Foto ulasan']", 3
+  end
+
+  test "review without photos shows no images" do
+    rated_by("Andi", stars: 5, body: "Tanpa foto")
+
+    get product_url(@product)
+
+    assert_select "#rating .review-card img", 0
+  end
+
+  test "photos in the review list do not add queries per review" do
+    rated_with_photos("Andi", photos: 2, body: "Satu")
+    get product_url(@product)   # warm up
+    few = count_queries { get product_url(@product) }
+
+    3.times { |i| rated_with_photos("User#{i}", photos: 2, body: "Lagi #{i}") }
+    many = count_queries { get product_url(@product) }
+
+    assert_equal few, many, "queries grew from #{few} to #{many}: preload users and photos in @reviews"
+  end
+
+  test "hidden review text and photos are not shown to other visitors, but its stars still count" do
+    rated_by("Andi", stars: 5, body: "Bagus sekali")
+    rated_with_photos("Sari", photos: 1, stars: 1, body: "rahasia", status: :hidden)
+
+    get product_url(@product)
+
+    assert_select "#rating .review-card", 1
+    assert_no_match "rahasia", response.body
+    assert_select "#rating img[alt='Foto ulasan']", 0
+    assert_select "#rating", text: /\(2 rating\)/
+    assert_select "#rating", text: /3,0/
+  end
+
+  test "owner of a hidden review sees it in their panel with the hidden note" do
+    rating = Rating.new(user: @buyer, product: @product, stars: 2, body: "Ulasan saya", status: :hidden)
+    rating.photos.attach(uploaded_photo)
+    rating.save!
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating", text: /Ulasan ini disembunyikan oleh admin\./
+    assert_select "#rating .review-card", 0   # still not in the public list
+    # shown in the panel itself, not only inside the collapsed edit form
+    # (the form has the text in a <textarea> and thumbnails without a link)
+    assert_select "#rating .panel p", text: /Ulasan saya/
+    assert_select "#rating .panel a[target=_blank] img[alt='Foto ulasan']", 1
+  end
+
+  test "owner of a visible review does not see the hidden note" do
+    Rating.create!(user: @buyer, product: @product, stars: 5, body: "Ulasan saya")
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_no_match "disembunyikan oleh admin", response.body
+  end
+
+  test "other signed-in buyers do not see the hidden note of someone else's review" do
+    rated_by("Sari", stars: 1, body: "rahasia").hidden!
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_no_match "disembunyikan oleh admin", response.body
+    assert_no_match "rahasia", response.body
+  end
 end

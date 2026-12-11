@@ -11,5 +11,20 @@
   </div>
   <%= form.text_area :body, value: my_rating&.body, rows: 3, maxlength: Rating::MAX_BODY,
       class: "form-control mb-3", placeholder: "Ceritakan pengalamanmu dengan produk ini (opsional)", "aria-label": "Tulis ulasan" %>
+  <%= form.label :photos, "Foto (opsional, maks 3, JPG/PNG/WebP, maks 5 MB)", class: "form-label" %>
+  <%= form.file_field :photos, multiple: true, accept: "image/jpeg,image/png,image/webp",
+      class: "form-control mb-3" %>
+  <% if my_rating&.photos&.attached? %>
+    <div class="mb-3">
+      <p class="mb-1">Memilih foto baru akan mengganti foto lama.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <% my_rating.photos.each do |photo| %>
+          <div class="position-relative">
+            <%= image_tag photo.variant(:thumb), alt: "Foto ulasan", class: "rounded" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
   <%= form.submit my_rating ? "Ubah Rating" : "Beri Rating", class: "btn btn-ink" %>
 <% end %>

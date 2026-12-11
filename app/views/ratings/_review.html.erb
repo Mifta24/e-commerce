@@ -5,5 +5,9 @@
     <span class="text-warning"><%= star_rating(rating.stars) %></span> ·
     <%= rating.created_at.strftime("%d-%m-%Y") %>
   </p>
-  <%= simple_format(h(rating.body), { class: "mb-0" }) %>
+  <%= render "ratings/photos", rating: rating %>
+  <% if rating.body.present? %>
+    <%= simple_format(h(rating.body), { class: "mb-0" }) %>
+  <% end %>
+
 </article>

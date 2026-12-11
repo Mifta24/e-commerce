@@ -73,4 +73,14 @@ class ProductTest < ActiveSupport::TestCase
     assert_equal 2, product.reload.ratings_total     # reload reads again
     assert_equal 3.0, product.average_rating
   end
+
+  test "hidden ratings still count toward average and total" do
+    product = Product.create!(name: "Topi", price: 30_000, stock: 5)
+    rate(product, 5)
+    rate(product, 1).hidden!
+
+    product = Product.find(product.id)
+    assert_equal 2, product.ratings_total
+    assert_equal 3.0, product.average_rating
+  end
 end

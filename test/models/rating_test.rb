@@ -98,4 +98,103 @@ class RatingTest < ActiveSupport::TestCase
     end
     assert_equal 5, rating.reload.stars
   end
+
+  # ---- stage 3: status and photos ----
+
+  # a new user with a completed order for @product, so they may rate it
+  def another_buyer(name)
+    User.create!(name: name, email_address: "#{name.downcase}@example.com", password: "password").tap do |user|
+      create_order(user: user, product: @product)
+    end
+  end
+
+  def photo_file(content: "x", type: "image/png", name: "ulasan.png")
+    { io: StringIO.new(content), filename: name, content_type: type, identify: false }
+  end
+
+  # build_rating with photos attached (not saved yet)
+  def build_rating_with_photos(*files, **attributes)
+    build_rating(**attributes).tap { |rating| files.each { |file| rating.photos.attach(file) } }
+  end
+
+  test "new ratings are visible by default" do
+    assert build_rating.tap(&:save!).reload.visible?
+  end
+
+  test "status can be hidden and back to visible" do
+    rating = build_rating.tap(&:save!)
+
+    rating.hidden!
+    assert rating.reload.hidden?
+    rating.visible!
+    assert rating.reload.visible?
+  end
+
+  test "photos are optional and up to MAX_PHOTOS are accepted" do
+    assert_equal 3, Rating::MAX_PHOTOS
+    assert build_rating_with_photos.valid?
+    assert build_rating_with_photos(*Array.new(Rating::MAX_PHOTOS) { photo_file }).valid?
+  end
+
+  test "more than MAX_PHOTOS photos is rejected" do
+    rating = build_rating_with_photos(*Array.new(Rating::MAX_PHOTOS + 1) { photo_file })
+
+    refute rating.valid?
+    assert_includes rating.errors[:photos], "maksimal 3 foto"
+  end
+
+  test "photo must be JPG, PNG, or WebP" do
+    %w[image/jpeg image/png image/webp].each do |type|
+      assert build_rating_with_photos(photo_file(type: type)).valid?, "#{type} should be accepted"
+    end
+
+    rating = build_rating_with_photos(photo_file(type: "image/gif", name: "a.gif"))
+    refute rating.valid?
+    assert_includes rating.errors[:photos], "harus berformat JPG, PNG, atau WebP"
+  end
+
+  test "photo over 5 MB is rejected, exactly 5 MB is accepted" do
+    assert build_rating_with_photos(photo_file(content: "x" * 5.megabytes)).valid?
+
+    rating = build_rating_with_photos(photo_file(content: "x" * (5.megabytes + 1)))
+    refute rating.valid?
+    assert_includes rating.errors[:photos], "maksimal 5 MB per foto"
+  end
+
+  test "saved photos are kept with the rating" do
+    rating = build_rating_with_photos(photo_file, photo_file)
+    rating.save!
+
+    assert_equal 2, rating.reload.photos.count
+  end
+
+  test "with_review includes photo-only ratings and excludes stars-only ones" do
+    photo_only = build_rating_with_photos(photo_file).tap(&:save!)
+    with_text  = Rating.create!(user: another_buyer("Sari"), product: @product, stars: 4, body: "Bagus")
+    Rating.create!(user: another_buyer("Tono"), product: @product, stars: 3)   # stars only
+
+    assert_equal [ photo_only, with_text ].sort_by(&:id), Rating.with_review.order(:id).to_a
+  end
+
+  test "a rating with both text and photos is listed once" do
+    rating = build_rating_with_photos(photo_file, photo_file, body: "Bagus").tap(&:save!)
+
+    assert_equal [ rating ], Rating.with_review.to_a
+  end
+
+  test "with_review still includes hidden ratings; visible.with_review does not" do
+    shown  = build_rating(body: "Bagus").tap(&:save!)
+    hidden = Rating.create!(user: another_buyer("Sari"), product: @product, stars: 1, body: "Kasar", status: :hidden)
+
+    assert_equal [ shown, hidden ].sort_by(&:id), Rating.with_review.order(:id).to_a
+    assert_equal [ shown ], Rating.visible.with_review.to_a
+  end
+
+  test "database requires a status" do
+    rating = build_rating.tap(&:save!)
+
+    assert_raises(ActiveRecord::NotNullViolation) do
+      Rating.transaction(requires_new: true) { rating.update_column(:status, nil) }
+    end
+  end
 end

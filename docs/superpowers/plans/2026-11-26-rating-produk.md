@@ -255,3 +255,173 @@ Jalankan tes per file: `bin/rails test <file>`. Fixture global sudah dimatikan; 
 - [ ] **Step 5: Helper** (`bintang` dan `samarkan_nama`) di `ratings_helper_test.rb`: contoh `samarkan_nama("Budi") == "Bu**"`, `samarkan_nama("Al") == "A**"`, `samarkan_nama(" Siti ") == "Si**"`.
 - [ ] **Step 6: Jalankan** `bin/rails test`. Syarat selesai: tes baru semua hijau, dan failure/error lama tidak bertambah dari baseline (4 failure, 32 error). Skrip uji sementara Claude di folder scratchpad boleh dijadikan bahan awal.
 - [ ] **Step 7: Commit (oleh pemilik).**
+
+---
+
+# Tahap 3: Foto ulasan dan moderasi admin
+
+**Spec:** bagian "Tahap 3: Foto ulasan dan moderasi admin" di [desain](../specs/2026-11-26-product-ratings-design.md).
+
+**Tujuan:** Pembeli bisa melampirkan sampai 3 foto di ulasan, foto tampil sebagai thumbnail di halaman produk, dan admin bisa menyembunyikan/menampilkan ulasan tanpa mengubah rata-rata bintang.
+
+**Arsitektur:** Enum `status` (`visible`/`hidden`) di `ratings` + `has_many_attached :photos` di `Rating`. Moderasi meniru `Comment` + `Admin::CommentsController`; validasi foto meniru `ReturnRequest#photos_must_be_valid`; tampilan foto publik meniru `product.image.variant(:thumb)` (bukan `message_photos`, karena foto ulasan memang publik). `Product#average_rating`/`ratings_total` tidak disentuh, jadi ulasan `hidden` tetap terhitung.
+
+**Aturan kerja tahap ini (keputusan pemilik):** **Claude menulis tes** (merah dulu), **pemilik menulis kode produk** sampai hijau, Claude memeriksa kodenya, **pemilik yang commit**.
+
+**Constraints tahap 3:**
+- `Rating::MAX_PHOTOS = 3`; tipe `image/jpeg`, `image/png`, `image/webp`; maks `5.megabytes` per foto; foto opsional (0 boleh).
+- Pesan error persis seperti `ReturnRequest`: `"maksimal 3 foto"`, `"harus berformat JPG, PNG, atau WebP"`, `"maksimal 5 MB per foto"`.
+- `enum :status, { visible: 0, hidden: 1 }`, kolom `null: false, default: 0`.
+- Bintang ulasan `hidden` tetap dihitung di `average_rating` dan `ratings_total`.
+- Pembeli tidak pernah bisa mengubah `status` (tidak ada di strong params). Edit ulasan `hidden` tetap `hidden`.
+- Edit tanpa memilih foto baru menjaga foto lama; memilih foto baru mengganti semua.
+- Teks untuk pengguna: `"Ulasan ini disembunyikan oleh admin."`, `"Memilih foto baru akan mengganti foto lama."`, label `"Foto (opsional, maks 3, JPG/PNG/WebP, maks 5 MB)"`, menu admin `"Ulasan"`, notice `"Ulasan disembunyikan."` / `"Ulasan ditampilkan kembali."`.
+
+**Review Focus tahap 3:**
+1. Edit ulasan tanpa memilih foto baru tidak menghapus foto lama (field file `multiple` mengirim `""`) (Task 10).
+2. Edit dengan foto baru yang tidak valid ditolak dan foto lama tetap utuh (Task 10).
+3. `rating[status]=visible` yang dikirim manual oleh pembeli diabaikan, baik saat create maupun update ulasan `hidden` (Task 10).
+4. Teks dan foto ulasan `hidden` tidak muncul di halaman produk untuk pengunjung lain, tapi pemiliknya melihatnya dengan catatan (Task 11).
+5. Customer biasa yang mengirim `PATCH /admin/ratings/:id/hide` ditolak dan status tidak berubah (Task 12).
+
+**Struktur file tahap 3:**
+
+| File | Tugas |
+|------|-------|
+| `db/migrate/<ts>_add_status_to_ratings.rb` (baru), `app/models/rating.rb` (ubah) | status, foto, validasi, scope |
+| `app/controllers/ratings_controller.rb`, `app/views/ratings/_form.html.erb` (ubah) | pembeli mengunggah foto |
+| `app/controllers/products_controller.rb`, `app/views/ratings/_review.html.erb`, `_section.html.erb` (ubah), `app/views/ratings/_photos.html.erb` (baru) | menampilkan foto, menyaring `hidden` |
+| `config/routes.rb`, `app/views/admin/shared/_sidebar.html.erb` (ubah), `app/controllers/admin/ratings_controller.rb`, `app/views/admin/ratings/index.html.erb` (baru) | moderasi admin |
+| `test/models/rating_test.rb`, `test/models/product_test.rb`, `test/controllers/ratings_controller_test.rb`, `test/controllers/product_ratings_test.rb` (ubah), `test/controllers/admin/ratings_controller_test.rb` (baru) | tes (ditulis Claude) |
+
+---
+
+### Task 9: Status dan foto di model `Rating`
+
+**Konsep:** enum dengan default di database, `has_many_attached` + `variant`, validasi kustom untuk lampiran, dan scope dengan `.or`.
+
+**Files:**
+- Create: `db/migrate/<ts>_add_status_to_ratings.rb`
+- Modify: `app/models/rating.rb`
+- Test: `test/models/rating_test.rb`, `test/models/product_test.rb`
+
+**Interfaces:**
+- Produces: `ratings.status` (integer, `null: false`, `default: 0`); `Rating#visible?`/`#hidden?`/`#hidden!`/`#visible!`, scope `Rating.visible`/`Rating.hidden`; `Rating::MAX_PHOTOS = 3`; `Rating#photos` (`has_many_attached`, variant `:thumb` `resize_to_limit: [ 160, 160 ]`, `preprocessed: true`, dan `:medium` `resize_to_limit: [ 800, 800 ]`, keduanya `format: :webp`); `Rating.with_review` **berubah arti** menjadi "punya teks ATAU foto" (termasuk `hidden`; penyaringan `visible` dilakukan pemanggil).
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `rating_test.rb`:
+  - `"new ratings are visible by default"` → `assert build_rating.tap(&:save!).visible?`
+  - `"photos are optional and up to MAX_PHOTOS are accepted"` → 0 dan 3 foto `valid?`
+  - `"more than MAX_PHOTOS photos is rejected"` → 4 foto: `assert_includes errors[:photos], "maksimal 3 foto"`
+  - `"photo must be JPG, PNG, or WebP"` → `image/gif`: `assert_includes errors[:photos], "harus berformat JPG, PNG, atau WebP"`
+  - `"photo over 5 MB is rejected, exactly 5 MB is accepted"` → `"maksimal 5 MB per foto"`
+  - `"with_review includes photo-only ratings and excludes stars-only ones"`
+  - `"with_review still includes hidden ratings; visible.with_review does not"`
+
+  Di `product_test.rb`: `"hidden ratings still count toward average and total"` → 5★ visible + 1★ hidden: `ratings_total == 2`, `average_rating == 3.0`.
+
+  Foto dibuat dengan `uploaded_photo` dari `PhotoTestHelper` (sudah ada).
+- [ ] **Step 2: Jalankan** `bin/rails test test/models/rating_test.rb test/models/product_test.rb` → merah (`NoMethodError: visible?` / `photos`).
+- [ ] **Step 3 (pemilik): Migrasi.** `bin/rails g migration AddStatusToRatings status:integer`, ubah menjadi `null: false, default: 0`, lalu `bin/rails db:migrate`. Diharapkan `t.integer "status", default: 0, null: false` di `ratings` pada `db/schema.rb`. Rating lama otomatis `visible`.
+- [ ] **Step 4 (pemilik): Isi `Rating`.** `enum :status, { visible: 0, hidden: 1 }`; `MAX_PHOTOS = 3`; `has_many_attached :photos` dengan blok `variant :thumb` (lihat `Message`); `validate :photos_must_be_valid` (salin dari `ReturnRequest`, tanpa baris "minimal 1 foto", pakai `MAX_PHOTOS`).
+- [ ] **Step 5 (pemilik): Ubah scope `with_review`** menjadi "punya teks atau punya foto". `.or` hanya bisa menggabungkan dua `where` pada model yang sama, jadi foto dicek lewat subquery id:
+  ```ruby
+  where.not(body: nil).or(where(id: ActiveStorage::Attachment.where(record_type: "Rating", name: "photos").select(:record_id)))
+  ```
+- [ ] **Step 6: Jalankan** perintah Step 2 → hijau. Jalankan juga `test/controllers/product_ratings_test.rb` (harus tetap hijau; daftar ulasan belum menyaring `hidden`, itu Task 11).
+- [ ] **Step 7 (Claude): Periksa kode.** **Step 8 (pemilik): Commit.**
+
+---
+
+### Task 10: Pembeli mengunggah foto
+
+**Konsep:** strong params dengan array file, membuang nilai kosong dari field file `multiple`, dan kenapa atribut berbahaya (`status`) tidak boleh di-permit.
+
+**Files:**
+- Modify: `app/controllers/ratings_controller.rb`, `app/views/ratings/_form.html.erb`
+- Test: `test/controllers/ratings_controller_test.rb`
+
+**Interfaces:**
+- Consumes: `Rating#photos`, `Rating::MAX_PHOTOS`, variant `:thumb` (Task 9).
+- Produces: form mengirim `rating[photos][]`; `RatingsController#rating_attributes` mengembalikan `stars`, `body`, dan `photos` **hanya bila ada file yang dipilih**.
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `ratings_controller_test.rb`:
+  - `"buyer creates a rating with photos"` → 2 foto tersimpan (`Rating.last.photos.count == 2`)
+  - `"update without choosing photos keeps the old photos"` → kirim `photos: [""]` (seperti browser), foto lama tetap 1
+  - `"update with new photos replaces the old ones"` → 1 foto lama, kirim 2 baru → `photos.count == 2`, blob lama tidak ada lagi
+  - `"invalid new photo on update is rejected and old photos stay"` → kirim `image/gif`, ada `flash[:alert]`, foto lama tetap
+  - `"status sent by the buyer is ignored on create"` → `rating: { stars: 4, status: "hidden" }` → `Rating.last.visible?`
+  - `"editing a hidden rating keeps it hidden"` → rating `hidden`, PATCH dengan `status: "visible"` dan teks baru → teks berubah, tetap `hidden?`
+- [ ] **Step 2: Jalankan** `bin/rails test test/controllers/ratings_controller_test.rb` → merah.
+- [ ] **Step 3 (pemilik): Strong params.** `params.expect(rating: [ :stars, :body, photos: [] ])` (sama dengan `ReturnRequestsController`), lalu buang kunci `photos` kalau isinya kosong semua (`compact_blank` lalu cek `empty?`). Tanpa langkah ini `photos: [""]` menghapus foto lama.
+- [ ] **Step 4 (pemilik): Form.** Di `_form`, di antara textarea dan tombol: `form.file_field :photos, multiple: true, accept: "image/jpeg,image/png,image/webp"` dengan label dari Constraints. Kalau `my_rating&.photos&.attached?`: tampilkan thumbnail-nya (`image_tag photo.variant(:thumb)`) dan kalimat "Memilih foto baru akan mengganti foto lama." `form_with` otomatis menjadi `multipart` karena ada `file_field`.
+- [ ] **Step 5: Jalankan** perintah Step 2 → hijau.
+- [ ] **Step 6: Cek di browser** sebagai pembeli completed: kirim 2 foto; ubah teks saja (foto tetap); pilih 1 foto baru (foto lama hilang); pilih 4 foto (ditolak, pesan alert).
+- [ ] **Step 7 (Claude): Periksa kode.** **Step 8 (pemilik): Commit.**
+
+---
+
+### Task 11: Foto dan ulasan tersembunyi di halaman produk
+
+**Konsep:** `with_attached_photos` untuk mencegah N+1, partial kecil yang dipakai ulang, dan menampilkan status hanya kepada pemiliknya.
+
+**Files:**
+- Create: `app/views/ratings/_photos.html.erb`
+- Modify: `app/controllers/products_controller.rb`, `app/views/ratings/_review.html.erb`, `app/views/ratings/_section.html.erb`
+- Test: `test/controllers/product_ratings_test.rb`
+
+**Interfaces:**
+- Consumes: `Rating.visible`, `Rating.with_review`, `Rating#hidden?`, variant `:thumb` (Task 9).
+- Produces: `render "ratings/photos", rating:` → deretan `link_to image_tag(photo.variant(:thumb), alt: "Foto ulasan", loading: "lazy"), url_for(photo.variant(:medium)), target: "_blank", rel: "noopener"` (keputusan pemilik 2026-12-11: tautan ukuran penuh memakai variant `:medium` 800×800, bukan file asli); tidak menampilkan apa pun bila tanpa foto. `@reviews` = `@product.ratings.visible.with_review.with_attached_photos.includes(:user)` (urutan dan paginasi tetap).
+
+- [ ] **Step 1 (Claude): Tulis tes merah** di `product_ratings_test.rb`:
+  - `"photo-only review appears in the list with a thumbnail link"` → `assert_select "#rating .review-card a[target=_blank] img"`
+  - `"hidden review text and photos are not shown to other visitors"` → teks `"rahasia"` tidak ada di `response.body`; jumlah `.review-card` berkurang; ringkasan tetap `(2 rating)`
+  - `"owner of a hidden review sees it with the hidden note"` → `"Ulasan ini disembunyikan oleh admin."` ada, teks miliknya ada di panel
+  - `"owner of a visible review does not see the hidden note"`
+- [ ] **Step 2: Jalankan** `bin/rails test test/controllers/product_ratings_test.rb` → merah.
+- [ ] **Step 3 (pemilik): `ProductsController#show`.** Tambah `.visible` dan `.with_attached_photos` ke `@reviews`.
+- [ ] **Step 4 (pemilik): Partial `_photos`** (lihat Interfaces), dipakai di `_review` (di bawah teks) dan di panel "Ulasan Anda" pada `_section`.
+- [ ] **Step 5 (pemilik): Catatan tersembunyi** di panel "Ulasan Anda" pada `_section`: kalau `my_rating.hidden?`, tampilkan kalimat dari Constraints di atas isi ulasan.
+- [ ] **Step 6: Jalankan** perintah Step 2, lalu `test/controllers/orders_controller_test.rb` (halaman pesanan memakai `_section` yang sama) → hijau.
+- [ ] **Step 7: Cek di browser**: thumbnail tampil dan terbuka di tab baru; jumlah query daftar ulasan tidak naik per ulasan (lihat log `bin/dev`).
+- [ ] **Step 8 (Claude): Periksa kode.** **Step 9 (pemilik): Commit.**
+
+---
+
+### Task 12: Moderasi ulasan di admin
+
+**Konsep:** namespace admin, `member` route, dan meniru controller yang sudah ada secara utuh.
+
+**Files:**
+- Create: `app/controllers/admin/ratings_controller.rb`, `app/views/admin/ratings/index.html.erb`
+- Modify: `config/routes.rb`, `app/views/admin/shared/_sidebar.html.erb`
+- Test: `test/controllers/admin/ratings_controller_test.rb`
+
+**Interfaces:**
+- Consumes: `Rating.with_review`, `Rating.statuses`, `#hidden!`/`#visible!`, `_photos` partial (Task 9, 11).
+- Produces: rute `admin_ratings_path`, `hide_admin_rating_path(rating)`, `restore_admin_rating_path(rating)` (PATCH); `Admin::RatingsController#index` (`@status`, `@ratings`: `Rating.with_review.includes(:user, :product).with_attached_photos`, terbaru dulu, filter `?status=`, `.page(params[:page]).per(20)`), `#hide`, `#restore`.
+
+- [ ] **Step 1 (Claude): Tulis tes merah** `test/controllers/admin/ratings_controller_test.rb` (pola `Admin::CommentsControllerTest`):
+  - `"guest is redirected to login"`, `"regular customer is denied access to the index"` (`assert_redirected_to root_url`)
+  - `"admin sees reviews with full name, email, and hidden content"`
+  - `"stars-only ratings are not listed"`
+  - `"status filter shows only hidden reviews"` dan `"unknown status shows all"`
+  - `"admin hides a review"` / `"admin restores a review"` → status berubah, `flash[:notice]` sesuai Constraints, redirect
+  - `"customer cannot hide a review"` → status tetap `visible`
+  - `"hiding does not change the product average"` → `average_rating` sebelum == sesudah
+- [ ] **Step 2: Jalankan** `bin/rails test test/controllers/admin/ratings_controller_test.rb` → merah (routing error).
+- [ ] **Step 3 (pemilik): Rute** di `namespace :admin`, tepat di bawah `resources :comments`: `resources :ratings, only: :index do member { patch :hide; patch :restore } end` (tulis dengan `do ... end` seperti komentar). Cek `bin/rails routes -g admin_rating`.
+- [ ] **Step 4 (pemilik): Controller** salin `Admin::CommentsController`, ganti `Comment` → `Rating` dan pesan notice.
+- [ ] **Step 5 (pemilik): View** salin `admin/comments/index.html.erb`. Kolom: Waktu, Produk (tautan ke `product_path(..., anchor: "rating")`), Pembeli (nama + email), Bintang (`star_rating`), Isi (`truncate(body, length: 120)` + `render "ratings/photos"`), Status, tombol. Judul "Ulasan"; kosong: "Belum ada ulasan."
+- [ ] **Step 6 (pemilik): Sidebar** `admin_nav_link "Ulasan", "star", admin_ratings_path, active: controller_path == "admin/ratings"` di bawah "Diskusi".
+- [ ] **Step 7: Jalankan** perintah Step 2 → hijau.
+- [ ] **Step 8: Cek di browser** sebagai admin: sembunyikan satu ulasan berfoto, buka halaman produk sebagai tamu (hilang, angka rata-rata sama), tampilkan lagi.
+- [ ] **Step 9 (Claude): Periksa kode.** **Step 10 (pemilik): Commit.**
+
+---
+
+### Task 13: Penutup tahap 3
+
+- [ ] **Step 1: Jalankan** `bin/rails test`. Syarat selesai: semua tes rating hijau; failure lain tidak bertambah dari baseline (saat ini 1 failure lama: `NotificationsControllerTest#test_index_is_paginated_20_per_page`, tidak terkait rating).
+- [ ] **Step 2:** `bin/rubocop` untuk file yang diubah di tahap 3.
+- [ ] **Step 3 (Claude):** ubah baris Status di spec menjadi "tahap 3 selesai". **Step 4 (pemilik): Commit.**

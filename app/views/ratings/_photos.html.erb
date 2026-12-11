@@ -1,0 +1,7 @@
+<% if rating.photos.attached? %>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <% rating.photos.each do |photo| %>
+        <%= link_to image_tag(photo.variant(:thumb), alt: "Foto ulasan", loading: "lazy"), url_for(photo.variant(:medium)), target: "_blank", rel: "noopener" %>
+        <% end %>
+    </div>
+<% end %>
