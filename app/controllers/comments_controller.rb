@@ -1,4 +1,5 @@
 class CommentsController < ApplicationController
+  before_action :reject_if_muted, only: :create
   # write limit: 10 comments per minute per user (same pattern as SessionsController)
   rate_limit to: 10, within: 1.minute, only: :create, by: -> { current_user.id },
     with: -> { redirect_to product_path(params[:product_id], anchor: "discussion"), alert: "Terlalu banyak komentar. Coba lagi sebentar." }
@@ -33,5 +34,11 @@ class CommentsController < ApplicationController
   # replies should be expanded.
   def redirect_to_discussion(product, open: nil, **flash_messages)
     redirect_to product_path(product, open: open, anchor: "discussion"), **flash_messages
+  end
+
+  def reject_if_muted
+    if current_user.muted?
+      redirect_to product_path(params[:product_id], anchor: "discussion"), alert: "Akun Anda dibatasi dan tidak dapat berkomentar."
+    end
   end
 end

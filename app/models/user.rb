@@ -64,4 +64,16 @@ class User < ApplicationRecord
     pref = notification_preferences.find_by(kind: kind.to_s)
     pref ? pref.push_enabled : true
   end
+
+  def muted?
+    muted_at.present?
+  end
+
+  def mute!
+    update!(muted_at: Time.current)
+  end
+
+  def unmute!
+    update!(muted_at: nil)
+  end
 end

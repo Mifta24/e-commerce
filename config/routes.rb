@@ -58,12 +58,15 @@ Rails.application.routes.draw do
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
-    resources :products, only: %i[index show] do
+  resources :products, only: %i[index show] do
       # Adds the route for creating comments on a product
       resources :comments, only: :create
       resource :rating, only: %i[create update]
-    end
+  end
 
+  resources :comments, only: [] do
+    resources :reports, only: :create, controller: "comment_reports"
+  end
     resource :registration, only: %i[new create]
 
   # Callback from the payment gateway (POST /webhooks/payments). Secured by a signature, not by login.

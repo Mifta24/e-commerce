@@ -2,7 +2,7 @@ class Comment < ApplicationRecord
   MAX_BODY = 1000
   # REPORT_THRESHOLD is the number of pending reports that hides a comment automatically
   REPORT_THRESHOLD = 3
-  
+
   belongs_to :user
   belongs_to :product
   # optional: true because a top-level comment has no parent

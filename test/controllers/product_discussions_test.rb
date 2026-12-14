@@ -61,7 +61,9 @@ class ProductDiscussionsTest < ActionDispatch::IntegrationTest
     post_comment("Pas kok", user: @responder, parent: top_comment)
     sign_in_as @user
     get product_url(@product)
-    assert_select "#discussion details", 3                # one on the top-level comment, one on the reply
+    # reply form on the top-level comment, reply form on the reply, the collapsed replies list,
+    # and the report form on the reply (written by someone else, so it can be reported)
+    assert_select "#discussion details", 4
     assert_select "#discussion details textarea", text: /@Sari/
   end
 
@@ -97,4 +99,47 @@ test "replies are expanded when ?open=id of the top-level comment is given" do
   get product_url(@product, open: top_comment.id)
   assert_select "#discussion details[open] > summary", /Lihat 1 balasan/
 end
+
+  # ---- reporting (Task 5) ----
+
+  test "guest does not see the report link" do
+    post_comment("komentar orang lain", user: @responder)
+    get product_url(@product)
+    assert_select "#discussion summary", text: /Laporkan/, count: 0
+  end
+
+  test "signed-in buyer sees the report link on someone else's comment but not on their own" do
+    own = post_comment("komentar saya")
+    other = post_comment("komentar orang lain", user: @responder)
+    sign_in_as @user
+    get product_url(@product)
+    assert_select "#discussion summary", text: /Laporkan/, count: 1
+    assert_select "form[action=?]", comment_reports_path(other), 1
+    assert_select "form[action=?]", comment_reports_path(own), 0
+  end
+
+  test "the report form offers every reason" do
+    post_comment("komentar orang lain", user: @responder)
+    sign_in_as @user
+    get product_url(@product)
+    assert_select "select[name=?] option", "comment_report[reason]", 4
+    assert_select "select[name=?]", "comment_report[reason]", text: /Kasar atau menyinggung/
+  end
+
+  test "a comment already reported by the buyer shows 'Sudah dilaporkan' instead of the form" do
+    other = post_comment("komentar orang lain", user: @responder)
+    CommentReport.create!(user: @user, comment: other, reason: :spam)
+    sign_in_as @user
+    get product_url(@product)
+    assert_select "#discussion", /Sudah dilaporkan/
+    assert_select "#discussion summary", text: /Laporkan/, count: 0
+    assert_select "form[action=?]", comment_reports_path(other), 0
+  end
+
+  test "a hidden comment has no report link" do
+    post_comment("komentar tersembunyi", user: @responder, status: :hidden)
+    sign_in_as @user
+    get product_url(@product)
+    assert_select "#discussion summary", text: /Laporkan/, count: 0
+  end
 end
