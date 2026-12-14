@@ -99,12 +99,29 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Pengembalian dana/, response.body)
   end
 
-  # ---- "Pesanan Diterima" button (return stage 1) ----
+  # ---- "Pesanan Selesai" button (the customer finishes the order) ----
+
+  CONFIRM_TEXT = "Setelah pesanan selesai, pengembalian tidak bisa diajukan lagi. Lanjutkan?".freeze
+  IN_PROGRESS  = %i[requested approved shipped_back].freeze
+  ENDED_WITHOUT_REFUND = %i[rejected item_rejected not_received expired canceled].freeze
 
   def create_shipped_order(user: @user)
     create_order(user: user, product: @product, status: :shipped).tap do |order|
       order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
     end
+  end
+
+  # a return in a running status, reached through the real transitions (approve sets the ship-back deadline, ship_back the tracking number)
+  def create_running_return(order, status)
+    case status
+    when :requested    then create_return_request(order)
+    when :approved     then create_return_request(order).tap(&:approve)
+    when :shipped_back then create_shipped_back_return(order)
+    end
+  end
+
+  def finish_button_present?
+    css_select("button, input[type=submit]").any? { |el| el.text.to_s.include?("Pesanan Selesai") || el["value"].to_s.include?("Pesanan Selesai") }
   end
 
   test "customer completes an order that has been shipped" do
@@ -113,9 +130,30 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     patch receive_order_path(shipped_order)
 
     assert_redirected_to order_path(shipped_order)
-    assert_equal "Pesanan diterima. Terima kasih!", flash[:notice]
+    assert_equal "Pesanan selesai. Terima kasih!", flash[:notice]
     assert shipped_order.reload.completed?
     assert_not_nil shipped_order.completed_at
+  end
+
+  test "customer completes a delivered order" do
+    delivered_order = create_delivered_order
+
+    patch receive_order_path(delivered_order)
+
+    assert_redirected_to order_path(delivered_order)
+    assert_equal "Pesanan selesai. Terima kasih!", flash[:notice]
+    assert delivered_order.reload.completed?
+    assert_not_nil delivered_order.completed_at
+  end
+
+  test "customer completes a delivered order whose return ended without a refund" do
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order, status: :rejected)
+
+    patch receive_order_path(delivered_order)
+
+    assert_equal "Pesanan selesai. Terima kasih!", flash[:notice]
+    assert delivered_order.reload.completed?
   end
 
   test "pressing twice does not error and does not change the completion time" do
@@ -129,6 +167,28 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to order_path(shipped_order)
     assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
     assert_equal first_completed_at, shipped_order.reload.completed_at
+  end
+
+  test "receive is refused for a completed order and for an order with a return in progress" do
+    completed_order = create_completed_order(completed_at: Time.zone.local(2026, 11, 20, 10, 0))
+
+    patch receive_order_path(completed_order)
+
+    assert_redirected_to order_path(completed_order)
+    assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert]
+    assert_equal Time.zone.local(2026, 11, 20, 10, 0), completed_order.reload.completed_at
+
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order
+      create_running_return(order, status)
+
+      patch receive_order_path(order)
+
+      assert_redirected_to order_path(order)
+      assert_equal "Pesanan ini tidak bisa diselesaikan.", flash[:alert], "return #{status}"
+      assert order.reload.delivered?, "return #{status}: the order must stay delivered"
+      assert_nil order.completed_at, "return #{status}"
+    end
   end
 
   test "another user's order cannot be completed" do
@@ -164,34 +224,139 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert shipped_order.reload.shipped?
   end
 
-  test "shipped order page shows the Pesanan Diterima button" do
-    shipped_order = create_shipped_order
+  test "Pesanan Selesai button appears for shipped and delivered orders with the confirm text" do
+    [ create_shipped_order, create_delivered_order ].each do |order|
+      get order_path(order)
 
-    get order_path(shipped_order)
-
-    assert_select "form[action=?]", receive_order_path(shipped_order)
-    assert_select "button, input[type=submit]", text: /Pesanan Diterima/
+      assert_select "form[action=?][data-turbo-confirm=?]", receive_order_path(order), CONFIRM_TEXT
+      assert finish_button_present?, "#{order.status}: the Pesanan Selesai button must be present"
+    end
   end
 
-  test "paid and completed order pages do not show the Pesanan Diterima button" do
-    paid_order   = create_order(user: @user, product: @product, status: :paid)
-    completed_order = create_order(user: @user, product: @product, status: :completed)
-
-    [ paid_order, completed_order ].each do |order|
+  test "the old Pesanan Diterima button is gone" do
+    [ create_shipped_order, create_delivered_order ].each do |order|
       get order_path(order)
 
       assert_select "button, input[type=submit]", text: /Pesanan Diterima/, count: 0
     end
   end
 
-  test "completed order page shows the received date" do
+  test "Pesanan Selesai is hidden while a return is in progress" do
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order
+      create_running_return(order, status)
+
+      get order_path(order)
+
+      assert_select "form[action=?]", receive_order_path(order), count: 0
+      assert_not finish_button_present?, "return #{status}: the Pesanan Selesai button must be hidden"
+    end
+  end
+
+  test "Pesanan Selesai is back after a return ended without a refund" do
+    ENDED_WITHOUT_REFUND.each do |status|
+      order = create_delivered_order
+      create_return_request(order, status: status)
+
+      get order_path(order)
+
+      assert_select "form[action=?]", receive_order_path(order)
+    end
+  end
+
+  test "pending, paid and completed order pages do not show the Pesanan Selesai button" do
+    pending_order   = create_order(user: @user, product: @product, status: :pending)
+    paid_order      = create_order(user: @user, product: @product, status: :paid)
+    completed_order = create_order(user: @user, product: @product, status: :completed)
+
+    [ pending_order, paid_order, completed_order ].each do |order|
+      get order_path(order)
+
+      assert_select "form[action=?]", receive_order_path(order), count: 0
+      assert_not finish_button_present?, "#{order.status}: no Pesanan Selesai button"
+    end
+  end
+
+  test "delivered status shows the Sudah Sampai badge" do
+    get order_path(create_delivered_order)
+
+    assert_select ".badge", text: "Sudah Sampai"
+  end
+
+  test "page shows the delivery date for a delivered order and none for a shipped one" do
+    delivered_order = create_delivered_order(delivered_at: Time.zone.local(2026, 12, 1, 10, 0))
+
+    get order_path(delivered_order)
+    assert_select "body", text: /Sampai:? 01-12-2026/
+
+    get order_path(create_shipped_order)
+    assert_no_match(/Sampai:? \d{2}-\d{2}-\d{4}/, response.body)
+  end
+
+  test "page shows the auto-complete date" do
+    delivered_order = create_delivered_order(delivered_at: Time.zone.local(2026, 12, 1, 10, 0))   # + 3 days
+    shipped_order   = create_shipped_order.tap { |o| o.update!(shipped_at: Time.zone.local(2026, 12, 1, 10, 0)) }   # + 5 days
+
+    get order_path(delivered_order)
+    assert_select "body", text: /Selesai otomatis pada 04-12-2026/
+
+    get order_path(shipped_order)
+    assert_select "body", text: /Selesai otomatis pada 06-12-2026/
+  end
+
+  test "completed and paid order pages show no auto-complete date" do
+    [ create_completed_order, create_order(user: @user, product: @product, status: :paid) ].each do |order|
+      get order_path(order)
+
+      assert_no_match(/Selesai otomatis/, response.body)
+    end
+  end
+
+  test "page says auto-completion is paused while a return is in progress" do
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order
+      create_running_return(order, status)
+
+      get order_path(order)
+
+      assert_select "body", text: /Penyelesaian otomatis ditunda/, message: "return #{status}"
+      assert_no_match(/Selesai otomatis pada/, response.body, "return #{status}")
+    end
+  end
+
+  test "a completed order with a running legacy return says nothing about auto-completion" do
+    order = create_completed_order
+    order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 6.days.ago)   # so the Pengiriman panel is shown
+    create_running_return(order, :requested)
+
+    get order_path(order)
+
+    assert_response :success
+    assert_no_match(/Penyelesaian otomatis ditunda/, response.body)
+    assert_no_match(/Selesai otomatis/, response.body)
+  end
+
+  test "a shipped order shows no empty Sampai label" do
+    get order_path(create_shipped_order)
+
+    assert_no_match(/Sampai/, response.body)
+  end
+
+  test "page does not say auto-completion is paused when no return is in progress" do
+    get order_path(create_delivered_order)
+
+    assert_no_match(/Penyelesaian otomatis ditunda/, response.body)
+  end
+
+  test "completed order page shows the completion date as Selesai, not Diterima" do
     completed_order = create_shipped_order
     completed_order.receive
     completed_order.update_columns(completed_at: Time.zone.local(2026, 11, 20, 10, 0))
 
     get order_path(completed_order)
 
-    assert_select "body", text: /Diterima:? 20-11-2026/
+    assert_select "body", text: /Selesai:? 20-11-2026/
+    assert_no_match(/Diterima/, response.body)
   end
 
   test "legacy completed order without completed_at does not break the page" do
@@ -200,10 +365,11 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     get order_path(completed_order)
 
     assert_response :success
+    assert_no_match(/Selesai:/, response.body)
     assert_no_match(/Diterima/, response.body)
   end
 
-  # ---- rating form on the order page: only once THIS order is completed ----
+  # ---- rating form on the order page: only once THIS order is completed, and no return running ----
 
   test "paid order page hides the rating form even if the same product was received in an earlier order" do
     create_order(user: @user, product: @product, status: :completed)
@@ -221,6 +387,46 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     get order_path(completed_order)
 
     assert_select "#rating form"
+  end
+
+  test "rating form is hidden for a delivered order" do
+    get order_path(create_delivered_order)
+
+    assert_response :success
+    assert_select "#rating", count: 0
+  end
+
+  test "rating form is shown for a completed order whose return ended without a refund" do
+    ENDED_WITHOUT_REFUND.each do |status|
+      order = create_completed_order
+      create_return_request(order, status: status)
+
+      get order_path(order)
+
+      assert_select "#rating form", message: "return #{status}"
+    end
+  end
+
+  test "rating form is hidden while a legacy completed order has a return in progress" do
+    IN_PROGRESS.each do |status|
+      order = create_completed_order
+      create_running_return(order, status)
+
+      get order_path(order)
+
+      assert_response :success
+      assert_select "#rating", count: 0, message: "return #{status}"
+    end
+  end
+
+  test "rating form is hidden after a return was accepted" do
+    order = create_delivered_order
+    create_shipped_back_return(order).accept(admin_note: "Barang dalam kondisi baik")
+
+    get order_path(order)
+
+    assert_response :success
+    assert_select "#rating", count: 0
   end
 
   # ---- return request submission on the order page (return stage 2) ----

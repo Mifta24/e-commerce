@@ -1,6 +1,6 @@
 # Pesanan Sampai, Pesanan Selesai yang Final, dan Retur Sebelum Selesai — Desain
 
-Tanggal: 2026-12-11. Status: draf, menunggu persetujuan pemilik (pertanyaan reviewer sudah dijawab).
+Tanggal: 2026-12-11. Status: selesai 2026-12-14 (rencana: plans/2026-12-11-pesanan-sampai.md, Task 1–7).
 Mengubah sebagian [Desain Retur & Refund](2026-12-01-retur-refund-design.md) (bagian 5.1 dan 5.3) dan keputusan "verified = completed" di [Desain Rating](2026-11-26-product-ratings-design.md).
 
 ## 1. Tujuan dan alasan

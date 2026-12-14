@@ -18,13 +18,21 @@
 <div class="row g-4 align-items-start">
   <div class="col-12 col-lg-7">
     <% if @order.shipped_at %>
-      <div class="panel panel--yellow mb-4">
-        <p class="panel-title">Pengiriman</p>
-        <p class="mb-0">
-          Kurir <strong><%= @order.courier %></strong> &middot; No. resi <strong><%= @order.tracking_number %></strong><br>
-          <span class="text-body-secondary small">Dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %></span>
-        </p>
-      </div>
+   <div class="panel panel--yellow mb-4">
+      <p class="panel-title">Pengiriman</p>
+      <p class="mb-0">
+        Kurir <strong><%= @order.courier %></strong> &middot; No. resi <strong><%= @order.tracking_number %></strong><br>
+        <span class="text-body-secondary small">Dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %></span>
+        <% if @order.delivered_at %>
+          <br><span class="text-body-secondary small">Sampai <%= @order.delivered_at.strftime("%d-%m-%Y %H:%M") %></span>
+        <% end %>
+      </p>
+      <% if (@order.shipped? || @order.delivered?) && @order.return_in_progress? %>
+        <p class="text-body-secondary small mb-0 mt-2">Penyelesaian otomatis ditunda selama permintaan pengembalian berjalan.</p>
+      <% elsif @order.auto_complete_at %>
+        <p class="text-body-secondary small mb-0 mt-2">Selesai otomatis pada <%= @order.auto_complete_at.strftime("%d-%m-%Y") %></p>
+      <% end %>
+    </div>
     <% end %>
 
     <div class="panel mb-4">
@@ -84,15 +92,15 @@
     <% end %>
 
     <% if @order.completed_at %>
-      <p class="text-body-secondary small mb-3">Diterima: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
+      <p class="text-body-secondary small mb-3">Selesai: <%= @order.completed_at.strftime("%d-%m-%Y") %></p>
     <% end %>
 
     <div class="d-flex flex-wrap gap-2">
-      <%# button to confirm the goods were received %>
-      <% if @order.shipped? %>
-        <%= button_to "Pesanan Diterima", receive_order_path(@order), method: :patch,
+      <%# button to mark the order as completed %>
+      <% if @order.completable? %>
+        <%= button_to "Pesanan Selesai", receive_order_path(@order), method: :patch,
               class: "btn btn-ink",
-              form: { data: { turbo_confirm: "Pastikan barang sudah kamu terima. Lanjutkan?" } } %>
+              form: { data: { turbo_confirm: "Setelah pesanan selesai, pengembalian tidak bisa diajukan lagi. Lanjutkan?" } } %>
       <% end %>
 
       <%= link_to "Tanya soal pesanan ini", conversation_path(order_id: @order.id), class: "btn btn-outline-ink" %>
@@ -116,8 +124,8 @@
   </aside>
 </div>
 
-<%# the rating form is hidden while the order has a return request %>
-<% if @can_rate && @order.active_return_request.nil? %>
+<%# the rating form is hidden while a return is in progress; a return that ended without a refund does not block it %>
+<% if @can_rate && !@order.return_in_progress? %>
   <%= render "ratings/section", product: @product, can_rate: @can_rate, my_rating: @my_rating, reviews: @reviews %>
 <% end %>
 

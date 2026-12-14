@@ -32,9 +32,8 @@ class Product < ApplicationRecord
   # Best-selling product of the last 30 days, based on the item quantity
   # in paid orders. If there are no sales yet, fall back to the newest product.
   def self.top_of_the_month
-    # orders with status paid, shipped, or completed created in the last 30 days. Used to rank
-    # the best-selling product by the number of items ordered.
-    # sold_orders = Order.where(status: %i[paid shipped completed], created_at: 30.days.ago..Time.current)
+    # orders that count as a sale (Order::SOLD_STATUSES: paid, shipped, delivered, completed) created in the last 30 days.
+    # Used to rank the best-selling product by the number of items ordered.
     sold_orders = Order.sold.within_days(30)
     # Arel.sql lets us embed a raw SQL fragment (the SUM ordering) in the ActiveRecord query
     # without Rails rejecting it as unsafe raw SQL.

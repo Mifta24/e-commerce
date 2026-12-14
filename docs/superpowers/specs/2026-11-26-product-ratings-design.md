@@ -24,7 +24,7 @@ Calon pembeli ingin tahu seberapa puas pembeli sebelumnya. Halaman produk menamp
 3. Kolom `rating` di `Comment`. Ditolak: mencampur diskusi berbalas dan bermoderasi dengan satu nilai per user per produk.
 
 ## Keputusan pemilik
-- Verified = pesanan berstatus `completed`. **Ditegaskan 2026-12-11:** pesanan berstatus `returned` tidak dihitung (fitur retur sempat menambahkannya ke `User#purchased?`, lalu dihapus pemilik). Akibatnya: pembeli yang meretur tidak bisa memberi rating, rating yang ia buat sebelum retur tidak bisa diubah lagi, tetapi bintangnya tetap dihitung di rata-rata.
+- Verified = pesanan berstatus `completed`. **Diperbarui 2026-12-14 ([Desain Pesanan Sampai](2026-12-11-pesanan-sampai-design.md)):** retur kini hanya bisa diajukan dari pesanan `delivered`, jadi pesanan `completed` final dan tidak pernah punya retur baru. Retur yang masih berjalan (`requested`/`approved`/`shipped_back`) menunda penyelesaian dan menyembunyikan form rating untuk pesanan `completed` lama. Retur yang berakhir tanpa refund (ditolak, barang tidak layak, tidak sampai, kedaluwarsa, dibatalkan) tidak menghalangi rating. Pesanan `delivered` belum bisa menilai. **Ditegaskan 2026-12-11:** pesanan berstatus `returned` tidak dihitung (fitur retur sempat menambahkannya ke `User#purchased?`, lalu dihapus pemilik). Akibatnya: pembeli yang meretur tidak bisa memberi rating, rating yang ia buat sebelum retur tidak bisa diubah lagi, tetapi bintangnya tetap dihitung di rata-rata.
 - Hanya pembeli `completed` yang boleh memberi rating (form disembunyikan untuk yang lain dan server menolak kiriman manual).
 
 ## Desain (pilihan saya, belum disebut pemilik secara rinci)

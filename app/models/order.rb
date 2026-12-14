@@ -249,8 +249,10 @@ class Order < ApplicationRecord
     shipped
   end
 
-  def receive  = finish_shipped   # customer
-  # shipped -> completed  admin and job action
+  # shipped / delivered -> completed, pressed by the customer ("Pesanan Selesai")
+  def receive  = finish_shipped
+  # shipped / delivered -> completed, by an admin ("Tandai selesai") or the auto-complete job.
+  # false while a return is in progress (see completable?)
   def complete
    finish_shipped
   end
@@ -333,7 +335,8 @@ end
     update_column(:invoice_number, format("INV/%s/%06d", created_at.strftime("%Y%m%d"), id))
   end
 
-  # Used by the complete callback
+  # Used by receive and complete: shipped / delivered -> completed, unless a return is in progress.
+  # completable? is checked inside the lock so two presses at once cannot both complete the order.
   def finish_shipped
     with_lock do
       return false unless completable?

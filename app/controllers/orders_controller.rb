@@ -10,8 +10,8 @@ class OrdersController < ApplicationController
     # the product of the order's first item
     @product = @order.order_items.first&.product
     @my_rating = current_user&.ratings&.find_by(product: @product)
-    # rating opens only once THIS order has been received; purchased? looks at all of the user's
-    # orders, so on its own it would open the form for a new order whose product was received earlier
+    # rating opens only once THIS order is completed; purchased? looks at all of the user's orders,
+    # so on its own it would open the form for a new order whose product was received earlier
     @can_rate = @order.completed? && current_user.purchased?(@product)
   end
 
@@ -54,7 +54,7 @@ class OrdersController < ApplicationController
     order = current_user.orders.find(params[:id])
 
     if order.receive
-      redirect_to order_path(order), notice: "Pesanan diterima. Terima kasih!"
+      redirect_to order_path(order), notice: "Pesanan selesai. Terima kasih!"
     else
       redirect_to order_path(order), alert: "Pesanan ini tidak bisa diselesaikan."
     end
