@@ -1,0 +1,59 @@
+<% content_for :title, "Laporan | Admin" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Admin · <%= @comments.total_count %> komentar dilaporkan</p>
+    <h1 class="section-title"><strong>Laporan</strong></h1>
+  </div>
+</div>
+
+<% if @comments.any? %>
+  <div class="table-card">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Komentar</th>
+          <th>Penulis</th>
+          <th>Produk</th>
+          <th>Laporan</th>
+          <th>Alasan</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @comments.each do |comment| %>
+          <%# the reports are already loaded (preload), so filtering in Ruby adds no query %>
+          <% pending = comment.reports.select(&:pending?) %>
+          <tr>
+            <td>
+              <%= truncate(comment.body, length: 120) %>
+              <% if comment.hidden? %>
+                <span class="pill-tag pill-tag--danger">Disembunyikan</span>
+              <% end %>
+            </td>
+            <td><%= comment.user.name %></td>
+            <td><%= link_to comment.product.name, product_path(comment.product, anchor: "discussion") %></td>
+            <td><%= comment.pending_reports_count %> laporan</td>
+            <td>
+              <%# "Spam ×2, Kasar atau menyinggung ×1" %>
+              <%= pending.map(&:reason).tally
+                         .map { |reason, total| "#{CommentReport::REASON_LABELS[reason]} ×#{total}" }
+                         .join(", ") %>
+              <%# ERB escapes the notes; never use raw / html_safe for text from readers %>
+              <% pending.map(&:note).compact_blank.each do |note| %>
+                <p class="small text-body-secondary mb-0">“<%= note %>”</p>
+              <% end %>
+            </td>
+            <td class="text-end">
+              <%# action buttons come in Task 7 %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= paginate @comments %>
+<% else %>
+  <p class="text-center text-body-secondary py-5">Tidak ada laporan.</p>
+<% end %>

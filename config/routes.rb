@@ -105,7 +105,7 @@ Rails.application.routes.draw do
         patch :restore
       end
     end
-
+    resources :comment_reports, only: :index
     resources :ratings, only: :index do
       member do
         patch :hide

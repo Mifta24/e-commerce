@@ -22,6 +22,13 @@ class Comment < ApplicationRecord
   # Returns only comments without a parent (parent_id: nil), i.e. top-level comments.
   scope :top_level, -> { where(parent_id: nil) }
   scope :reported, -> { where(id: CommentReport.pending.select(:comment_id)) }
+  # count pending reports
+  scope :with_pending_report_count, -> {
+    joins(:reports).merge(CommentReport.pending)
+      .group("comments.id")
+      .select("comments.*", "COUNT(comment_reports.id) AS pending_reports_count")
+      .order("pending_reports_count DESC, comments.id DESC")
+  }
 
   def hide_if_reported!
     if reports.pending.count >= REPORT_THRESHOLD

@@ -18,4 +18,6 @@
       active: controller_path == "admin/return_requests", badge: ReturnRequest.awaiting_admin.count %>
   <%= admin_nav_link "Chat", "chat-left-text", admin_conversations_path,
       active: controller_path.start_with?("admin/conversations") %>
+  <%= admin_nav_link "Laporan", "flag", admin_comment_reports_path,
+      active: controller_path == "admin/comment_reports", badge: Comment.reported.count %>
 </nav>
