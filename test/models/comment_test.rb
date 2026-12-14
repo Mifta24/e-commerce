@@ -74,4 +74,60 @@ class CommentTest < ActiveSupport::TestCase
       @product.destroy
     end
   end
+
+  # files a report on the comment from a brand-new user (each user can report a comment only once)
+  def report_from_new_user(comment, reason: :spam)
+    @reporter_count = (@reporter_count || 0) + 1
+    reporter = User.create!(name: "Pelapor #{@reporter_count}", email_address: "pelapor#{@reporter_count}@example.com", password: "password")
+    CommentReport.create!(user: reporter, comment: comment, reason: reason)
+  end
+
+  test "two pending reports leave the comment visible" do
+    comment = newComment.tap(&:save!)
+    2.times { report_from_new_user(comment) }
+    assert comment.reload.visible?
+  end
+
+  test "the third pending report hides the comment automatically" do
+    comment = newComment.tap(&:save!)
+    3.times { report_from_new_user(comment) }
+    assert comment.reload.hidden?
+  end
+
+  test "resolved reports are not counted" do
+    comment = newComment.tap(&:save!)
+    2.times { report_from_new_user(comment) }
+    comment.reports.update_all(status: CommentReport.statuses[:resolved])
+    report_from_new_user(comment)
+    assert comment.reload.visible?
+  end
+
+  test "resolve_reports! resolves pending reports of this comment only" do
+    comment = newComment.tap(&:save!)
+    other = newComment(body: "komentar lain").tap(&:save!)
+    mine = report_from_new_user(comment)
+    theirs = report_from_new_user(other)
+    comment.resolve_reports!
+    assert mine.reload.resolved?
+    assert theirs.reload.pending?
+  end
+
+  test "after resolve_reports! one new report does not hide the comment again" do
+    comment = newComment.tap(&:save!)
+    3.times { report_from_new_user(comment) }
+    assert comment.reload.hidden?
+    comment.visible!
+    comment.resolve_reports!
+    report_from_new_user(comment)
+    assert comment.reload.visible?
+  end
+
+  test "the reported scope only includes comments with pending reports" do
+    reported = newComment.tap(&:save!)
+    resolved_only = newComment(body: "sudah selesai").tap(&:save!)
+    newComment(body: "tanpa laporan").save!
+    report_from_new_user(reported)
+    report_from_new_user(resolved_only).resolved!
+    assert_equal [ reported ], Comment.reported.to_a
+  end
 end

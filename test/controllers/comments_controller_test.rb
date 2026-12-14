@@ -61,4 +61,33 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
       assert_not_nil flash[:alert]
     end
   end
+
+  test "muted user cannot create a comment" do
+    @user.mute!
+    sign_in_as @user
+    assert_no_difference "Comment.count" do
+      post_comment
+    end
+    assert_redirected_to product_url(@product, anchor: "discussion")
+    assert_equal "Akun Anda dibatasi dan tidak dapat berkomentar.", flash[:alert]
+  end
+
+  test "muted user cannot reply either" do
+    top_comment = Comment.create!(user: @user, product: @product, body: "Tanya")
+    @user.mute!
+    sign_in_as @user
+    assert_no_difference "Comment.count" do
+      post_comment(body: "Balasan", parent_id: top_comment.id)
+    end
+    assert_equal "Akun Anda dibatasi dan tidak dapat berkomentar.", flash[:alert]
+  end
+
+  test "a user who was unmuted can comment again" do
+    @user.mute!
+    @user.unmute!
+    sign_in_as @user
+    assert_difference "Comment.count", 1 do
+      post_comment
+    end
+  end
 end

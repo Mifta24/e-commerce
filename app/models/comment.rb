@@ -1,6 +1,8 @@
 class Comment < ApplicationRecord
   MAX_BODY = 1000
-
+  # REPORT_THRESHOLD is the number of pending reports that hides a comment automatically
+  REPORT_THRESHOLD = 3
+  
   belongs_to :user
   belongs_to :product
   # optional: true because a top-level comment has no parent
@@ -11,7 +13,7 @@ class Comment < ApplicationRecord
                       # inverse_of links replies with their parent so each side can reach the other.
                       inverse_of: :parent, dependent: :destroy
   has_many :reports, class_name: "CommentReport", dependent: :destroy
-  
+
   enum :status, { visible: 0, hidden: 1 }
 
   validates :body, presence: true, length: { maximum: MAX_BODY }
@@ -19,6 +21,17 @@ class Comment < ApplicationRecord
 
   # Returns only comments without a parent (parent_id: nil), i.e. top-level comments.
   scope :top_level, -> { where(parent_id: nil) }
+  scope :reported, -> { where(id: CommentReport.pending.select(:comment_id)) }
+
+  def hide_if_reported!
+    if reports.pending.count >= REPORT_THRESHOLD
+      update!(status: :hidden)
+    end
+  end
+
+  def resolve_reports!
+    reports.pending.update_all(status: CommentReport.statuses[:resolved])
+  end
 
   private
 

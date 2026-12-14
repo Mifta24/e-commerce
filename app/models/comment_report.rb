@@ -9,6 +9,7 @@ class CommentReport < ApplicationRecord
 
   belongs_to :user
   belongs_to :comment
+  after_create_commit :hide_comment_if_reported
 
   enum :reason, { spam: 0, abusive: 1, irrelevant: 2, other: 3 }, validate: { message: "tidak valid" }
   enum :status, { pending: 0, resolved: 1 }
@@ -33,5 +34,9 @@ class CommentReport < ApplicationRecord
   def comment_must_be_visible
     return if comment.nil?
     errors.add(:base, "Komentar ini sudah disembunyikan.") if comment.hidden?
+  end
+
+  def hide_comment_if_reported
+    comment.hide_if_reported!
   end
 end

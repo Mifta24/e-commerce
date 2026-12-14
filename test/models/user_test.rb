@@ -97,4 +97,27 @@ class UserTest < ActiveSupport::TestCase
     order.update_columns(status: Order.statuses[:returned])
     assert_not user.purchased?(product)
   end
+
+  # ---- muting (comment abuse controls) ----
+
+  test "a new user is not muted" do
+    user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    assert_not user.muted?
+    assert_nil user.muted_at
+  end
+
+  test "mute! makes the user muted and records when" do
+    user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    user.mute!
+    assert user.reload.muted?
+    assert_not_nil user.muted_at
+  end
+
+  test "unmute! lifts the mute" do
+    user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
+    user.mute!
+    user.unmute!
+    assert_not user.reload.muted?
+    assert_nil user.muted_at
+  end
 end
