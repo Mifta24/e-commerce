@@ -1,5 +1,5 @@
 class Admin::OrdersController < Admin::BaseController
-  before_action :set_order, only: %i[show ship complete cancel]
+  before_action :set_order, only: %i[show ship deliver complete cancel]
 
     def index
     @status = params[:status].to_s
@@ -29,13 +29,21 @@ class Admin::OrdersController < Admin::BaseController
                                   .order(created_at: :desc, id: :desc)
   end
 
+  def deliver
+    if @order.deliver
+      redirect_to admin_order_path(@order), notice: "Pesanan ditandai sudah sampai."
+    else
+      redirect_to admin_order_path(@order), alert: "Hanya pesanan yang sedang dikirim yang bisa ditandai sampai."
+    end
+  end
+
   def ship
-  if @order.ship(courier: params[:courier], tracking_number: params[:tracking_number])
-    redirect_to admin_order_path(@order), notice: "Pesanan ditandai sudah dikirim."
-  else
-    message = @order.errors.full_messages.to_sentence.presence || "Hanya pesanan berstatus paid yang bisa dikirim."
-    redirect_to admin_order_path(@order), alert: message
-   end
+    if @order.ship(courier: params[:courier], tracking_number: params[:tracking_number])
+      redirect_to admin_order_path(@order), notice: "Pesanan ditandai sudah dikirim."
+    else
+      message = @order.errors.full_messages.to_sentence.presence || "Hanya pesanan berstatus paid yang bisa dikirim."
+      redirect_to admin_order_path(@order), alert: message
+    end
   end
 
 
@@ -43,7 +51,7 @@ class Admin::OrdersController < Admin::BaseController
     if @order.complete
       redirect_to admin_order_path(@order), notice: "Pesanan ditandai selesai."
     else
-      redirect_to admin_order_path(@order), alert: "Hanya pesanan yang sudah dikirim yang bisa diselesaikan."
+      redirect_to admin_order_path(@order), alert: "Pesanan ini tidak bisa diselesaikan sekarang."
     end
   end
 

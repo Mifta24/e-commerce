@@ -119,6 +119,7 @@ Rails.application.routes.draw do
         patch :ship
         patch :complete
         patch :cancel
+        patch :deliver
       end
     end
 

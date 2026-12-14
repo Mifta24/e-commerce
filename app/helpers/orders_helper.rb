@@ -4,7 +4,7 @@ module OrdersHelper
     "pending"   => { label: "Menunggu pembayaran", color: "warning" },
     "paid"      => { label: "Pembayaran Sukses",             color: "info" },
     "shipped"   => { label: "Dikirim",             color: "primary" },
-    "delivered" => { label: "Diterima",            color: "light" },
+    "delivered" => { label: "Sudah Sampai",        color: "light" },
     "completed" => { label: "Selesai",             color: "success" },
     "canceled"  => { label: "Dibatalkan",          color: "secondary" },
     "returned"  => { label: "Dikembalikan",        color: "dark" }

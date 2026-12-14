@@ -67,18 +67,28 @@
       <strong>Pengiriman:</strong> <%= @order.courier %> &middot; Resi <%= @order.tracking_number %>
       (dikirim <%= @order.shipped_at.strftime("%d-%m-%Y %H:%M") %>)
     </p>
+    <% if @order.delivered_at %>
+      <p class="mb-0"><strong>Sampai</strong> <%= @order.delivered_at.strftime("%d-%m-%Y %H:%M") %></p>
+    <% end %>
+    <% if @order.auto_complete_at %>
+      <p class="mb-0">Selesai otomatis <%= @order.auto_complete_at.strftime("%d-%m-%Y") %></p>
+    <% end %>
   </div>
 <% end %>
 
 <%# ---------- Actions ---------- %>
 <div class="d-flex flex-wrap gap-2 mb-4">
   <% if @order.paid? %>
-  <%= form_with url: ship_admin_order_path(@order), method: :patch, class: "d-flex flex-wrap gap-2 align-items-start" do |form| %>
-    <%= form.select :courier, Order::COURIERS, { include_blank: "-- Pilih kurir --" }, class: "form-select w-auto", required: true %>
-    <%= form.text_field :tracking_number, class: "form-control w-auto", placeholder: "Nomor resi", required: true %>
-    <%= form.submit "Tandai dikirim", class: "btn btn-ink" %>
+    <%= form_with url: ship_admin_order_path(@order), method: :patch, class: "d-flex flex-wrap gap-2 align-items-start" do |form| %>
+      <%= form.select :courier, Order::COURIERS, { include_blank: "-- Pilih kurir --" }, class: "form-select w-auto", required: true %>
+      <%= form.text_field :tracking_number, class: "form-control w-auto", placeholder: "Nomor resi", required: true %>
+      <%= form.submit "Tandai dikirim", class: "btn btn-ink" %>
+    <% end %>
+  <% elsif @order.shipped? %>
+    <%= button_to "Tandai Sudah Sampai", deliver_admin_order_path(@order), method: :patch, class: "btn btn-ink" %>
   <% end %>
-<% elsif @order.shipped? %>
+
+  <% if @order.completable? %>
     <%= button_to "Tandai selesai", complete_admin_order_path(@order), method: :patch, class: "btn btn-ink" %>
   <% end %>
 
