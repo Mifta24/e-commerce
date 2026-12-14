@@ -145,8 +145,8 @@ class OrderTest < ActiveSupport::TestCase
     assert_in_delta Time.current, @order.completed_at, 5.seconds
   end
 
-  test "receive does not apply to statuses other than shipped" do
-    %i[pending paid canceled].each do |status|
+  test "receive does not apply to statuses other than shipped and delivered" do
+    %i[pending paid completed canceled returned].each do |status|
       @order.update!(status: status)
 
       assert_not @order.receive, "receive must be false for status #{status}"
@@ -194,6 +194,85 @@ class OrderTest < ActiveSupport::TestCase
     assert_nil @order.completed_at
   end
 
+  # ---- finishing a delivered order, held back by a return (pesanan sampai, Task 3) ----
+
+  IN_PROGRESS = %i[requested approved shipped_back].freeze
+  ENDED_WITHOUT_REFUND = %i[canceled rejected item_rejected not_received expired].freeze
+
+  test "receive finishes a delivered order and records the completion time" do
+    order = create_delivered_order(user: @user, product: @product)
+
+    assert order.receive
+
+    assert order.reload.completed?
+    assert_in_delta Time.current, order.completed_at, 5.seconds
+  end
+
+  test "complete finishes a delivered order" do
+    order = create_delivered_order(user: @user, product: @product)
+
+    assert order.complete
+
+    assert order.reload.completed?
+  end
+
+  test "receive and complete are false while a return is in progress" do
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order(user: @user, product: @product)
+      create_return_request(order, status: status)
+
+      assert_not order.receive, "receive must be false with a #{status} return"
+      assert_not order.complete, "complete must be false with a #{status} return"
+      assert order.reload.delivered?, "order must stay delivered with a #{status} return"
+      assert_nil order.completed_at
+    end
+  end
+
+  test "complete is false when a return started after the job loaded the order" do
+    order = create_delivered_order(user: @user, product: @product, delivered_at: 4.days.ago)
+    loaded = Order.auto_completable.find(order.id)   # what the job holds in memory
+    create_return_request(order, status: :requested) # the customer files a return meanwhile
+
+    assert_not loaded.complete
+
+    assert order.reload.delivered?
+    assert_nil order.completed_at
+  end
+
+  test "receive works again once the return has ended without a refund" do
+    ENDED_WITHOUT_REFUND.each do |status|
+      order = create_delivered_order(user: @user, product: @product)
+      create_return_request(order, status: status)
+
+      assert order.receive, "receive must work after a #{status} return"
+      assert order.reload.completed?
+    end
+  end
+
+  test "completable? is true for shipped and delivered orders without a running return" do
+    assert create_shipped_order.completable?
+    assert create_delivered_order(user: @user, product: @product).completable?
+
+    ENDED_WITHOUT_REFUND.each do |status|
+      order = create_delivered_order(user: @user, product: @product)
+      create_return_request(order, status: status)
+      assert order.completable?, "completable? must be true after a #{status} return"
+    end
+  end
+
+  test "completable? is false for other statuses and while a return is in progress" do
+    %i[pending paid completed canceled returned].each do |status|
+      @order.update_columns(status: Order.statuses[status])
+      assert_not @order.completable?, "status #{status}"
+    end
+
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order(user: @user, product: @product)
+      create_return_request(order, status: status)
+      assert_not order.completable?, "return #{status}"
+    end
+  end
+
   test "a customer who has received the goods may rate the product" do
     create_shipped_order
     assert_not @user.purchased?(@product)
@@ -205,18 +284,80 @@ class OrderTest < ActiveSupport::TestCase
 
   # ---- auto-completion (returns stage 1) ----
 
-  test "auto_completable includes shipped orders shipped more than the limit of days ago" do
+  # shipped and never marked delivered: 5 days after shipping. delivered: 3 days after delivery.
+
+  test "auto_completable includes shipped orders shipped more than 5 days ago" do
     overdue = create_shipped_order
-    overdue.update_columns(shipped_at: 8.days.ago)
+    overdue.update_columns(shipped_at: 6.days.ago)
 
     assert_includes Order.auto_completable, overdue
   end
 
-  test "auto_completable excludes shipped orders not yet past the limit" do
+  test "auto_completable excludes shipped orders shipped less than 5 days ago" do
     not_overdue = create_shipped_order
-    not_overdue.update_columns(shipped_at: 6.days.ago)
+    not_overdue.update_columns(shipped_at: 4.days.ago)
 
     assert_not_includes Order.auto_completable, not_overdue
+  end
+
+  test "auto_completable includes delivered orders delivered more than 3 days ago" do
+    overdue = create_delivered_order(user: @user, product: @product, delivered_at: 4.days.ago)
+
+    assert_includes Order.auto_completable, overdue
+  end
+
+  test "auto_completable excludes delivered orders delivered less than 3 days ago" do
+    not_overdue = create_delivered_order(user: @user, product: @product, delivered_at: 2.days.ago)
+
+    assert_not_includes Order.auto_completable, not_overdue
+  end
+
+  test "a delivered order is judged by delivered_at, not by how long ago it was shipped" do
+    order = create_delivered_order(user: @user, product: @product, delivered_at: 1.day.ago)
+    order.update_columns(shipped_at: 10.days.ago)
+
+    assert_not_includes Order.auto_completable, order
+  end
+
+  test "auto_completable limit for delivered orders: exactly 3 days is not yet, one second later is" do
+    delivered_at = Time.zone.local(2026, 11, 1, 10, 0, 0)
+    order = create_delivered_order(user: @user, product: @product, delivered_at: delivered_at)
+
+    travel_to(delivered_at + 3.days - 1.second) { assert_not_includes Order.auto_completable, order }
+    travel_to(delivered_at + 3.days + 1.second) { assert_includes Order.auto_completable, order }
+  end
+
+  test "auto_completable excludes delivered orders without delivered_at" do
+    order = create_delivered_order(user: @user, product: @product, delivered_at: 10.days.ago)
+    order.update_columns(delivered_at: nil)
+
+    assert_not_includes Order.auto_completable, order
+  end
+
+  test "auto_completable skips overdue orders with a return in progress" do
+    IN_PROGRESS.each do |status|
+      order = create_delivered_order(user: @user, product: @product, delivered_at: 10.days.ago)
+      create_return_request(order, status: status)
+
+      assert_not_includes Order.auto_completable, order, "a #{status} return must hold the order back"
+    end
+  end
+
+  test "auto_completable includes overdue orders whose return ended without a refund" do
+    ENDED_WITHOUT_REFUND.each do |status|
+      order = create_delivered_order(user: @user, product: @product, delivered_at: 10.days.ago)
+      create_return_request(order, status: status)
+
+      assert_includes Order.auto_completable, order, "a #{status} return must not hold the order back"
+    end
+  end
+
+  test "auto_completable does not repeat an order that has several return requests" do
+    order = create_delivered_order(user: @user, product: @product, delivered_at: 10.days.ago)
+    create_return_request(order, status: :canceled)
+    create_return_request(order, status: :rejected)
+
+    assert_equal 1, Order.auto_completable.where(id: order.id).count
   end
 
   test "auto_completable excludes shipped orders without shipped_at" do
@@ -225,65 +366,54 @@ class OrderTest < ActiveSupport::TestCase
     assert_not_includes Order.auto_completable, @order
   end
 
-  test "auto_completable excludes paid and completed orders" do
-    [ :paid, :completed ].each do |status|
+  test "auto_completable excludes every other status, however old" do
+    %i[pending paid completed canceled returned].each do |status|
       order = create_order(user: @user, product: @product, status: status)
-      order.update_columns(shipped_at: 30.days.ago)
+      order.update_columns(shipped_at: 30.days.ago, delivered_at: 30.days.ago)
 
       assert_not_includes Order.auto_completable, order, "status #{status} must not be included"
     end
   end
 
-  # ---- requirements for requesting a return (returns stage 2) ----
+  # ---- requirements for requesting a return (returns stage 2; reworked in pesanan sampai, Task 4) ----
+  # A return can only be requested from a delivered order. Completed is final, and there is no time window any more.
 
-  test "return_blocker is nil for a completed, paid order within the time limit" do
-    assert_nil create_completed_order.return_blocker
+  test "return_blocker is nil for a delivered, paid order" do
+    assert_nil create_delivered_order(user: @user, product: @product).return_blocker
   end
 
-  test "return_blocker rejects an order that has not been received" do
-    %i[pending paid canceled].each do |status|
-      @order.update!(status: status)
-      assert_equal "Pesanan belum diterima.", @order.return_blocker, "status #{status}"
+  test "return_blocker rejects every status except delivered" do
+    %i[pending paid shipped completed canceled returned].each do |status|
+      order = create_delivered_order(user: @user, product: @product)
+      order.update_columns(status: Order.statuses[status], completed_at: (Time.current if status == :completed))
+
+      assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", order.return_blocker, "status #{status}"
     end
-
-    create_shipped_order
-    assert_equal "Pesanan belum diterima.", @order.return_blocker
   end
 
-  test "return_blocker rejects an old completed order whose completed_at is empty" do
-    order = create_completed_order
-    order.update_columns(completed_at: nil)
+  test "return_blocker rejects a delivered order whose delivered_at is empty" do
+    order = create_delivered_order(user: @user, product: @product)
+    order.update_columns(delivered_at: nil)
 
-    assert_equal "Pesanan belum diterima.", order.return_blocker
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", order.return_blocker
   end
 
-  test "return_blocker rejects an order past the time limit" do
-    order = create_completed_order(completed_at: 8.days.ago)
+  test "return_blocker has no time window: a delivered order stays returnable however old" do
+    order = create_delivered_order(user: @user, product: @product, delivered_at: 60.days.ago)
 
-    assert_equal "Batas pengajuan pengembalian sudah lewat.", order.return_blocker
-  end
-
-  test "time limit: up to exactly 7 days is allowed, one second later is rejected" do
-    received_at = Time.zone.local(2026, 11, 1, 10, 0, 0)
-    order = create_completed_order(completed_at: received_at)
-
-    travel_to(received_at + 7.days - 1.second) { assert_nil order.return_blocker }
-    travel_to(received_at + 7.days) { assert_nil order.return_blocker } # exactly 7 days is still allowed
-    travel_to(received_at + 7.days + 1.second) do
-      assert_equal "Batas pengajuan pengembalian sudah lewat.", order.return_blocker
-    end
+    assert_nil order.return_blocker
   end
 
   test "return_blocker rejects an order without a paid payment" do
-    order = create_order(user: @user, product: @product, status: :completed)
-    order.update!(completed_at: 1.day.ago)
+    order = create_delivered_order(user: @user, product: @product)
+    order.payments.delete_all
 
     assert_equal "Pesanan ini tidak punya pembayaran yang lunas.", order.return_blocker
   end
 
   test "return_blocker rejects when the money has been or is being refunded" do
     %i[requested succeeded].each do |status|
-      order = create_completed_order
+      order = create_delivered_order(user: @user, product: @product)
       Refund.request!(payment: order.payments.confirmed.first, reason: "Uji").update!(status: status)
 
       assert_equal "Dana pesanan ini sudah dikembalikan atau sedang diproses.", order.return_blocker,
@@ -292,37 +422,102 @@ class OrderTest < ActiveSupport::TestCase
   end
 
   test "a failed refund does not block a request" do
-    order = create_completed_order
+    order = create_delivered_order(user: @user, product: @product)
     Refund.request!(payment: order.payments.confirmed.first, reason: "Uji").update!(status: :failed)
 
     assert_nil order.return_blocker
   end
 
   test "return_blocker rejects an order that already has a request" do
-    order = create_completed_order
+    order = create_delivered_order(user: @user, product: @product)
     create_return_request(order)
 
     assert_equal "Pesanan ini sudah punya permintaan pengembalian.", order.return_blocker
   end
 
   test "a canceled request does not block a new request" do
-    order = create_completed_order
+    order = create_delivered_order(user: @user, product: @product)
     create_return_request(order, status: :canceled)
 
     assert_nil order.return_blocker
   end
 
   test "return_blocker reports the first failing requirement in order" do
-    order = create_order(user: @user, product: @product, status: :paid) # not yet received and not yet paid
+    order = create_order(user: @user, product: @product, status: :paid) # not delivered and not yet paid
 
-    assert_equal "Pesanan belum diterima.", order.return_blocker
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", order.return_blocker
+  end
+
+  # ---- deliver: admin marks a shipped order as arrived (pesanan sampai, Task 2) ----
+
+  test "deliver moves a shipped order to delivered and records the time" do
+    create_shipped_order
+
+    assert @order.deliver
+
+    assert @order.reload.delivered?
+    assert_in_delta Time.current, @order.delivered_at, 5.seconds
+  end
+
+  test "deliver is false for every status except shipped and changes nothing" do
+    %i[pending paid delivered completed canceled returned].each do |status|
+      @order.update_columns(status: Order.statuses[status], delivered_at: nil)
+
+      assert_not @order.deliver, "deliver must be false for status #{status}"
+      assert_equal status.to_s, @order.reload.status
+      assert_nil @order.delivered_at, "delivered_at must stay empty for status #{status}"
+    end
+  end
+
+  test "deliver twice: the second is false and delivered_at does not change" do
+    create_shipped_order
+    @order.deliver
+    first_delivered_at = @order.reload.delivered_at
+
+    travel 1.hour do
+      assert_not @order.deliver
+    end
+
+    assert_equal first_delivered_at, @order.reload.delivered_at
+  end
+
+  test "return_deadline is delivered_at plus 3 days, nil without delivered_at" do
+    delivered_at = Time.zone.local(2026, 12, 1, 10, 0, 0)
+    @order.update_columns(status: Order.statuses[:delivered], delivered_at: delivered_at)
+
+    assert_equal delivered_at + 3.days, @order.return_deadline
+
+    @order.update_columns(delivered_at: nil)
+    assert_nil @order.return_deadline
+  end
+
+  test "auto_complete_at is 3 days after delivery, 5 days after shipping, nil otherwise" do
+    delivered_at = Time.zone.local(2026, 12, 1, 10, 0, 0)
+    shipped_at   = Time.zone.local(2026, 11, 28, 9, 0, 0)
+
+    @order.update_columns(status: Order.statuses[:delivered], shipped_at: shipped_at, delivered_at: delivered_at)
+    assert_equal delivered_at + 3.days, @order.auto_complete_at
+
+    @order.update_columns(status: Order.statuses[:shipped], delivered_at: nil)
+    assert_equal shipped_at + 5.days, @order.auto_complete_at
+
+    @order.update_columns(shipped_at: nil)
+    assert_nil @order.auto_complete_at, "shipped without shipped_at"
+
+    @order.update_columns(shipped_at: shipped_at, delivered_at: delivered_at)
+    %i[pending paid completed canceled returned].each do |status|
+      @order.update_columns(status: Order.statuses[status])
+      assert_nil @order.auto_complete_at, "status #{status} has no automatic completion"
+    end
   end
 
   # ---- delivered status (pesanan sampai, Task 1) ----
 
-  test "delivered is status 6 and old values keep their numbers" do
-    expected = { "pending" => 0, "paid" => 1, "shipped" => 2, "completed" => 3,
-                 "canceled" => 4, "returned" => 5, "delivered" => 6 }
+  # Owner's decision (2026-12-14): delivered sits between shipped and completed, so completed, canceled and
+  # returned moved up by one. Only safe because the data is dummy and the database is rebuilt (db:reset).
+  test "enum numbers follow the order flow, with delivered between shipped and completed" do
+    expected = { "pending" => 0, "paid" => 1, "shipped" => 2, "delivered" => 3,
+                 "completed" => 4, "canceled" => 5, "returned" => 6 }
 
     assert_equal expected, Order.statuses
   end

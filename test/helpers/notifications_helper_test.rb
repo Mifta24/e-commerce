@@ -12,6 +12,8 @@ class NotificationsHelperTest < ActionView::TestCase
     @admin   = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
     @product = Product.create!(name: "Produk A", price: 10_000, stock: 5)
     @order   = create_completed_order(user: @user, product: @product)
+    # order_delivered is only ever sent for an order that has been marked delivered, so its sentence needs delivered_at
+    @order.update_columns(delivered_at: 3.days.ago)
     @payment = @order.payments.confirmed.sole
     @return_request = create_return_request(@order)
     @refund  = create_refund(@order)
@@ -20,7 +22,7 @@ class NotificationsHelperTest < ActionView::TestCase
   # Which record each kind is about (the same pairs as the design table).
   def record_for(kind)
     case kind
-    when "order_created", "order_shipped", "unpaid_reminder", "order_auto_canceled" then @order
+    when "order_created", "order_shipped", "order_delivered", "unpaid_reminder", "order_auto_canceled" then @order
     when "payment_submitted", "payment_confirmed", "payment_rejected" then @payment
     when "refund_succeeded", "refund_account_needed", "refund_account_submitted" then @refund
     else @return_request
@@ -41,6 +43,22 @@ class NotificationsHelperTest < ActionView::TestCase
     end
   end
 
+  test "order_delivered text names the invoice and the deadline to finish or return" do
+    @order.update_columns(delivered_at: Time.zone.local(2026, 12, 1, 10, 0, 0))
+
+    assert_equal "Pesanan #{@order.invoice_number} sudah sampai. Selesaikan pesanan atau ajukan pengembalian sebelum 04-12-2026.",
+                 notification_text(build("order_delivered"))
+  end
+
+  test "order_delivered text stays the same after the order is completed" do
+    @order.update_columns(delivered_at: Time.zone.local(2026, 12, 1, 10, 0, 0))
+    before = notification_text(build("order_delivered"))
+
+    @order.update_columns(status: Order.statuses[:completed], completed_at: Time.zone.local(2026, 12, 2, 10, 0, 0))
+
+    assert_equal before, notification_text(build("order_delivered"))
+  end
+
   # Two kinds must not read the same, otherwise the user cannot tell them apart.
   test "every kind has a different text" do
     texts = Notification::KINDS.map { |kind| notification_text(build(kind)) }
@@ -59,7 +77,7 @@ class NotificationsHelperTest < ActionView::TestCase
   # Customer notifications open the customer's order page, whatever the record is
   # (the payment, return request and refund are all shown on that page).
   test "customer kinds open the customer's order page" do
-    %w[order_created order_shipped payment_confirmed payment_rejected
+    %w[order_created order_shipped order_delivered payment_confirmed payment_rejected
        return_approved return_rejected return_accepted return_item_rejected return_not_received
        refund_succeeded refund_account_needed unpaid_reminder order_auto_canceled].each do |kind|
       assert_equal order_path(@order), notification_target_path(build(kind)), "wrong target for #{kind}"

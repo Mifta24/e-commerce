@@ -9,10 +9,12 @@ module NotificationsHelper
 
   # The sentence is built when it is shown (not stored), so improving a sentence also fixes old notifications.
   def notification_text(notification)
+    order = notification_order(notification)
     invoice = notification_order(notification).invoice_number
     case notification.kind
     when "order_created"        then "Pesanan #{invoice} berhasil dibuat."
     when "order_shipped"        then "Pesanan #{invoice} sudah dikirim."
+    when "order_delivered" then "Pesanan #{invoice} sudah sampai. Selesaikan pesanan atau ajukan pengembalian sebelum #{order.return_deadline.strftime('%d-%m-%Y')}."
     when "payment_submitted"    then "Bukti pembayaran baru untuk pesanan #{invoice} menunggu verifikasi."
     when "payment_confirmed"    then "Pembayaran pesanan #{invoice} sudah dikonfirmasi."
     when "payment_rejected"     then "Pembayaran pesanan #{invoice} ditolak."
@@ -33,7 +35,7 @@ module NotificationsHelper
 
   # Admin notifications open the admin order page; customer notifications open the customer's order page.
   def notification_target_path(notification)
-    order = notification_order(notification)
+   order   = notification_order(notification)
     ADMIN_KINDS.include?(notification.kind) ? admin_order_path(order) : order_path(order)
   end
 end

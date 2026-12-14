@@ -6,11 +6,8 @@ class ReturnRequestTest < ActiveSupport::TestCase
   setup do
     @user    = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @product = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order   = create_order(user: @user, product: @product, status: :completed)
-    @order.update!(completed_at: Time.current)
-    # an order that meets the return requirements (Task 2): paid through a confirmed payment
-    @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
-                            external_id: "ch_return1", paid_at: Time.current)
+    # an order that meets the return requirements: delivered (arrived) and paid through a confirmed payment
+    @order   = create_delivered_order(user: @user, product: @product)
   end
 
   # valid request with one small PNG photo; attributes can be overridden
@@ -174,11 +171,25 @@ class ReturnRequestTest < ActiveSupport::TestCase
   # ---- submission requirements (stage 2, Task 2) ----
 
   test "cannot be created for an order that does not meet the requirements" do
-    @order.update_columns(completed_at: 8.days.ago)
+    @order.update_columns(status: Order.statuses[:shipped])
     return_request = build_return_request
 
     assert_not return_request.valid?
-    assert_includes return_request.errors[:base], "Batas pengajuan pengembalian sudah lewat."
+    assert_includes return_request.errors[:base], "Pengembalian hanya bisa diajukan setelah pesanan sampai."
+  end
+
+  test "cannot be created for a completed order: completed is final" do
+    @order.update_columns(status: Order.statuses[:completed], completed_at: Time.current)
+    return_request = build_return_request
+
+    assert_not return_request.valid?
+    assert_includes return_request.errors[:base], "Pengembalian hanya bisa diajukan setelah pesanan sampai."
+  end
+
+  test "can be created however long ago the order was delivered" do
+    @order.update_columns(delivered_at: 30.days.ago)
+
+    assert build_return_request.valid?
   end
 
   test "cannot be created on behalf of another customer" do
@@ -199,7 +210,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
 
   test "the requirements are not checked again when an existing request is changed" do
     return_request = build_return_request.tap(&:save!)
-    @order.update_columns(completed_at: 30.days.ago) # the time limit has passed
+    @order.update_columns(status: Order.statuses[:completed]) # the order no longer qualifies
 
     assert return_request.update(status: :approved, admin_note: "Disetujui"),
            return_request.errors.full_messages.to_sentence
@@ -364,7 +375,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
   end
 
   test "transitions create no refund, change no stock, and do not change the order status" do
-    orders = [ @order, create_completed_order, create_completed_order ]
+    orders = [ @order, create_delivered_order, create_delivered_order ]
     return_requests = orders.map { |o| create_return_request(o) }
 
     assert_no_difference -> { Refund.count } do
@@ -374,7 +385,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     end
 
     assert_equal 3, @product.reload.stock
-    orders.each { |o| assert o.reload.completed?, "the order must stay completed" }
+    orders.each { |o| assert o.reload.delivered?, "the order must stay delivered" }
   end
 
   # Two admins open the same page: the second object still "thinks" the status is requested.
@@ -550,7 +561,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     end
 
     assert_equal 3, @product.reload.stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   # ---- item inspection: accept, reject_item, mark_not_received (stage 5, Task 2) ----
@@ -633,22 +644,71 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert return_request.reload.refund.requested?
   end
 
-  test "accept marks the order as returned and keeps completed_at" do
+  test "accept marks the order as returned and keeps delivered_at" do
     return_request = create_shipped_back
-    completed_at = @order.reload.completed_at
+    delivered_at = @order.reload.delivered_at
 
     return_request.accept(admin_note: "Barang layak")
 
     assert @order.reload.returned?
-    assert_equal completed_at, @order.completed_at
+    assert_equal delivered_at, @order.delivered_at
+    assert_nil @order.completed_at, "a returned order was never completed"
+  end
+
+  # Owner's decision 2026-12-11, Task 4: a request that was already running for an order that is completed
+  # (from before completed became final) is still allowed to finish.
+  test "accept still works for a request on a legacy completed order" do
+    return_request = create_shipped_back
+    @order.update_columns(status: Order.statuses[:completed], completed_at: 2.days.ago)
+
+    assert return_request.accept(admin_note: "Barang layak"), return_request.errors.full_messages.to_sentence
+    assert @order.reload.returned?
+    assert return_request.reload.accepted?
+    assert_equal 4, @product.reload.stock, "stock is restored"
+    assert_not_nil return_request.refund
+  end
+
+  test "accept is refused when the order is neither delivered nor completed" do
+    %i[pending paid shipped canceled returned].each do |status|
+      delete_return_requests
+      @order.update_columns(status: Order.statuses[:delivered]) # back to a state in which a request can be created
+      return_request = create_shipped_back
+      @order.update_columns(status: Order.statuses[status])
+      stock = @product.reload.stock
+
+      assert_no_difference -> { Refund.count } do
+        assert_not return_request.accept(admin_note: "Barang layak"), "accept must be refused for order #{status}"
+      end
+
+      assert_includes return_request.errors[:base], "Status pesanan tidak memungkinkan pengembalian."
+      assert return_request.reload.shipped_back?, "the request must stay shipped_back for order #{status}"
+      assert_equal status.to_s, @order.reload.status
+      assert_equal stock, @product.reload.stock, "stock must not change for order #{status}"
+    end
+  end
+
+  test "a request that ends without a refund leaves the order delivered" do
+    {
+      rejected:       -> { create_return_request(@order, status: :requested).reject(admin_note: "Tidak layak") },
+      canceled:       -> { create_return_request(@order, status: :requested).cancel },
+      expired:        -> { create_return_request(@order, status: :approved).tap { |r| r.update_columns(ship_back_deadline: 1.day.ago) }.expire },
+      item_rejected:  -> { create_shipped_back.reject_item(admin_note: "Rusak") },
+      not_received:   -> { create_shipped_back.mark_not_received(admin_note: "Tidak sampai") }
+    }.each do |ending, action|
+      delete_return_requests
+
+      assert action.call, "#{ending} must succeed"
+      assert @order.reload.delivered?, "the order must stay delivered after #{ending}"
+      assert_nil @order.completed_at
+    end
   end
 
   %i[reject_item mark_not_received].each do |decision|
-    test "#{decision} leaves the order completed" do
+    test "#{decision} leaves the order delivered" do
       return_request = create_shipped_back
 
       assert return_request.public_send(decision, admin_note: "Catatan"), return_request.errors.full_messages.to_sentence
-      assert @order.reload.completed?
+      assert @order.reload.delivered?
     end
   end
 
@@ -693,7 +753,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_includes return_request.errors[:base], "Pesanan ini tidak punya pembayaran yang lunas."
     assert_equal [ 3, 5 ], stock
     assert return_request.reload.shipped_back?
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
     assert_nil return_request.refund_id
     assert_nil return_request.resolved_at
   end
@@ -709,7 +769,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
 
     assert_equal [ 3, 5 ], stock, "stock must return to what it was"
     assert return_request.reload.shipped_back?
-    assert @order.reload.completed?, "the order status must roll back too"
+    assert @order.reload.delivered?, "the order status must roll back too"
   end
 
   test "accept when an active refund already exists does not create a second refund" do
@@ -754,7 +814,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_in_delta Time.current, return_request.resolved_at, 5.seconds
     assert_nil return_request.refund_id
     assert_equal [ 3, 5 ], stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   test "mark_not_received closes the request with no stock, no refund, and no received_at" do
@@ -773,7 +833,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_in_delta Time.current, return_request.resolved_at, 5.seconds
     assert_nil return_request.refund_id
     assert_equal [ 3, 5 ], stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   test "all three decisions require a note for the customer" do
@@ -943,7 +1003,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
     assert_nil return_request.reload.admin_note
     assert_nil return_request.refund_id
     assert_equal 3, @product.reload.stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   test "stale object: the job cannot expire a request that has just been shipped back" do
@@ -1024,7 +1084,7 @@ class ReturnRequestTest < ActiveSupport::TestCase
 
   test "in_progress holds only requested, approved and shipped_back" do
     by_status = ReturnRequest.statuses.keys.index_with do |status|
-      order = create_completed_order
+      order = create_delivered_order
       create_return_request(order, status: status.to_sym)
     end
 

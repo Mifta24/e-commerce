@@ -28,8 +28,16 @@ class Order < ApplicationRecord
   scope :from_date, ->(date) { date ? where(created_at: date.beginning_of_day..) : all }
   scope :until_date, ->(date) { date ? where(created_at: ..date.end_of_day) : all }
 
-  # shipped orders sent more than auto_complete_days days ago; completed automatically by the job
-  scope :auto_completable, -> { shipped.where(shipped_at: ...Rails.configuration.x.returns.auto_complete_days.days.ago) }
+
+
+  # Orders the job completes by itself: shipped orders never marked delivered, older than auto_complete_days
+  # (the fallback), or delivered orders older than delivered_complete_days. Orders with a return in progress are skipped.
+  scope :auto_completable, -> {
+    limits = Rails.configuration.x.returns
+    shipped.where(shipped_at: ...limits.auto_complete_days.days.ago)
+          .or(delivered.where(delivered_at: ...limits.delivered_complete_days.days.ago))
+          .where.not(id: ReturnRequest.in_progress.select(:order_id))
+  }
 
   # Search by order number (may be prefixed with #), customer name or email, or recipient name.
   def self.search(keyword)
@@ -143,10 +151,11 @@ class Order < ApplicationRecord
     order
   end
 
-  # nil when the order may be submitted for return; otherwise the reason text
+  # nil when the order may be submitted for return; otherwise the reason text.
+  # A return can only be requested from a delivered order (completed is final), and there is no time window:
+  # the order is finished by the customer or automatically, which ends the chance to return.
   def return_blocker
-    return "Pesanan belum diterima." unless completed? && completed_at
-    return "Batas pengajuan pengembalian sudah lewat." if completed_at < Rails.configuration.x.returns.window_days.days.ago
+    return "Pengembalian hanya bisa diajukan setelah pesanan sampai." unless delivered? && delivered_at
     return "Pesanan ini tidak punya pembayaran yang lunas." unless payments.confirmed.exists?
     return "Dana pesanan ini sudah dikembalikan atau sedang diproses." if refunds.where(status: %i[requested succeeded]).exists?
     return "Pesanan ini sudah punya permintaan pengembalian." if active_return_request
@@ -154,10 +163,44 @@ class Order < ApplicationRecord
     nil
   end
 
+  # shipped -> delivered (admin). false if the order is not shipped.
+  def deliver
+    delivered = with_lock do
+      next false unless shipped?   # `next` leaves the block with false; with_lock returns it
+
+      update!(status: :delivered, delivered_at: Time.current)
+      true
+    end
+    Notifier.call(:order_delivered, self) if delivered   # outside the lock, only on success
+    delivered
+  end
+
+  # last day to finish or return; nil if the order was never marked delivered
+  def return_deadline
+    return nil unless delivered_at
+
+    delivered_at + Rails.configuration.x.returns.delivered_complete_days.days
+  end
+
+  # when the job will complete the order by itself; nil if it never will
+  def auto_complete_at
+    if delivered?
+      return_deadline
+    elsif shipped? && shipped_at
+      shipped_at + Rails.configuration.x.returns.auto_complete_days.days
+    end
+  end
+
+  # true if the order may be finished now: shipped or delivered, and no return is running.
+  # Used by finish_shipped (inside the lock) and by the views to show or hide the finish buttons.
+  def completable?
+    (shipped? || delivered?) && !return_in_progress?
+  end
+
   # true if there is a return request in progress
   def return_in_progress? = return_requests.in_progress.exists?
     
-  # the return request whose status is not canceled
+  # the return request whose status is not canceled (also a rejected one: an order gets one request, except canceled ones)
   def active_return_request = return_requests.where.not(status: :canceled).first
 
   # the latest payment; nil if there is no payment yet
@@ -293,12 +336,13 @@ end
   # Used by the complete callback
   def finish_shipped
     with_lock do
-      return false unless shipped?
-
+      return false unless completable?
       update!(status: :completed, completed_at: Time.current)
       true
     end
   end
+
+  
 
 # Ensures the chosen courier is in the COURIERS list and the tracking number is not blank.
 # If either condition fails, an error message is added to the order.

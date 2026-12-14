@@ -11,6 +11,11 @@ class ReturnsConfigTest < ActiveSupport::TestCase
     assert_equal 7, config.ship_back_days
   end
 
+  # The 7-day return window is gone (pesanan sampai, Task 4): a return depends on the order being delivered, not on a clock.
+  test "there is no return window setting any more" do
+    assert_nil Rails.configuration.x.returns.window_days
+  end
+
   test "all values are Integers, not Strings from ENV" do
     config = Rails.configuration.x.returns
 

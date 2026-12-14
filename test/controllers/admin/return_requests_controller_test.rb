@@ -7,7 +7,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     @admin          = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
     @user           = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @product        = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order          = create_completed_order
+    @order          = create_delivered_order
     @return_request = create_return_request(@order)
     sign_in_as @admin
   end
@@ -98,7 +98,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal 3, @product.reload.stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   test "regular customer cannot approve or reject" do
@@ -310,7 +310,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   def prepare_one_per_status
     requests_by_status = { "requested" => [ @order, @return_request ] }
     (ReturnRequest.statuses.keys - [ "requested" ]).each do |status|
-      order = create_completed_order
+      order = create_delivered_order
       requests_by_status[status] = [ order, create_return_request(order, status: status.to_sym) ]
     end
     requests_by_status
@@ -363,7 +363,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
 
   test "rows in the filter use the matching status badge" do
     prepare_one_per_status
-    order = create_completed_order
+    order = create_delivered_order
     create_return_request(order, status: :approved) # two approved requests
 
     get admin_return_requests_path(status: "approved")
@@ -399,9 +399,9 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "newest first ordering" do
-    old_order = create_completed_order
+    old_order = create_delivered_order
     create_return_request(old_order).update_columns(created_at: 3.days.ago)
-    new_order = create_completed_order
+    new_order = create_delivered_order
     create_return_request(new_order)
 
     get admin_return_requests_path
@@ -411,7 +411,7 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "pagination of 20 per page" do
-    20.times { create_return_request(create_completed_order) } # plus @return_request: 21 in total
+    20.times { create_return_request(create_delivered_order) } # plus @return_request: 21 in total
 
     get admin_return_requests_path
     page_1 = css_select("a[href^='/admin/orders/']").map { |a| a["href"] }.uniq.size
@@ -465,10 +465,10 @@ class Admin::ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "sidebar shows the Retur link with the number of requests awaiting action" do
-    create_return_request(create_completed_order)                         # requested (2 including @return_request)
-    create_return_request(create_completed_order, status: :shipped_back)  # awaiting admin
-    create_return_request(create_completed_order, status: :approved)      # awaiting customer: not counted
-    create_return_request(create_completed_order, status: :accepted)      # finished: not counted
+    create_return_request(create_delivered_order)                         # requested (2 including @return_request)
+    create_return_request(create_delivered_order, status: :shipped_back)  # awaiting admin
+    create_return_request(create_delivered_order, status: :approved)      # awaiting customer: not counted
+    create_return_request(create_delivered_order, status: :accepted)      # finished: not counted
 
     get admin_root_path
 

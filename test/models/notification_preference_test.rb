@@ -5,19 +5,24 @@ require "test_helper"
 # Only rows that DIFFER from the default need to exist: no row means push is ON.
 # So a new customer gets pushes without ever opening the settings page.
 #
-# Only five kinds can be pushed at all (NotificationPreference::KINDS). Every other kind
+# Only six kinds can be pushed at all (NotificationPreference::KINDS). Every other kind
 # (order_created, the admin kinds, ...) stays bell + email only.
 class NotificationPreferenceTest < ActiveSupport::TestCase
   setup do
     @user = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
   end
 
-  test "the pushable kinds are exactly the five customer kinds" do
-    assert_equal %w[payment_confirmed payment_rejected order_shipped unpaid_reminder refund_account_needed].sort,
+  test "the pushable kinds are exactly the six customer kinds" do
+    assert_equal %w[payment_confirmed payment_rejected order_shipped order_delivered unpaid_reminder refund_account_needed].sort,
                  NotificationPreference::KINDS.sort
   end
 
   # --- User#push_enabled_for? -------------------------------------------------
+
+  test "order_delivered is pushable and labelled Pesanan sampai" do
+    assert @user.push_enabled_for?("order_delivered")
+    assert_equal "Pesanan sampai", NotificationPreference::LABELS["order_delivered"]
+  end
 
   test "push is enabled by default for a pushable kind" do
     assert @user.push_enabled_for?("order_shipped")

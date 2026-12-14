@@ -78,7 +78,7 @@ class NotificationTriggersTest < ActionDispatch::IntegrationTest
   # === return_submitted: the customer asks for a return (ReturnRequestsController#create) =========
 
   test "submitting a return request notifies the admins (return_submitted)" do
-    order = create_completed_order(user: @user, product: @product)
+    order = create_delivered_order(user: @user, product: @product)
     sign_in_as @user
 
     assert_enqueued_jobs 1, only: NotificationJob do
@@ -92,7 +92,7 @@ class NotificationTriggersTest < ActionDispatch::IntegrationTest
   end
 
   test "an invalid return request (no photo) notifies nobody" do
-    order = create_completed_order(user: @user, product: @product)
+    order = create_delivered_order(user: @user, product: @product)
     sign_in_as @user
 
     assert_no_notification_enqueued do

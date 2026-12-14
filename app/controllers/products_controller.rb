@@ -27,8 +27,8 @@ class ProductsController < ApplicationController
     # The safe navigation operator handles a guest (current_user is nil).
     @can_rate = current_user&.purchased?(@product) || false
     @my_rating = current_user&.ratings&.find_by(product: @product)
-    @reviews = @product.ratings.with_review.includes(:user).visible.with_attached_photos
-                  .order(created_at: :desc, id: :desc)
-                  .page(params[:reviews_page]).per(5)
+    reviews = @product.ratings.with_review.includes(:user).visible.with_attached_photos
+    reviews = reviews.where.not(user_id: current_user.id) if current_user
+    @reviews = reviews.order(created_at: :desc, id: :desc).page(params[:reviews_page]).per(5)
   end
 end

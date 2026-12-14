@@ -83,6 +83,7 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
     "payment_confirmed"     => "Pembayaran dikonfirmasi",
     "payment_rejected"      => "Pembayaran ditolak",
     "order_shipped"         => "Pesanan dikirim",
+    "order_delivered"       => "Pesanan sampai",
     "unpaid_reminder"       => "Pengingat pembayaran",
     "refund_account_needed" => "Permintaan rekening refund"
   }.freeze
@@ -98,8 +99,8 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "form[action='#{notification_settings_path}']" do
       assert_select "input[type=hidden][name='push_kinds[]'][value='']", count: 1
-      assert_select "input[type=checkbox][name='push_kinds[]']", count: 5
-      assert_select "input[type=checkbox][name='push_kinds[]'][checked]", count: 5
+      assert_select "input[type=checkbox][name='push_kinds[]']", count: 6
+      assert_select "input[type=checkbox][name='push_kinds[]'][checked]", count: 6
       LABELS.each do |kind, label|
         assert_select "input[type=checkbox][value='#{kind}']"
         assert_select "label", text: label
@@ -114,7 +115,7 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
     get notification_settings_path
 
     assert_select "input[type=checkbox][value='order_shipped']:not([checked])"
-    assert_select "input[type=checkbox][name='push_kinds[]'][checked]", count: 4
+    assert_select "input[type=checkbox][name='push_kinds[]'][checked]", count: 5
   end
 
   test "saving requires login" do
@@ -144,11 +145,11 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
 
     patch notification_settings_path, params: { push_kinds: [ "" ] }
 
-    assert_equal 5, @user.notification_preferences.count
+    assert_equal 6, @user.notification_preferences.count
     assert_equal [ false ], @user.notification_preferences.pluck(:push_enabled).uniq
   end
 
-  # Saving twice must update the same five rows, not add five more.
+  # Saving twice must update the same six rows, not add six more.
   test "saving again updates the existing rows" do
     sign_in_as @user
     patch notification_settings_path, params: { push_kinds: [ "" ] }

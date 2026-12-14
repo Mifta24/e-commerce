@@ -3,6 +3,7 @@ class NotificationPreference < ApplicationRecord
 
   KINDS = %w[
     order_shipped
+    order_delivered
     payment_confirmed
     payment_rejected
     unpaid_reminder
@@ -11,6 +12,7 @@ class NotificationPreference < ApplicationRecord
 
   LABELS = {
     "order_shipped" => "Pesanan dikirim",
+    "order_delivered" => "Pesanan sampai",
     "payment_confirmed" => "Pembayaran dikonfirmasi",
     "payment_rejected" => "Pembayaran ditolak",
     "unpaid_reminder" => "Pengingat pembayaran",

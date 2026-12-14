@@ -4,7 +4,7 @@
 
 **Tujuan:** Admin menandai pesanan `shipped` menjadi `delivered` ("Sudah Sampai"). Pembeli hanya bisa retur dari `delivered`. `completed` menjadi final: ditekan pembeli ("Pesanan Selesai") atau otomatis (3 hari setelah sampai, atau 5 hari setelah dikirim bila tidak pernah ditandai sampai). Retur yang masih berjalan menahan penyelesaian.
 
-**Arsitektur:** Status enum baru `delivered: 6` dan kolom `orders.delivered_at`. Satu konsep "retur yang sedang berjalan" (`ReturnRequest.in_progress`, `Order#return_in_progress?`) dipakai oleh semua aturan penyelesaian, job, tampilan, dan form rating. Semua transisi tetap memakai pola `with_lock` dan mengembalikan `true`/`false`, seperti `ship`/`receive`/`cancel` yang sudah ada.
+**Arsitektur:** Status enum baru `delivered` (nomor 3, di antara `shipped` dan `completed`) dan kolom `orders.delivered_at`. Satu konsep "retur yang sedang berjalan" (`ReturnRequest.in_progress`, `Order#return_in_progress?`) dipakai oleh semua aturan penyelesaian, job, tampilan, dan form rating. Semua transisi tetap memakai pola `with_lock` dan mengembalikan `true`/`false`, seperti `ship`/`receive`/`cancel` yang sudah ada.
 
 **Tech Stack:** Rails 8.1, PostgreSQL, minitest (tanpa fixture), Solid Queue (job berulang), Bootstrap.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `enum :status` mendapat `delivered: 6`; nilai lama (`pending: 0` … `returned: 5`) tidak berubah. Kolom `orders.delivered_at` (datetime, boleh kosong).
+- `enum :status`: `pending 0, paid 1, shipped 2, delivered 3, completed 4, canceled 5, returned 6` (keputusan pemilik 2026-12-14; aman hanya karena data dummy dan database dibangun ulang). Kolom `orders.delivered_at` (datetime, boleh kosong).
 - Konfigurasi `Rails.configuration.x.returns`: `delivered_complete_days` dari `ENV["DELIVERED_COMPLETE_DAYS"]`, default `3`; `auto_complete_days` default `5` (ENV `AUTO_COMPLETE_DAYS` tetap); `window_days`/`RETURN_WINDOW_DAYS` dihapus.
 - Retur sedang berjalan = status `requested`, `approved`, `shipped_back`. Selama itu pesanan **tidak bisa** diselesaikan oleh pembeli, admin, maupun job; pemeriksaannya di dalam `with_lock`.
 - Retur hanya dari `delivered` (`delivered?` dan `delivered_at` terisi). `completed` tidak bisa diretur. Pengecualian: permintaan lama yang sudah berjalan untuk pesanan `completed` tetap bisa `accept`.
@@ -50,7 +50,7 @@ Jalankan tes per file: `bin/rails test <file>`. Satu tes lama di `NotificationsC
 
 ### Task 1: Status `delivered`, kolom, konfigurasi, dan "retur yang sedang berjalan"
 
-**Konsep:** menambah nilai enum dengan aman (nilai lama tetap), konfigurasi lewat ENV, dan satu konstanta yang dipakai banyak aturan.
+**Konsep:** menambah nilai enum (di sini dengan menggeser nomor, karena datanya dummy), konfigurasi lewat ENV, dan satu konstanta yang dipakai banyak aturan.
 
 **Files:**
 - Create: `db/migrate/<ts>_add_delivered_at_to_orders.rb`
@@ -58,7 +58,7 @@ Jalankan tes per file: `bin/rails test <file>`. Satu tes lama di `NotificationsC
 - Test: `test/models/order_test.rb`, `test/models/return_request_test.rb`, `test/config/returns_config_test.rb`, `test/models/user_test.rb`, `test/helpers/orders_helper_test.rb`
 
 **Interfaces:**
-- Produces: `Order.statuses["delivered"] == 6`; `orders.delivered_at`; `Rails.configuration.x.returns.delivered_complete_days -> Integer`; `ReturnRequest::IN_PROGRESS_STATUSES = %w[requested approved shipped_back]`; scope `ReturnRequest.in_progress`; `Order#return_in_progress? -> Boolean`; `OrdersHelper::ORDER_STATUS["delivered"][:label] == "Sudah Sampai"`; helper tes `create_delivered_order(user: @user, product: @product, delivered_at: 1.day.ago) -> Order` (status `delivered`, `shipped_at` sehari sebelum `delivered_at`, kurir/resi terisi, pembayaran `confirmed`, mirip `create_completed_order`).
+- Produces: `Order.statuses["delivered"] == 3`; `orders.delivered_at`; `Rails.configuration.x.returns.delivered_complete_days -> Integer`; `ReturnRequest::IN_PROGRESS_STATUSES = %w[requested approved shipped_back]`; scope `ReturnRequest.in_progress`; `Order#return_in_progress? -> Boolean`; `OrdersHelper::ORDER_STATUS["delivered"][:label] == "Sudah Sampai"`; helper tes `create_delivered_order(user: @user, product: @product, delivered_at: 1.day.ago) -> Order` (status `delivered`, `shipped_at` sehari sebelum `delivered_at`, kurir/resi terisi, pembayaran `confirmed`, mirip `create_completed_order`).
 
 - [ ] **Step 1 (Claude): Tulis tes merah.**
   - `returns_config_test`: `"delivered completion defaults to 3 days and the shipped fallback to 5"` → `delivered_complete_days == 3`, `auto_complete_days == 5`, `ship_back_days == 7`, semuanya Integer. Hapus pemeriksaan `window_days`.
@@ -68,7 +68,7 @@ Jalankan tes per file: `bin/rails test <file>`. Satu tes lama di `NotificationsC
   - `orders_helper_test`: `"delivered has the label Sudah Sampai and a badge"` → `order_status_label("delivered") == "Sudah Sampai"`, `order_status_badge` tidak error.
 - [ ] **Step 2: Jalankan** kelima file tes → merah.
 - [ ] **Step 3 (pemilik): Migrasi** `bin/rails g migration AddDeliveredAtToOrders delivered_at:datetime`, lalu `bin/rails db:migrate`.
-- [ ] **Step 4 (pemilik): Kode.** Enum `delivered: 6` dan `SOLD_STATUSES` (Global Constraints). `config/initializers/returns.rb`: tambah `delivered_complete_days`, ubah default `auto_complete_days` menjadi `"5"`. `window_days` **jangan dihapus dulu**; Task 4 yang menghapusnya bersama pemakaiannya. `ReturnRequest::IN_PROGRESS_STATUSES` dan scope `in_progress`; `Order#return_in_progress?` memakai `return_requests.in_progress.exists?`. Label `"delivered"` di `ORDER_STATUS`, dengan warna yang berbeda dari "Dikirim" (pilihanmu).
+- [ ] **Step 4 (pemilik): Kode.** Enum dengan `delivered: 3` dan `SOLD_STATUSES` (Global Constraints). `config/initializers/returns.rb`: tambah `delivered_complete_days`, ubah default `auto_complete_days` menjadi `"5"`. `window_days` **jangan dihapus dulu**; Task 4 yang menghapusnya bersama pemakaiannya. `ReturnRequest::IN_PROGRESS_STATUSES` dan scope `in_progress`; `Order#return_in_progress?` memakai `return_requests.in_progress.exists?`. Label `"delivered"` di `ORDER_STATUS`, dengan warna yang berbeda dari "Dikirim" (pilihanmu).
 - [ ] **Step 5: Jalankan** kelima file tes → hijau.
 - [ ] **Step 6 (Claude): Periksa kode.** **Step 7 (pemilik): Commit.**
 

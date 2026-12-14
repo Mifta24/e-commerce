@@ -18,7 +18,7 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
-    # auto-complete shipped orders: e.g. if auto_complete_days = 7, orders shipped more than 7 days ago are completed automatically
+    # auto-complete shipped orders never marked delivered: 5 days after shipping; delivered orders: 3 days after delivery; orders with a return in progress are skipped
   auto_complete_shipped_orders:
     class: AutoCompleteShippedOrdersJob
     schedule: every hour

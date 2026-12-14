@@ -10,10 +10,8 @@ class ReturnFlowTest < ActionDispatch::IntegrationTest
     @customer = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @admin    = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
     @product  = Product.create!(name: "Produk A", price: 10_000, stock: 2) # stock after checkout
-    @order    = create_order(user: @customer, product: @product, status: :shipped)
-    @order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago)
-    @order.payments.create!(channel: :gateway, status: :confirmed, amount: 10_000,
-                            external_id: "ch_flow1", paid_at: 2.days.ago)
+    # the admin has marked the order delivered (arrived); only then can a return be requested
+    @order    = create_delivered_order(user: @customer, product: @product)
   end
 
   def switch_to(user)
@@ -25,11 +23,10 @@ class ReturnFlowTest < ActionDispatch::IntegrationTest
     Rack::Test::UploadedFile.new(StringIO.new(PNG), "image/png", original_filename: "bukti.png")
   end
 
-  # the customer receives the goods and requests a return; the admin approves; the customer ships it back
+  # the customer requests a return of the delivered order; the admin approves; the customer ships it back
   def reach_shipped_back
     switch_to @customer
-    patch receive_order_path(@order)
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
 
     post order_return_request_path(@order),
          params: { return_request: { reason: "Barang rusak", description: "Layar pecah", photos: [ photo_upload ] } }

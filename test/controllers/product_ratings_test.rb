@@ -109,6 +109,66 @@ class ProductRatingsTest < ActionDispatch::IntegrationTest
     assert_select "#rating .review-card", 1
   end
 
+  # ---- own review is shown once: in the "Ulasan Anda" panel, not again in the list ----
+
+  test "owner's own review is shown once, in their panel, not in the reviews list" do
+    Rating.create!(user: @buyer, product: @product, stars: 4, body: "Ulasan saya sendiri")
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    # the text is also inside the edit form's textarea, so only count what is displayed as a paragraph
+    shown = css_select("#rating p").select { |paragraph| paragraph.text.include?("Ulasan saya sendiri") }
+    assert_equal 1, shown.size
+    assert_select "#rating .review-card", 0
+    assert_select "#rating .panel", text: /Ulasan Anda/
+    assert_select "#rating .panel", text: /Ulasan saya sendiri/
+  end
+
+  test "owner still sees other buyers' reviews in the list, without their own" do
+    Rating.create!(user: @buyer, product: @product, stars: 4, body: "Ulasan saya sendiri")
+    rated_by("Sari", stars: 5, body: "Ulasan orang lain")
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    cards = css_select("#rating .review-card")
+    assert_equal 1, cards.size
+    assert_match(/Ulasan orang lain/, cards.first.text)
+    assert_no_match(/Ulasan saya sendiri/, cards.first.text)
+  end
+
+  test "owner's own review does not take a slot from the paginated list" do
+    5.times { |i| rated_by("User#{i}", stars: 4, body: "Ulasan #{i}", created_at: (i + 1).hours.ago) }
+    Rating.create!(user: @buyer, product: @product, stars: 4, body: "Ulasan saya sendiri")
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating .review-card", 5
+    assert_select "#rating .pagination", 0   # 5 reviews from others fit on one page
+  end
+
+  test "other buyers and guests still see the owner's review in the list" do
+    Rating.create!(user: @buyer, product: @product, stars: 4, body: "Ulasan Budi")
+
+    get product_url(@product)
+    assert_select "#rating .review-card", text: /Ulasan Budi/
+
+    sign_in_as User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
+    get product_url(@product)
+    assert_select "#rating .review-card", text: /Ulasan Budi/
+  end
+
+  test "owner's own rating still counts in the summary" do
+    Rating.create!(user: @buyer, product: @product, stars: 4, body: "Ulasan saya sendiri")
+    sign_in_as @buyer
+
+    get product_url(@product)
+
+    assert_select "#rating", text: /\(1 rating\)/
+  end
+
   test "odd page numbers do not break the page" do
     rated_by("Andi", stars: 5, body: "Bagus")
 

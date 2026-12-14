@@ -36,7 +36,9 @@ module OrderTestHelper
   def create_return_request(order, status: :requested)
     return_request = ReturnRequest.new(order: order, user: order.user, reason: "Barang rusak")
     return_request.photos.attach(io: StringIO.new("x"), filename: "a.png", content_type: "image/png", identify: false)
-    return_request.save!
+    # saved without validations: a test needs the request in a given state whatever the order's status is.
+    # The rules for creating a request are tested in return_request_test.rb.
+    return_request.save!(validate: false)
     return_request.update_columns(status: ReturnRequest.statuses[status])
     return_request
   end

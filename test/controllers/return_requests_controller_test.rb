@@ -7,7 +7,7 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     @user       = User.create!(name: "Budi", email_address: "budi@example.com", password: "password")
     @other_user = User.create!(name: "Sari", email_address: "sari@example.com", password: "password")
     @product    = Product.create!(name: "Produk A", price: 10_000, stock: 3)
-    @order      = create_completed_order
+    @order      = create_delivered_order
     sign_in_as @user
   end
 
@@ -32,22 +32,28 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "textarea[name=?]", "return_request[description]"
   end
 
-  test "form is rejected for an order past the deadline" do
-    old_order = create_completed_order(completed_at: 8.days.ago)
+  test "form is rejected for a completed order: completed is final" do
+    completed_order = create_completed_order
 
-    get new_order_return_request_path(old_order)
+    get new_order_return_request_path(completed_order)
 
-    assert_redirected_to order_path(old_order)
-    assert_equal "Batas pengajuan pengembalian sudah lewat.", flash[:alert]
+    assert_redirected_to order_path(completed_order)
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", flash[:alert]
   end
 
-  test "form is rejected for an order that has not been received" do
+  test "form is rejected for an order that has not been delivered" do
     shipped_order = create_order(user: @user, product: @product, status: :shipped)
 
     get new_order_return_request_path(shipped_order)
 
     assert_redirected_to order_path(shipped_order)
-    assert_equal "Pesanan belum diterima.", flash[:alert]
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", flash[:alert]
+  end
+
+  test "form is still shown for an order delivered long ago: there is no time window" do
+    get new_order_return_request_path(create_delivered_order(delivered_at: 30.days.ago))
+
+    assert_response :success
   end
 
   # ---- submitting ----
@@ -132,15 +138,26 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_nil return_request.internal_note
   end
 
-  test "submission for an order past the deadline is rejected" do
-    old_order = create_completed_order(completed_at: 8.days.ago)
+  test "a manual submission for a completed order is rejected" do
+    completed_order = create_completed_order
 
     assert_no_difference -> { ReturnRequest.count } do
-      submit_request(old_order)
+      submit_request(completed_order)
     end
 
-    assert_redirected_to order_path(old_order)
-    assert_equal "Batas pengajuan pengembalian sudah lewat.", flash[:alert]
+    assert_redirected_to order_path(completed_order)
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", flash[:alert]
+  end
+
+  test "a manual submission for a shipped order is rejected" do
+    shipped_order = create_order(user: @user, product: @product, status: :shipped)
+
+    assert_no_difference -> { ReturnRequest.count } do
+      submit_request(shipped_order)
+    end
+
+    assert_redirected_to order_path(shipped_order)
+    assert_equal "Pengembalian hanya bisa diajukan setelah pesanan sampai.", flash[:alert]
   end
 
   test "submitting twice does not create two requests" do
@@ -167,7 +184,7 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   # ---- security ----
 
   test "another user's order is not found" do
-    other_order = create_completed_order(user: @other_user)
+    other_order = create_delivered_order(user: @other_user)
 
     get new_order_return_request_path(other_order)
     assert_response :not_found
@@ -245,7 +262,7 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "canceling the request of another user's order yields 404 and changes nothing" do
-    other_order = create_completed_order(user: @other_user)
+    other_order = create_delivered_order(user: @other_user)
     return_request = create_return_request(other_order)
 
     patch cancel_order_return_request_path(other_order)
@@ -284,7 +301,7 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal 3, @product.reload.stock
-    assert @order.reload.completed?
+    assert @order.reload.delivered?
   end
 
   # ---- ship-back tracking number (stage 4) ----
@@ -371,7 +388,7 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "tracking number for another user's order yields 404 and changes nothing" do
-    other_order = create_completed_order(user: @other_user)
+    other_order = create_delivered_order(user: @other_user)
     return_request = prepare_approved(other_order)
 
     submit_tracking(other_order)

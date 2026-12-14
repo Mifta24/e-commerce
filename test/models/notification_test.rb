@@ -40,7 +40,7 @@ class NotificationTest < ActiveSupport::TestCase
 
   # Every kind in the design table must be in KINDS, otherwise its notifications are rejected.
   test "KINDS lists every kind from the design" do
-    expected = %w[order_created order_shipped payment_confirmed payment_rejected payment_submitted
+    expected = %w[order_created order_shipped order_delivered payment_confirmed payment_rejected payment_submitted
                   return_submitted return_approved return_rejected return_accepted
                   return_item_rejected return_not_received refund_succeeded
                   refund_account_needed refund_account_submitted
@@ -136,6 +136,11 @@ class NotificationTest < ActiveSupport::TestCase
 
   test "order_created goes only to the order owner" do
     assert_equal [ @customer ], Notification.recipients_for(:order_created, @order)
+  end
+
+  test "order_delivered goes only to the order owner" do
+    assert_equal [ @customer ], Notification.recipients_for(:order_delivered, @order)
+    assert_equal [ @customer ], Notification.recipients_for("order_delivered", @order)
   end
 
   # Task 7: both are about the customer's own order.

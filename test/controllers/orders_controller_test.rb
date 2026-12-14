@@ -226,19 +226,19 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   # ---- return request submission on the order page (return stage 2) ----
 
   test "eligible order shows the Ajukan Pengembalian link" do
-    completed_order = create_completed_order
+    delivered_order = create_delivered_order
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert_select "a[href=?]", new_order_return_request_path(completed_order), text: /Ajukan Pengembalian/
+    assert_select "a[href=?]", new_order_return_request_path(delivered_order), text: /Ajukan Pengembalian/
   end
 
   test "Ajukan Pengembalian link does not appear when the order is not eligible" do
-    shipped_order = create_shipped_order
-    old_order    = create_completed_order(completed_at: 8.days.ago)
-    returned_order   = create_completed_order.tap { |order| create_return_request(order) }
+    shipped_order    = create_shipped_order
+    completed_order  = create_completed_order   # completed is final: no return any more
+    requested_order  = create_delivered_order.tap { |order| create_return_request(order) }
 
-    [ shipped_order, old_order, returned_order ].each do |order|
+    [ shipped_order, completed_order, requested_order ].each do |order|
       get order_path(order)
 
       assert_select "a[href=?]", new_order_return_request_path(order), count: 0
@@ -246,10 +246,10 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "order with a return request shows the Pengembalian barang section" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).update!(description: "Layar pecah di sudut")
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).update!(description: "Layar pecah di sudut")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_select "h2", text: /Pengembalian barang/
     assert_select "body", text: /Menunggu persetujuan admin\./
@@ -258,31 +258,31 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "admin internal note is never shown to the customer" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).update_columns(internal_note: "RAHASIA-INTERNAL-ADMIN")
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).update_columns(internal_note: "RAHASIA-INTERNAL-ADMIN")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_response :success
     assert_no_match(/RAHASIA-INTERNAL-ADMIN/, response.body)
   end
 
   test "order without a return request does not show the Pengembalian barang section" do
-    completed_order = create_completed_order
+    delivered_order = create_delivered_order
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_select "h2", text: /Pengembalian barang/, count: 0
   end
 
   test "canceled return request is not shown and the request link reappears" do
-    completed_order = create_completed_order
-    create_return_request(completed_order, status: :canceled)
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order, status: :canceled)
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_select "h2", text: /Pengembalian barang/, count: 0
-    assert_select "a[href=?]", new_order_return_request_path(completed_order)
+    assert_select "a[href=?]", new_order_return_request_path(delivered_order)
   end
 
   # ---- admin decisions and cancellation on the order page (return stage 3) ----
@@ -293,39 +293,39 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "requested request shows the Batalkan permintaan button" do
-    completed_order = create_completed_order
-    create_return_request(completed_order)
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order)
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert cancel_return_button_present?(completed_order)
+    assert cancel_return_button_present?(delivered_order)
     assert_select "body", text: /Menunggu persetujuan/
   end
 
   test "approved request shows the Batalkan permintaan button" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).approve
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).approve
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert cancel_return_button_present?(completed_order)
+    assert cancel_return_button_present?(delivered_order)
   end
 
   test "rejected request does not show the Batalkan permintaan button" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).reject(admin_note: "Foto tidak jelas")
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).reject(admin_note: "Foto tidak jelas")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert_not cancel_return_button_present?(completed_order)
+    assert_not cancel_return_button_present?(delivered_order)
   end
 
   test "approved request shows the ship-back deadline and the store note" do
-    completed_order = create_completed_order
-    return_request   = create_return_request(completed_order)
+    delivered_order = create_delivered_order
+    return_request   = create_return_request(delivered_order)
     return_request.approve(admin_note: "Kirim ke gudang Bandung")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     deadline = return_request.reload.ship_back_deadline.strftime("%d-%m-%Y %H:%M")
     assert_select "body", text: /Permintaan disetujui\. Kirim barang kembali sebelum #{Regexp.escape(deadline)}\./
@@ -335,29 +335,29 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "rejected request shows the rejection reason and does not offer resubmission" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).reject(admin_note: "Foto tidak menunjukkan kerusakan")
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).reject(admin_note: "Foto tidak menunjukkan kerusakan")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_select "body", text: /Permintaan ditolak\./
     assert_select "body", text: /Foto tidak menunjukkan kerusakan/
-    assert_select "a[href=?]", new_order_return_request_path(completed_order), count: 0
+    assert_select "a[href=?]", new_order_return_request_path(delivered_order), count: 0
   end
 
   test "request without an admin note does not show the Catatan toko label" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).approve
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).approve
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_no_match(/Catatan toko/, response.body)
   end
 
   test "internal note does not leak after approval or rejection" do
-    approved_order = create_completed_order
+    approved_order = create_delivered_order
     create_return_request(approved_order).approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-SETUJU-ADMIN")
-    rejected_order = create_completed_order
+    rejected_order = create_delivered_order
     create_return_request(rejected_order).reject(admin_note: "Ditolak", internal_note: "RAHASIA-TOLAK-ADMIN")
 
     [ approved_order, rejected_order ].each do |order|
@@ -380,39 +380,39 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "approved request shows the tracking form with all couriers" do
-    completed_order = create_completed_order
-    create_return_request(completed_order).approve
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order).approve
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert tracking_form_present?(completed_order)
+    assert tracking_form_present?(delivered_order)
     Order::COURIERS.each { |courier| assert_select "select[name=return_courier] option[value=?]", courier }
     assert_select "input[name=return_tracking_number]"
     assert button_present?("Kirim resi"), "the Kirim resi button must be present"
   end
 
   test "requested request does not show the tracking form" do
-    completed_order = create_completed_order
-    create_return_request(completed_order)
+    delivered_order = create_delivered_order
+    create_return_request(delivered_order)
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
-    assert_not tracking_form_present?(completed_order)
+    assert_not tracking_form_present?(delivered_order)
   end
 
   test "shipped_back request shows courier and tracking number without a form or cancel button" do
-    completed_order = create_completed_order
-    return_request = create_return_request(completed_order)
+    delivered_order = create_delivered_order
+    return_request = create_return_request(delivered_order)
     return_request.approve
     return_request.ship_back(courier: "SiCepat", tracking_number: "SCP998877")
 
-    get order_path(completed_order)
+    get order_path(delivered_order)
 
     assert_select "body", text: /Barang sedang dikirim balik\. Menunggu toko memeriksa\./
     assert_select "body", text: /SiCepat/
     assert_select "body", text: /SCP998877/
-    assert_not tracking_form_present?(completed_order)
-    assert_not cancel_return_button_present?(completed_order)
+    assert_not tracking_form_present?(delivered_order)
+    assert_not cancel_return_button_present?(delivered_order)
   end
 
   # ---- final inspection status on the customer page (return stage 5) ----
@@ -424,7 +424,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "item in good condition: customer sees the refund, the store note, and the Pengembalian dana section" do
-    order = create_completed_order
+    order = create_delivered_order
     create_shipped_back_return(order).accept(admin_note: "Barang dalam kondisi baik")
 
     get order_path(order)
@@ -437,7 +437,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "item not in good condition: customer is told the item was inspected and rejected, not that it never arrived" do
-    order = create_completed_order
+    order = create_delivered_order
     create_shipped_back_return(order).reject_item(admin_note: "Layar retak karena jatuh")
 
     get order_path(order)
@@ -450,7 +450,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "item not received: customer is told the package never arrived, without the words inspected or not in good condition" do
-    order = create_completed_order
+    order = create_delivered_order
     create_shipped_back_return(order).mark_not_received(admin_note: "Paket tidak pernah tiba di gudang")
 
     get order_path(order)
@@ -465,7 +465,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
   test "internal note does not leak in any of the three final inspection statuses" do
     { accept: "RAHASIA-LAYAK", reject_item: "RAHASIA-TIDAK-LAYAK", mark_not_received: "RAHASIA-TIDAK-SAMPAI" }.each do |decision, secret|
-      order = create_completed_order
+      order = create_delivered_order
       create_shipped_back_return(order).public_send(decision, admin_note: "Catatan untuk pelanggan", internal_note: secret)
 
       get order_path(order)
@@ -478,7 +478,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   # ---- expired return request (return stage 6) ----
 
   test "expired request shows its text without action buttons or a resubmit link" do
-    order = create_completed_order
+    order = create_delivered_order
     return_request = create_return_request(order)
     return_request.approve(admin_note: "Silakan kirim", internal_note: "RAHASIA-KEDALUWARSA")
     travel_to(return_request.reload.ship_back_deadline + 1.hour) { return_request.expire }

@@ -8,7 +8,7 @@ class ExpireReturnRequestsJobTest < ActiveJob::TestCase
 
   # approved request whose ship-back deadline is `deadline` from now
   def create_approved(deadline:)
-    order = create_completed_order
+    order = create_delivered_order
     return_request = create_return_request(order)
     return_request.approve
     return_request.update_columns(ship_back_deadline: deadline)
@@ -74,7 +74,7 @@ class ExpireReturnRequestsJobTest < ActiveJob::TestCase
     end
 
     assert_equal 3, @product.reload.stock
-    assert order.reload.completed?
+    assert order.reload.delivered?
   end
 
   test "the job runs on the default queue" do

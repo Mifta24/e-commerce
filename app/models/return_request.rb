@@ -88,6 +88,10 @@ class ReturnRequest < ApplicationRecord
       end
 
       order.with_lock do
+        unless order.delivered? || order.completed?
+          errors.add(:base, "Status pesanan tidak memungkinkan pengembalian.")
+          next false
+        end
         order.order_items.includes(:product).order(:product_id).each do |item|
           product = item.product
           product.lock!
@@ -177,7 +181,7 @@ class ReturnRequest < ApplicationRecord
     end
   end
 
-  # validates that the order can be returned, e.g. its status must allow it, there is no other open return request, and the return window has not passed
+  # validates that the order can be returned: it is delivered, paid, not refunded, and has no other request (see Order#return_blocker)
   def order_must_be_returnable
     return errors.add(:base, "Pesanan bukan milik pelanggan ini.") if order && order.user_id != user_id
 

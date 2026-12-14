@@ -83,6 +83,43 @@ class OrderEventsTest < ActiveJob::TestCase
     assert_empty queued_order_emails
   end
 
+  # --- delivered (pesanan sampai, Task 2) -------------------------------------
+  # In-app + web push only, no email: an email would add nothing to the notification.
+
+  def create_shipped(order_status: :shipped)
+    create_order(user: @user, product: @product, status: order_status).tap do |order|
+      order.update!(courier: "JNE", tracking_number: "JNE123", shipped_at: 1.day.ago) if order_status == :shipped
+    end
+  end
+
+  test "delivering notifies the customer without an email" do
+    order = create_shipped
+
+    assert_enqueued_with(job: NotificationJob, args: [ "order_delivered", order ]) do
+      assert order.deliver
+    end
+    assert_empty queued_order_emails
+  end
+
+  test "a failed deliver sends nothing" do
+    order = create_order(user: @user, product: @product, status: :paid)
+
+    assert_no_enqueued_jobs only: NotificationJob do
+      assert_not order.deliver
+    end
+    assert_empty queued_order_emails
+  end
+
+  test "delivering twice notifies only once" do
+    order = create_shipped
+    order.deliver
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs only: NotificationJob do
+      assert_not order.deliver
+    end
+  end
+
   # --- payments -------------------------------------------------------------
 
   test "admin confirm! queues the payment_confirmed email" do

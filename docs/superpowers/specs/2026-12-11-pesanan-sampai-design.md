@@ -18,7 +18,7 @@ paid ──admin kirim──▶ shipped ──admin "Tandai Sudah Sampai"──�
                          └──────────────────────────────────────────────────────────────────▶ completed (FINAL)
 ```
 
-- **Status baru `delivered`** (keputusan pemilik), nilai enum `6` (nilai lama tidak boleh berubah). Kolom baru `orders.delivered_at`.
+- **Status baru `delivered`** (keputusan pemilik). Penomoran enum (keputusan pemilik 2026-12-14, menggantikan usulan awal `delivered: 6`): `pending 0, paid 1, shipped 2, delivered 3, completed 4, canceled 5, returned 6`, supaya urutannya mengikuti alur. Ini hanya aman karena datanya masih dummy dan database dibangun ulang (`db:reset`); pada data nyata, menggeser nomor enum mengubah arti baris lama. Kolom baru `orders.delivered_at`.
 - **Selesai otomatis** (job yang sudah ada, `AutoCompleteShippedOrdersJob`):
   - `delivered`: 3 hari setelah `delivered_at` (keputusan pemilik).
   - `shipped` yang belum ditandai sampai: 5 hari setelah `shipped_at` (keputusan pemilik; batas cadangan bila admin lupa menandai).
@@ -56,7 +56,7 @@ paid ──admin kirim──▶ shipped ──admin "Tandai Sudah Sampai"──�
 
 ### 6.1 Data
 - `orders.delivered_at` (datetime, boleh kosong).
-- `enum :status` mendapat `delivered: 6`.
+- `enum :status` mendapat `delivered: 3`; `completed`, `canceled`, `returned` bergeser menjadi 4, 5, 6 (lihat bagian 2).
 - Konfigurasi di `config/initializers/returns.rb` (`Rails.configuration.x.returns`):
   - `delivered_complete_days` dari `DELIVERED_COMPLETE_DAYS`, default `3`.
   - `auto_complete_days` (sudah ada) default berubah dari `7` menjadi `5`; artinya kini "batas cadangan sejak dikirim bila belum ditandai sampai".
