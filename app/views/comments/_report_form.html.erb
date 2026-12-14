@@ -1,0 +1,8 @@
+<%# Usage: render "comments/report_form", comment: %>
+<%= form_with model: CommentReport.new, url: comment_reports_path(comment), class: "mb-3" do |form| %>
+  <%= form.select :reason, CommentReport::REASON_LABELS.map { |key, label| [ label, key ] },
+        {}, id: nil, class: "form-select mb-2", "aria-label": "Alasan laporan" %>
+  <%= form.text_area :note, id: nil, rows: 2, maxlength: CommentReport::MAX_NOTE,
+        class: "form-control mb-2", "aria-label": "Catatan", placeholder: "Catatan (opsional)" %>
+  <%= form.submit "Kirim laporan", class: "btn btn-ink btn-sm" %>
+<% end %>

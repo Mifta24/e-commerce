@@ -51,5 +51,5 @@
     </div>  
   </div>
 </section>
-<%= render "comments/section", product: @product, comments: @comments, count: @discussions_count %>
+<%= render "comments/section", product: @product, comments: @comments, count: @discussions_count, reported_ids: @reported_comment_ids %>
 <%= render "ratings/section", product: @product, can_rate: @can_rate, my_rating: @my_rating, reviews: @reviews %>

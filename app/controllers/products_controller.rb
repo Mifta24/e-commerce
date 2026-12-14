@@ -21,6 +21,8 @@ class ProductsController < ApplicationController
     # top-level comments only; replies are preloaded via includes (avoids N+1)
     @comments = @product.comments.top_level.includes(:user, replies: :user).order(created_at: :desc, id: :desc)
     .page(params[:reply_page]).per(5)
+    # ids of the comments this user has already reported (a guest has none); one query for the whole page
+    @reported_comment_ids = current_user ? current_user.comment_reports.where(comment: @product.comments).pluck(:comment_id) : []
     # the discussion count only includes visible comments (top-level + replies)
     @discussions_count = @product.comments.visible.count
     # @can_rate tells the view whether the current user may rate this product (only buyers who have purchased it).

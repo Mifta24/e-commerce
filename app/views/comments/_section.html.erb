@@ -1,4 +1,4 @@
-<%# Usage: render "comments/section", product:, comments:, count: %>
+<%# Usage: render "comments/section", product:, comments:, count:, reported_ids: %>
 <section id="discussion" class="review-section">
   <h2 class="section-heading"><strong>Diskusi</strong> (<%= count %>)</h2>
 
@@ -10,7 +10,7 @@
 
   <% if comments.present? %>
     <%= render partial: "comments/comment", collection: comments, as: :comment,
-          locals: { product: product } %>
+          locals: { product: product, reported_ids: reported_ids } %>
     <%= paginate comments, param_name: :reply_page, params: { anchor: "discussion" } %>
   <% else %>
     <p class="text-body-secondary">Belum ada diskusi.</p>

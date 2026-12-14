@@ -1,4 +1,5 @@
-<%# A single comment. reply: true means this is a reply (it cannot be replied to again) %>
+<%# A single comment. reply: true means this is a reply (it cannot be replied to again).
+    reported_ids: ids of the comments the current user already reported %>
 <% reply = local_assigns.fetch(:reply, false) %>
 <article class="<%= reply ? 'ms-4 mt-3 ps-3 border-start' : 'review-card' %>">
   <p class="who text-body-secondary mb-1">
@@ -21,6 +22,18 @@
   </details>
 <% end %>
 
+<%# report: only for signed-in readers, on other people's visible comments %>
+<% if current_user && comment.visible? && comment.user_id != current_user.id %>
+  <% if reported_ids.include?(comment.id) %>
+    <p class="small text-body-secondary mb-2">Sudah dilaporkan</p>
+  <% else %>
+    <details class="mb-2">
+      <summary class="btn-text">Laporkan</summary>
+      <%= render "comments/report_form", comment: comment %>
+    </details>
+  <% end %>
+<% end %>
+
 <%# only top-level comments render their list of replies (one level deep) %>
 <%# unless is used to exclude replies from being rendered again %>
 <% unless reply %>
@@ -29,7 +42,7 @@
     <details class="mt-2" <%= "open" if params[:open].to_i == comment.id %>>
       <summary class="btn-text">Lihat <%= comment.replies.size %> balasan</summary>
       <%= render partial: "comments/comment", collection: comment.replies, as: :comment,
-            locals: { product: product, reply: true } %>
+            locals: { product: product, reported_ids: reported_ids, reply: true } %>
     </details>
   <% end %>
 <% end %>
