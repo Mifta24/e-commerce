@@ -10,7 +10,8 @@ class Comment < ApplicationRecord
                       class_name: "Comment", foreign_key: "parent_id",
                       # inverse_of links replies with their parent so each side can reach the other.
                       inverse_of: :parent, dependent: :destroy
-
+  has_many :reports, class_name: "CommentReport", dependent: :destroy
+  
   enum :status, { visible: 0, hidden: 1 }
 
   validates :body, presence: true, length: { maximum: MAX_BODY }

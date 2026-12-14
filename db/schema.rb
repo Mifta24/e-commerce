@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_094524) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_073857) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -81,6 +81,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_094524) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index "lower((name)::text)", name: "index_categories_on_lower_name", unique: true
+  end
+
+  create_table "comment_reports", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "comment_id", null: false
+    t.integer "reason", null: false
+    t.string "note", limit: 300
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["comment_id", "status"], name: "index_comment_reports_on_comment_id_and_status"
+    t.index ["comment_id"], name: "index_comment_reports_on_comment_id"
+    t.index ["user_id", "comment_id"], name: "index_comment_reports_on_user_id_and_comment_id", unique: true
+    t.index ["user_id"], name: "index_comment_reports_on_user_id"
   end
 
   create_table "comments", force: :cascade do |t|
@@ -350,6 +364,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_094524) do
   add_foreign_key "cart_items", "carts"
   add_foreign_key "cart_items", "products"
   add_foreign_key "carts", "users"
+  add_foreign_key "comment_reports", "comments"
+  add_foreign_key "comment_reports", "users"
   add_foreign_key "comments", "comments", column: "parent_id"
   add_foreign_key "comments", "products"
   add_foreign_key "comments", "users"
