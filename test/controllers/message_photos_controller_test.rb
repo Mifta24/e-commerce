@@ -98,4 +98,19 @@ class MessagePhotosControllerTest < ActionDispatch::IntegrationTest
     original = Vips::Image.new_from_buffer(response.body, "")
     assert_equal [ 800, 600 ], [ original.width, original.height ]
   end
+
+  # connects the view to the controller: each side passing on its own is not enough
+  test "the image shown in the chat bubble is the small variant" do
+    large_image = Vips::Image.black(800, 600).write_to_buffer(".png")
+    create_photo_message(conversation: @chat_budi, user: @budi, content: large_image)
+    sign_in_as @budi
+
+    # take the address from the page itself, just like the browser does
+    get conversation_path
+    src = css_select("img.bubble-photo").last["src"]
+
+    get src
+    shown = Vips::Image.new_from_buffer(response.body, "")
+    assert_operator shown.width, :<=, 320
+  end
 end

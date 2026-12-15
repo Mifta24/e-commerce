@@ -115,7 +115,7 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
     post admin_conversation_messages_path(@conversation), params: { message: { body: "", photo: uploaded_photo } }, as: :turbo_stream
 
     assert_response :success
-    assert_includes response.body, message_photo_path(@conversation.messages.last, ukuran: "kecil")
+    assert_includes response.body, message_photo_path(@conversation.messages.last, size: "small")
     assert_not_includes response.body, "rails/active_storage"
   end
 

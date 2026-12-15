@@ -251,7 +251,7 @@ class MessageTest < ActiveSupport::TestCase
     end
     html = broadcasts.first.to_html
 
-    assert_includes html, Rails.application.routes.url_helpers.message_photo_path(message, ukuran: "kecil")
+    assert_includes html, Rails.application.routes.url_helpers.message_photo_path(message, size: "small")
     assert_not_includes html, "rails/active_storage"
   end
 end

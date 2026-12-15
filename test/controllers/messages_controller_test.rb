@@ -224,7 +224,7 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_turbo_stream action: "append", target: "messages"
-    assert_includes response.body, message_photo_path(Message.last, ukuran: "kecil")
+    assert_includes response.body, message_photo_path(Message.last, size: "small")
     assert_not_includes response.body, "rails/active_storage"
   end
 

@@ -91,7 +91,7 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
 
     get admin_conversation_path(@chat_budi)
 
-    assert_select "#message_#{message.id} img.bubble-photo[src=?]", message_photo_path(message, ukuran: "kecil")
+    assert_select "#message_#{message.id} img.bubble-photo[src=?]", message_photo_path(message, size: "small")
     assert_not_includes response.body, "rails/active_storage"
     assert_select "input[type=file][name=?]", "message[photo]"
   end

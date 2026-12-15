@@ -123,7 +123,7 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     get conversation_path
 
     assert_select "#message_#{message.id} a[target=_blank][href=?]", message_photo_path(message) do
-      assert_select "img.bubble-photo[src=?]", message_photo_path(message, ukuran: "kecil")
+      assert_select "img.bubble-photo[src=?]", message_photo_path(message, size: "small")
     end
     assert_not_includes response.body, "rails/active_storage"
   end
