@@ -103,6 +103,8 @@ Rails.application.routes.draw do
       member do
         patch :hide
         patch :restore
+        patch :dismiss_reports
+        patch :mute_author
       end
     end
     resources :comment_reports, only: :index

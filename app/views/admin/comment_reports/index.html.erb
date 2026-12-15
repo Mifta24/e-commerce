@@ -17,7 +17,7 @@
           <th>Produk</th>
           <th>Laporan</th>
           <th>Alasan</th>
-          <th></th>
+          <th>Aksi</th>
         </tr>
       </thead>
       <tbody>
@@ -45,7 +45,20 @@
               <% end %>
             </td>
             <td class="text-end">
-              <%# action buttons come in Task 7 %>
+              <div class="d-flex gap-1 justify-content-end flex-wrap">
+                  <%= button_to "Abaikan", dismiss_reports_admin_comment_path(comment), method: :patch,
+                        class: "btn btn-sm btn-outline-secondary" %>
+                  <% if comment.hidden? %>
+                    <%= button_to "Tampilkan", restore_admin_comment_path(comment), method: :patch,
+                          class: "btn btn-sm btn-ink" %>
+                  <% else %>
+                    <%= button_to "Sembunyikan", hide_admin_comment_path(comment), method: :patch,
+                          class: "btn btn-sm btn-outline-danger" %>
+                  <% end %>
+                  <%= button_to "Bisukan penulis", mute_author_admin_comment_path(comment), method: :patch,
+                        class: "btn btn-sm btn-danger",
+                        form: { data: { turbo_confirm: "Bisukan #{comment.user.name}?" } } %>
+                </div>
             </td>
           </tr>
         <% end %>

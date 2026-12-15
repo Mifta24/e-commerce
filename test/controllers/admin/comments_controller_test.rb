@@ -95,6 +95,8 @@ class Admin::CommentsControllerTest < ActionDispatch::IntegrationTest
     assert @visible_comment.reload.hidden?
     sign_in_as @admin
     patch restore_admin_comment_url(@visible_comment)
+    # reload: the controller changed the row, our in-memory copy would still say "hidden"
+    assert @visible_comment.reload.visible?
     report(@visible_comment)
     assert @visible_comment.reload.visible?
   end
