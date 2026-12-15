@@ -95,4 +95,52 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "rails/active_storage"
     assert_select "input[type=file][name=?]", "message[photo]"
   end
+
+  # --- unread markers (stage 2) ---
+  test "opening a conversation marks that buyer's messages as read, not the other conversations" do
+    from_budi = @chat_budi.messages.first
+    from_sari = @chat_sari.messages.first
+    sign_in_as @admin
+
+    get admin_conversation_path(@chat_budi)
+
+    assert_not_nil from_budi.reload.read_at
+    assert_nil from_sari.reload.read_at
+  end
+
+  test "opening a conversation does not mark the store's own replies as read" do
+    reply = @chat_budi.messages.create!(user: @admin, body: "balasan toko")
+    sign_in_as @admin
+
+    get admin_conversation_path(@chat_budi)
+
+    assert_nil reply.reload.read_at, "that reply is for the buyer to read"
+  end
+
+  test "the inbox list does not mark anything as read" do
+    sign_in_as @admin
+
+    get admin_conversations_path
+
+    assert_empty Message.where.not(read_at: nil)
+  end
+
+  # --- live inbox (stage 2, step 4) ---
+  test "the inbox page subscribes to the shared admin inbox stream" do
+    sign_in_as @admin
+
+    get admin_conversations_path
+
+    streams = css_select("turbo-cable-stream-source").map { |source| Turbo::StreamsChannel.verified_stream_name(source["signed-stream-name"]) }
+    assert_includes streams, "admin_inbox"
+  end
+
+  test "conversation rows sit inside the list that live rows are added to, each with its own id" do
+    sign_in_as @admin
+
+    get admin_conversations_path
+
+    assert_select "#conversations #conversation_#{@chat_budi.id}"
+    assert_select "#conversations #conversation_#{@chat_sari.id}"
+  end
 end

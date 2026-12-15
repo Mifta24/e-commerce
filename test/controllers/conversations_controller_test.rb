@@ -147,4 +147,37 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=file][name=?][accept*=?]", "message[photo]", "image/png"
     assert_select "textarea[required]", false
   end
+
+  # --- unread markers (stage 2) ---
+  test "opening the chat marks the store's replies as read, but not the buyer's own messages" do
+    chat = Conversation.for_user(@buyer)
+    admin = User.create!(name: "Admin Toko", email_address: "admin@example.com", password: "password", role: :admin)
+    own = chat.messages.create!(user: @buyer, body: "pertanyaan saya")
+    reply = chat.messages.create!(user: admin, body: "balasan toko")
+    sign_in_as @buyer
+
+    get conversation_path
+
+    assert_not_nil reply.reload.read_at
+    assert_nil own.reload.read_at, "the store has not read this yet"
+  end
+
+  test "opening the chat does not mark another buyer's replies as read" do
+    admin = User.create!(name: "Admin Toko", email_address: "admin@example.com", password: "password", role: :admin)
+    reply_to_sari = Conversation.for_user(@other_user).messages.create!(user: admin, body: "balasan untuk sari")
+    sign_in_as @buyer
+
+    get conversation_path
+
+    assert_nil reply_to_sari.reload.read_at
+  end
+
+  test "the buyer's chat page never subscribes to the admin inbox stream" do
+    sign_in_as @buyer
+
+    get conversation_path
+
+    streams = css_select("turbo-cable-stream-source").map { |source| Turbo::StreamsChannel.verified_stream_name(source["signed-stream-name"]) }
+    assert_not_includes streams, "admin_inbox"
+  end
 end

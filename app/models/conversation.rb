@@ -19,4 +19,13 @@ class Conversation < ApplicationRecord
   def recent_messages
     messages.includes(:user, :context).order(created_at: :desc, id: :desc).limit(RECENT_LIMIT).reverse
   end
+
+  # Mark all unread messages in this conversation as read by the given viewer.
+  def mark_read_by(viewer)
+    messages.unread_for(viewer).update_all(read_at: Time.current)
+  end
+
+  def unread_from_buyer_count
+    messages.unread.joins(:user).merge(User.customer).count
+  end
 end

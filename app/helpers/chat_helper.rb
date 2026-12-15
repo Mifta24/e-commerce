@@ -7,4 +7,9 @@ module ChatHelper
     else "Produk/Pesanan sudah tidak tersedia"
     end
   end
+
+  def unread_chat_count(user)
+    return 0 unless user.present?
+      Message.unread_for(user).count
+  end
 end

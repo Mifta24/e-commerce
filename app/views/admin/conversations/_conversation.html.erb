@@ -1,0 +1,10 @@
+<%= link_to admin_conversation_path(conversation), id: dom_id(conversation),class: "list-card" do %>
+      <span>
+        <strong><%= conversation.user.name %></strong>
+        <small class="text-body-secondary d-block"><%= conversation.user.email_address %></small>
+      </span>
+      <span class="d-flex align-items-center gap-2">
+        <% if unread > 0 %><span class="badge text-bg-danger"><%= unread %></span><% end %>
+        <small class="text-body-secondary"><%= conversation.last_message_at.strftime("%d-%m-%Y %H:%M") %></small>
+      </span>
+    <% end %>

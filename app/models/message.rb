@@ -29,6 +29,8 @@ class Message < ApplicationRecord
   after_create_commit :touch_conversation
   # for ActionCable: broadcast to the conversation channel so all participants receive new messages in real time
   after_create_commit :broadcast_to_conversation
+  # for Turbo Streams: broadcast to the admin inbox so new messages appear in real time
+  after_create_commit :broadcast_to_inbox
 
   # "admin" or "customer": used by CSS to decide which side the bubble goes on
   def role
@@ -46,6 +48,17 @@ class Message < ApplicationRecord
     end
   end
 
+  scope :unread, -> { where(read_at: nil) }
+
+  def self.unread_for(viewer)
+    if viewer.admin?
+      unread.joins(:user).merge(User.customer)
+    else
+      unread.joins(:conversation)
+            .where(conversations: { user_id: viewer.id })
+            .where.not(user_id: viewer.id)
+    end
+  end
   private
 
   def body_or_photo_exist
@@ -92,5 +105,16 @@ class Message < ApplicationRecord
     broadcast_append_to conversation
   rescue StandardError => e
     Rails.logger.error("Failed to broadcast message #{id}: #{e.message}")
+  end
+
+  def broadcast_to_inbox
+    Turbo::StreamsChannel.broadcast_prepend_to(
+      "admin_inbox",
+      target: "conversations",
+      partial: "admin/conversations/conversation",
+      locals: { conversation: conversation, unread: conversation.unread_from_buyer_count }
+    )
+  rescue StandardError => e
+    Rails.logger.error("Failed to broadcast message #{id} to inbox: #{e.message}")
   end
 end

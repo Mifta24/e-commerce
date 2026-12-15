@@ -31,8 +31,12 @@
         <% end %>
         <%# Chat %>
         <%# Chat: a buyer goes to their own chat, an admin goes to the inbox %>
-        <%= link_to (admin? ? admin_conversations_path : conversation_path), class: "btn", title: "Chat", aria: { label: "Chat" } do %>
+        <% unread_count = unread_chat_count(Current.user) %>
+        <%= link_to (admin? ? admin_conversations_path : conversation_path), class: "btn position-relative", title: "Chat", aria: { label: "Chat" } do %>
           <i class="bi bi-chat-dots"></i>
+           <% if unread_count > 0 %>
+            <span class="badge rounded-pill nav-badge position-absolute top-0 start-100 translate-middle"><%= unread_count %></span>
+          <% end %>
         <% end %>
         <%# Favorites %>
         <% favorites_count = favorites_by_product.size %>

@@ -8,18 +8,15 @@
 </div>
 
 <% if @conversations.any? %>
+<div id="conversations">
   <% @conversations.each do |conversation| %>
-    <%= link_to admin_conversation_path(conversation), class: "list-card" do %>
-      <span>
-        <strong><%= conversation.user.name %></strong>
-        <small class="text-body-secondary d-block"><%= conversation.user.email_address %></small>
-      </span>
-      <small class="text-body-secondary"><%= conversation.last_message_at.strftime("%d-%m-%Y %H:%M") %></small>
-    <% end %>
+    <%= render "admin/conversations/conversation", conversation: conversation, unread: @unread_counts.fetch(conversation.id, 0) %>
   <% end %>
+   </div>
 <% else %>
   <div class="empty-state">
     <i class="bi bi-chat-dots tile-icon" aria-hidden="true"></i>
     <p>Belum ada pesan masuk.</p>
   </div>
 <% end %>
+<%= turbo_stream_from "admin_inbox" %>
