@@ -45,4 +45,33 @@ class Admin::CustomersControllerTest < ActionDispatch::IntegrationTest
     names = css_select("tbody tr td:first-child a").map { |a| a.text.strip }
     assert_equal [ "Menengah", "Budi", "Kecil" ], names.first(3)
   end
+
+  # ---- unmute (comment abuse controls) ----
+
+  test "customer detail shows Dibisukan and an unmute button only when muted" do
+    get admin_customer_path(@user)
+    assert_select "form[action=?]", unmute_admin_customer_path(@user), 0
+    assert_not_includes response.body, "Dibisukan"
+
+    @user.mute!
+    get admin_customer_path(@user)
+    assert_select "form[action=?]", unmute_admin_customer_path(@user), 1
+    assert_includes response.body, "Dibisukan sejak #{@user.muted_at.strftime('%d-%m-%Y')}"
+  end
+
+  test "admin unmutes a customer" do
+    @user.mute!
+    patch unmute_admin_customer_path(@user)
+    assert_not @user.reload.muted?
+    assert_redirected_to admin_customer_path(@user)
+    assert_equal "Bisu dibuka.", flash[:notice]
+  end
+
+  test "a regular customer cannot unmute" do
+    @user.mute!
+    sign_in_as @user
+    patch unmute_admin_customer_path(@user)
+    assert @user.reload.muted?
+    assert_redirected_to root_url
+  end
 end

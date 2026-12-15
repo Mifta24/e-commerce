@@ -92,7 +92,11 @@ Rails.application.routes.draw do
     root "dashboard#show"
     resources :categories, except: :show  # all routes except show, because admins do not need a category detail page
     resources :products, except: :show  # all routes except show, because admins do not need a product detail page
-    resources :customers, only: %i[index show]
+    resources :customers, only: %i[index show] do
+      member do
+        patch :unmute
+      end
+    end
     resources :refunds, only: [] do
       member do
         patch :complete

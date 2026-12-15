@@ -19,4 +19,10 @@ class Admin::CustomersController < Admin::BaseController
     @orders = @customer.orders.includes(:payments).order(created_at: :desc, id: :desc)
     @favorites_count = @customer.favorites.count
   end
+
+ def unmute
+    customer = User.find(params[:id])
+    customer.unmute!
+    redirect_to admin_customer_path(customer), notice: "Bisu dibuka.", status: :see_other
+ end
 end

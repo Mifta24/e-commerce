@@ -9,6 +9,15 @@
     <p class="text-body-secondary mb-0">
       <%= @customer.email_address %> · <%= @customer.phone.presence || "tanpa nomor telepon" %>
     </p>
+    <% if @customer.muted? %>
+      <p class="text-body-secondary mb-0">
+        <strong>Pelanggan ini sedang dibisukan.</strong>
+      </p>
+      <span class="pill-tag pill-tag--danger"> Dibisukan sejak <%= @customer.muted_at.strftime("%d-%m-%Y") %></span>
+      <%= button_to "Buka bisu", unmute_admin_customer_path(@customer), method: :patch,
+            class: "btn btn-sm btn-ink ms-2",
+            form: { data: { turbo_confirm: "Buka bisu pelanggan ini?" } } %>
+    <% end %>
   </div>
 </div>
 
