@@ -8,10 +8,12 @@ image: e_commerce
 servers:
   web:
     - 192.168.0.1
-  # job:
-  #   hosts:
-  #     - 192.168.0.1
-  #   cmd: bin/jobs
+  # Background jobs (emails, notifications, web push, auto-cancel and the config/schedule.yml cron jobs).
+  # Without this process nothing in the queue is ever run. Queues and threads: config/sidekiq.yml.
+  job:
+    hosts:
+      - 192.168.0.1   # placeholder: change together with servers.web
+    cmd: bundle exec sidekiq
 
 # Enable SSL auto certification via Let's Encrypt and allow for multiple apps on a single web server.
 # If used with Cloudflare, set encryption mode in SSL/TLS setting to "Full" to enable CF-to-app encryption.
@@ -41,9 +43,9 @@ env:
   secret:
     - RAILS_MASTER_KEY
   clear:
-    # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
-    # When you start using multiple servers, you should split out job processing to a dedicated machine.
-    SOLID_QUEUE_IN_PUMA: true
+    # Redis accessory above (db 1 = Action Cable, db 2 = Sidekiq: the same defaults as the code)
+    REDIS_URL: redis://e_commerce-redis:6379/1
+    SIDEKIQ_REDIS_URL: redis://e_commerce-redis:6379/2
 
     # Set number of processes dedicated to Solid Queue (default: 1)
     # JOB_CONCURRENCY: 3
@@ -111,9 +113,14 @@ builder:
 #       - db/production.sql:/docker-entrypoint-initdb.d/setup.sql
 #     directories:
 #       - data:/var/lib/mysql
-#   redis:
-#     image: valkey/valkey:8
-#     host: 192.168.0.2
-#     port: 6379
-#     directories:
-#       - data:/data
+accessories:
+  # Redis: carries the real-time chat/notification broadcasts (Action Cable) and the Sidekiq job queue.
+  # Same major version as development (redis:7). No published port: only containers on the
+  # kamal docker network can reach it, as e_commerce-redis:6379.
+  redis:
+    image: redis:7
+    host: 192.168.0.1   # placeholder: same server as web, change together with servers.web
+    # appendonly keeps queued Sidekiq jobs across a Redis restart (broadcasts do not need it)
+    cmd: redis-server --appendonly yes
+    directories:
+      - data:/data
