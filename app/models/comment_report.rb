@@ -15,9 +15,10 @@ class CommentReport < ApplicationRecord
   enum :status, { pending: 0, resolved: 1 }
 
   validates :note, length: { maximum: MAX_NOTE }
+  # validations for creating a report on cre
   validate :must_not_be_reported_already, on: :create
-  validate :must_not_be_own_comment
-  validate :comment_must_be_visible
+  validate :must_not_be_own_comment, on: :create
+  validate :comment_must_be_visible, on: :create
 
   private
 

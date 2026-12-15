@@ -45,7 +45,7 @@ class Admin::CommentsController < Admin::BaseController
   end
 
 
-  
+
   private
   def set_comment
     @comment = Comment.find(params[:id])
