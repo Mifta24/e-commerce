@@ -2,19 +2,19 @@
 
 <div class="page-header">
   <div>
-    <p class="eyebrow mb-1">Admin · <%= @conversations.size %> percakapan</p>
+    <p class="eyebrow mb-1">Admin · <span id="conversation_count"><%= @conversations.size %></span> percakapan</p>
     <h1 class="section-title"><strong>Chat</strong></h1>
   </div>
 </div>
 
-<% if @conversations.any? %>
 <div id="conversations">
   <% @conversations.each do |conversation| %>
     <%= render "admin/conversations/conversation", conversation: conversation, unread: @unread_counts.fetch(conversation.id, 0) %>
   <% end %>
-   </div>
-<% else %>
-  <div class="empty-state">
+</div>
+
+<% if @conversations.empty? %>
+  <div id="conversations_empty" class="empty-state">
     <i class="bi bi-chat-dots tile-icon" aria-hidden="true"></i>
     <p>Belum ada pesan masuk.</p>
   </div>

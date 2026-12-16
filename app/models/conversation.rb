@@ -9,6 +9,8 @@ class Conversation < ApplicationRecord
   # second layer after the unique database index: a clean error message instead of an exception
   validates :user_id, uniqueness: true
 
+  scope :with_messages, -> { where.not(last_message_at: nil) }
+
   # conversations are created lazily: only when the buyer first needs one
   def self.for_user(user)
     find_or_create_by!(user: user)

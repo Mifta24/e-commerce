@@ -142,5 +142,20 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "#conversations #conversation_#{@chat_budi.id}"
     assert_select "#conversations #conversation_#{@chat_sari.id}"
+    assert_select "#conversations_empty", count: 0
+  end
+
+  test "an empty inbox still renders the target for the first live conversation" do
+    @chat_budi.destroy!
+    @chat_sari.destroy!
+    sign_in_as @admin
+
+    get admin_conversations_path
+
+    assert_response :success
+    assert_select "#conversations", count: 1
+    assert_select "#conversations a", count: 0
+    assert_select "#conversation_count", text: "0"
+    assert_select "#conversations_empty", text: /Belum ada pesan masuk/
   end
 end

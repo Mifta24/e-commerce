@@ -1,0 +1,4 @@
+<%= turbo_stream.prepend "conversations", partial: "admin/conversations/conversation",
+      locals: { conversation: conversation, unread: unread } %>
+<%= turbo_stream.remove "conversations_empty" %>
+<%= turbo_stream.update "conversation_count", conversation_count.to_s %>

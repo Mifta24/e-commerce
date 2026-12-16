@@ -14,9 +14,21 @@ class MessageInboxBroadcastTest < ActiveSupport::TestCase
   end
 
   test "a new message is broadcast once to the admin inbox" do
-    assert_turbo_stream_broadcasts INBOX, count: 1 do
+    assert_broadcasts INBOX, 1 do
       @conversation.messages.create!(user: @budi, body: "Halo toko")
     end
+  end
+
+  test "the first message clears the empty state and updates the inbox count" do
+    Conversation.for_user(User.create!(name: "Sari", email_address: "sari@example.com", password: "password"))
+
+    broadcasts = capture_turbo_stream_broadcasts(INBOX) do
+      @conversation.messages.create!(user: @budi, body: "Halo toko")
+    end
+
+    assert_equal [ [ "prepend", "conversations" ], [ "remove", "conversations_empty" ], [ "update", "conversation_count" ] ],
+                 broadcasts.map { |stream| [ stream["action"], stream["target"] ] }
+    assert_equal "1", broadcasts.last.at_css("template").text.strip
   end
 
   test "the broadcast puts the conversation row at the top of the inbox list" do
@@ -65,7 +77,7 @@ class MessageInboxBroadcastTest < ActiveSupport::TestCase
       @conversation.messages.create!(user: @admin, body: "balasan toko")
     end
 
-    assert_equal 1, broadcasts.size
+    assert_equal "1", broadcasts.last.at_css("template").text.strip
     assert_nil Nokogiri::HTML.fragment(broadcasts.first.to_html).at_css(".badge")
   end
 

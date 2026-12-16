@@ -108,11 +108,14 @@ class Message < ApplicationRecord
   end
 
   def broadcast_to_inbox
-    Turbo::StreamsChannel.broadcast_prepend_to(
+    Turbo::StreamsChannel.broadcast_render_to(
       "admin_inbox",
-      target: "conversations",
-      partial: "admin/conversations/conversation",
-      locals: { conversation: conversation, unread: conversation.unread_from_buyer_count }
+      template: "admin/conversations/inbox_update",
+      locals: {
+        conversation: conversation,
+        unread: conversation.unread_from_buyer_count,
+        conversation_count: Conversation.with_messages.count
+      }
     )
   rescue StandardError => e
     Rails.logger.error("Failed to broadcast message #{id} to inbox: #{e.message}")
