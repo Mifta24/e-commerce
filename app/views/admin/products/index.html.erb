@@ -10,13 +10,16 @@
 
 <%= form_with url: admin_products_path, method: :get, class: "row g-2 mb-4" do |form| %>
   <div class="col-12 col-md-5">
+    <%= form.label :q, "Cari produk", class: "visually-hidden" %>
     <%= form.search_field :q, value: params[:q], placeholder: "Cari nama atau deskripsi...", class: "form-control" %>
   </div>
   <div class="col-6 col-md-3">
+    <%= form.label :category, "Kategori produk", class: "visually-hidden" %>
     <%= form.select :category, options_from_collection_for_select(@categories, :id, :name, @selected_category&.id),
           { include_blank: "Semua kategori" }, class: "form-select" %>
   </div>
   <div class="col-6 col-md-2">
+    <%= form.label :stock, "Status stok", class: "visually-hidden" %>
     <%= form.select :stock,
           options_for_select([ [ "Stok menipis", "low" ], [ "Stok habis", "out" ] ], params[:stock]),
           { include_blank: "Semua stok" }, class: "form-select" %>
@@ -28,7 +31,7 @@
 <% end %>
 
 <% if @products.any? %>
-  <div class="table-card">
+  <div class="table-card" tabindex="0" role="region" aria-label="Daftar produk">
     <table class="table align-middle">
       <thead>
         <tr>

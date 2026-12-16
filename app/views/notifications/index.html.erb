@@ -6,7 +6,7 @@
     <h1 class="section-title"><strong>Notifikasi Saya</strong></h1>
   </div>
   <% if @notifications.any? %>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
       <%= button_to "Tandai semua dibaca", read_all_notifications_path, method: :patch, class: "btn btn-outline-ink btn-sm" %>
       <%= button_to "Hapus yang sudah dibaca", destroy_read_notifications_path, method: :delete,
                     class: "btn btn-outline-ink btn-sm",

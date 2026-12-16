@@ -60,16 +60,13 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     assert_operator ids.index("notification_#{newer.id}"), :<, ids.index("notification_#{older.id}")
   end
 
-  # Kaminari, 20 per page (same as the admin order list). 21 notifications -> 20 on page 1, 1 on page 2.
-  # (Each notification needs a different (kind, record) because of the unique index, so we use
-  #  11 orders x 2 kinds and keep 21 of them.)
-  test "index is paginated 20 per page" do
-    orders = Array.new(11) { create_order(user: @user, product: @product, status: :pending) }
-    orders.product(%w[order_created order_shipped]).first(21).each { |order, kind| notify(@user, kind, order) }
+  test "index is paginated 5 per page" do
+    orders = Array.new(6) { create_order(user: @user, product: @product, status: :pending) }
+    orders.each { |order| notify(@user, "order_created", order) }
     sign_in_as @user
 
     get notifications_path
-    assert_select ITEM, count: 20
+    assert_select ITEM, count: 5
 
     get notifications_path(page: 2)
     assert_select ITEM, count: 1

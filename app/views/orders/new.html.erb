@@ -10,25 +10,27 @@
 <div class="row g-4 align-items-start">
   <div class="col-12 col-lg-7">
     <div class="panel">
-      <p class="panel-title">Alamat pengiriman</p>
-
       <% if @addresses.empty? %>
+        <h2 class="panel-title">Alamat pengiriman</h2>
         <p class="text-body-secondary">Kamu belum punya alamat pengiriman.</p>
         <%= link_to "Tambah alamat", new_address_path, class: "btn btn-ink" %>
       <% else %>
         <%= form_with url: orders_path, id: "checkout-form" do |form| %>
-          <% @addresses.each do |address| %>
-            <%= form.label :address_id, value: address.id, class: "choice-card" do %>
-              <%= form.radio_button :address_id, address.id, required: true %>
-              <span class="choice-card__body d-block">
-                <strong><%= address.recipient_name %></strong> <span class="text-body-secondary">(<%= address.phone %>)</span><br>
-                <span class="address-lines text-body-secondary small">
-                  <%= address.street %><br>
-                  <%= address.city %>, <%= address.province %> <%= address.postal_code %>
+          <fieldset>
+            <legend class="panel-title">Alamat pengiriman</legend>
+            <% @addresses.each do |address| %>
+              <%= form.label :address_id, value: address.id, class: "choice-card" do %>
+                <%= form.radio_button :address_id, address.id, required: true %>
+                <span class="choice-card__body d-block">
+                  <strong><%= address.recipient_name %></strong> <span class="text-body-secondary">(<%= address.phone %>)</span><br>
+                  <span class="address-lines text-body-secondary small">
+                    <%= address.street %><br>
+                    <%= address.city %>, <%= address.province %> <%= address.postal_code %>
+                  </span>
                 </span>
-              </span>
+              <% end %>
             <% end %>
-          <% end %>
+          </fieldset>
           <%= link_to "+ Tambah alamat lain", new_address_path, class: "btn-text" %>
         <% end %>
       <% end %>

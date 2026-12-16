@@ -37,6 +37,9 @@ body { letter-spacing: -0.01em; }
 .site-nav .nav-link.active { font-weight: 600; }
 .site-nav .nav-icons .btn { color: var(--ink); font-size: 1.05rem; padding: .35rem .6rem; }
 .site-nav .nav-icons .signin { font-size: .875rem; }
+.site-nav .nav-search { width: min(17.5rem, calc(100vw - 2rem)); }
+.skip-link { position: fixed; inset: .75rem auto auto .75rem; z-index: 1100; padding: .65rem 1rem; background: #fff; color: var(--ink); }
+:where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* Shared components (home, products, categories) */
 /* Section title */
@@ -71,7 +74,7 @@ body { letter-spacing: -0.01em; }
 .btn-outline-ink { --bs-btn-color: var(--ink); --bs-btn-border-color: var(--ink); --bs-btn-hover-bg: var(--ink); --bs-btn-hover-border-color: var(--ink); --bs-btn-hover-color: #fff; border-radius: 999px; }
 
 /* Page header (products, categories, etc.) */
-.page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 0 2rem; }
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 0 2rem; overflow-wrap: anywhere; }
 .page-header .section-title { margin: 0; }
 .page-header .section-title strong { font-weight: 700; }
 

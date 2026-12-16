@@ -30,7 +30,7 @@
 .gw-method:has(input:checked) .gw-radio { border-color: var(--ink); }
 .gw-method:has(input:checked) .gw-radio::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--ink); }
 .gw-method:has(input:checked) .gw-method-detail { display: block; }
-.gw-method:has(input:focus-visible) { box-shadow: 0 0 0 .2rem rgba(20, 20, 43, .15); }
+.gw-method:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .gw-detail-label { display: block; font-size: .72rem; margin-bottom: .2rem; }
 .gw-va { display: block; font-size: 1.1rem; font-weight: 600; letter-spacing: .06em; color: var(--ink); font-variant-numeric: tabular-nums; margin-bottom: .4rem; }
@@ -43,7 +43,7 @@
 
 .gw-result { text-align: center; padding: 2.5rem 1.5rem 1.5rem; }
 .gw-result .bi { font-size: 3.5rem; }
-.gw-result h1 { font-size: 1.25rem; font-weight: 700; margin: .75rem 0 .35rem; }
+.gw-result h2 { font-size: 1.25rem; font-weight: 700; margin: .75rem 0 .35rem; }
 .gw-result p { color: var(--ink-soft); font-size: .9rem; margin: 0; }
 .gw-result--ok .bi { color: #1a9d5c; }
 .gw-result--bad .bi { color: #d92d20; }
@@ -64,3 +64,4 @@
 .gw-tool--bad { border-color: #d92d20; color: #d92d20; }
 .gw-tool--warn { border-color: #d9a000; color: #a87c00; }
 .gw-tool-select { padding: .45rem .75rem; border: 1.5px solid #c9c9d6; border-radius: 999px; background: #fff; font-size: .85rem; }
+.gw-invoice, .gw-va { overflow-wrap: anywhere; }

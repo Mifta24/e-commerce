@@ -10,6 +10,7 @@
 <%= form_with url: admin_orders_path, method: :get, class: "row g-2 mb-3" do |form| %>
   <%= form.hidden_field :status, value: @status if @status.present? %>
   <div class="col-12 col-lg-5">
+    <%= form.label :q, "Cari pesanan", class: "visually-hidden" %>
     <%= form.search_field :q, value: @q, placeholder: "Cari nomor, nama, atau email pelanggan...", class: "form-control" %>
   </div>
   <div class="col-6 col-lg-2">
@@ -37,7 +38,7 @@
 
 
 <% if @orders.any? %>
-  <div class="table-card">
+  <div class="table-card" tabindex="0" role="region" aria-label="Daftar pesanan">
   <table class="table align-middle">
     <thead>
       <tr>

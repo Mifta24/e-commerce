@@ -7,6 +7,15 @@ class OrdersController < ApplicationController
 
   def show
     @order = current_user.orders.find(params[:id])
+    if params[:format] == "turbo_stream" && params[:payment_id].present?
+      payment = @order.latest_payment
+      if @order.pending? && payment&.waiting? && payment.id.to_s == params[:payment_id]
+        return head :no_content
+      end
+
+      return render turbo_stream: turbo_stream.refresh(request_id: nil)
+    end
+
     # the product of the order's first item
     @product = @order.order_items.first&.product
     @my_rating = current_user&.ratings&.find_by(product: @product)
@@ -30,7 +39,7 @@ class OrdersController < ApplicationController
 
       # If the order was created, send the user to the order detail page. Otherwise go back to the cart with the error message.
       if order.persisted?
-        redirect_to order_path(order), notice: "Pesanan berhasil dibuat."
+        redirect_to order_path(order), notice: "Pesanan berhasil dibuat.", status: :see_other
       else
         redirect_to cart_path, alert: order.errors.full_messages.to_sentence
       end

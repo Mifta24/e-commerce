@@ -1,8 +1,8 @@
-<nav class="navbar navbar-expand-lg site-nav">
+<nav class="navbar navbar-expand-lg site-nav" aria-label="Navigasi utama">
   <div class="container">
     <%= link_to "E Commerce", root_path, class: "navbar-brand" %>
     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            aria-controls="mainNav" aria-expanded="false" aria-label="Menu navigasi">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="mainNav">
@@ -12,15 +12,16 @@
         <li class="nav-item"><%= link_to "Kategori", categories_path, class: "nav-link #{'active' if controller_path == 'categories'}" %></li>
       </ul>
 
-      <div class="nav-icons d-flex align-items-center gap-1">
+      <div class="nav-icons d-flex flex-wrap align-items-center gap-1">
         <%# Product search %>
         <div class="dropdown">
-          <button class="btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Cari">
-            <i class="bi bi-search"></i>
+          <button class="btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Cari produk" aria-label="Cari produk">
+            <i class="bi bi-search" aria-hidden="true"></i>
           </button>
-          <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 280px;">
-            <%= form_with url: products_path, method: :get do |form| %>
-              <%= form.search_field :q, value: params[:q], placeholder: "Cari produk...", class: "form-control" %>
+          <div class="dropdown-menu dropdown-menu-lg-end nav-search p-3">
+            <%= form_with url: products_path, method: :get, role: "search" do |form| %>
+              <%= form.label :q, "Cari produk", for: "nav-product-search", class: "visually-hidden" %>
+              <%= form.search_field :q, id: "nav-product-search", value: params[:q], placeholder: "Cari produk...", class: "form-control" %>
             <% end %>
           </div>
         </div>
@@ -49,7 +50,7 @@
 
         <%# Cart %>
         <% cart_count = current_cart ? current_cart.total_items : 0 %>
-        <%= link_to cart_path, class: "btn position-relative", title: "Keranjang" do %>
+        <%= link_to cart_path, class: "btn position-relative", title: "Keranjang", aria: { label: "Keranjang, #{cart_count} barang" } do %>
           <i class="bi bi-bag"></i>
           <% if cart_count > 0 %>
             <span class="badge rounded-pill nav-badge position-absolute top-0 start-100 translate-middle"><%= cart_count %></span>

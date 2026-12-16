@@ -1,6 +1,6 @@
 <% content_for :title, "#{@product.name} | E Commerce" %>
 
-<nav class="mb-4"><%= link_to "← Kembali ke produk", products_path, class: "btn-text" %></nav>
+<nav class="mb-4" aria-label="Navigasi produk"><%= link_to "← Kembali ke produk", products_path, class: "btn-text" %></nav>
 
 <section class="row align-items-center g-4 g-lg-5">
   <div class="col-12 col-md-6">
@@ -21,7 +21,7 @@
     <h1 class="section-title mb-3"><strong><%= @product.name %></strong></h1>
     <div class="mb-2"><%= render "ratings/summary", product: @product %></div>
     <p class="detail-price mb-2"><%= rupiah(@product.price) %></p>
-    <p class="mb-4">
+    <div class="mb-4">
       <% if @product.stock.positive? %>
         <span class="pill-tag pill-tag--muted">Stok: <%= @product.stock %></span>
         
@@ -29,7 +29,7 @@
       <% else %>
         <span class="pill-tag pill-tag--danger">Stok habis</span>
       <% end %>
-    </p>
+    </div>
     <div class="fav-wrap d-flex align-items-center gap-2 mb-4">
       <%= render "favorites/button", product: @product %>
       <span class="small text-body-secondary">Simpan ke favorit</span>
@@ -37,7 +37,7 @@
     <%= link_to "Tanya penjual", conversation_path(product_id: @product.id),
       class: "btn btn-outline-secondary rounded-pill px-4 mb-4" %>
     <% if @product.description.present? %>
-      <p class="text-body-secondary mb-4"><%= simple_format(@product.description) %></p>
+      <div class="text-body-secondary mb-4"><%= simple_format(@product.description) %></div>
     <% end %>
 
   <div class="d-flex flex-wrap gap-2">

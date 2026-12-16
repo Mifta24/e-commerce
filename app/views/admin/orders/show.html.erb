@@ -34,7 +34,8 @@
 </div>
 
 <div class="panel mb-4">
-  <h2 class="panel-title">Barang</h2>
+  <h2 class="panel-title" id="order-items-heading">Barang</h2>
+  <div class="table-responsive" tabindex="0" role="region" aria-labelledby="order-items-heading">
   <table class="items-table">
     <thead>
       <tr>
@@ -55,6 +56,7 @@
       <% end %>
     </tbody>
   </table>
+  </div>
   <div class="summary-row summary-row--total">
     <span>Total</span>
     <strong><%= rupiah(@order.total) %></strong>
@@ -80,8 +82,8 @@
 <div class="d-flex flex-wrap gap-2 mb-4">
   <% if @order.paid? %>
     <%= form_with url: ship_admin_order_path(@order), method: :patch, class: "d-flex flex-wrap gap-2 align-items-start" do |form| %>
-      <%= form.select :courier, Order::COURIERS, { include_blank: "-- Pilih kurir --" }, class: "form-select w-auto", required: true %>
-      <%= form.text_field :tracking_number, class: "form-control w-auto", placeholder: "Nomor resi", required: true %>
+      <%= form.select :courier, Order::COURIERS, { include_blank: "-- Pilih kurir --" }, class: "form-select w-auto", required: true, aria: { label: "Kurir" } %>
+      <%= form.text_field :tracking_number, class: "form-control w-auto", placeholder: "Nomor resi", required: true, aria: { label: "Nomor resi" } %>
       <%= form.submit "Tandai dikirim", class: "btn btn-ink" %>
     <% end %>
   <% elsif @order.shipped? %>
@@ -140,7 +142,7 @@
               method: :patch, class: "btn btn-ink" %>
 
         <%= form_with url: reject_admin_payment_path(payment), method: :patch, class: "d-flex gap-2" do |form| %>
-          <%= form.text_field :note, class: "form-control", required: true, placeholder: "Alasan penolakan" %>
+          <%= form.text_field :note, class: "form-control", required: true, placeholder: "Alasan penolakan", aria: { label: "Alasan penolakan" } %>
           <%= form.submit "Tolak", class: "btn btn-outline-danger" %>
         <% end %>
       </div>
@@ -155,7 +157,7 @@
 <% if @webhook_events.empty? %>
   <p class="text-body-secondary">Belum ada callback dari gateway untuk pesanan ini.</p>
 <% else %>
-  <div class="table-card">
+  <div class="table-card" tabindex="0" role="region" aria-label="Riwayat webhook">
   <table class="table table-sm align-middle">
     <thead>
       <tr><th>Diterima</th><th>Jenis</th><th>Hasil</th><th>ID event</th></tr>
@@ -194,7 +196,7 @@
         <%# account_number = the account the admin is looking at; complete refuses if the customer changed it meanwhile %>
         <%= form_with url: complete_admin_refund_path(refund), method: :patch, class: "d-flex gap-2" do |form| %>
           <%= hidden_field_tag :account_number, refund.account_number %>
-          <%= form.text_field :note, class: "form-control", required: true, placeholder: "Catatan transfer balik" %>
+          <%= form.text_field :note, class: "form-control", required: true, placeholder: "Catatan transfer balik", aria: { label: "Catatan transfer balik" } %>
           <%= form.submit "Tandai refund selesai", class: "btn btn-ink" %>
         <% end %>
       <% elsif refund.failed? %>
@@ -229,8 +231,8 @@
 
       <% if return_request.shipped_back? %>
         <%= form_with url: accept_admin_return_request_path(return_request), method: :patch do |form| %>
-          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib)" %>
-          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)" %>
+          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib)", aria: { label: "Catatan untuk pelanggan (wajib)" } %>
+          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)", aria: { label: "Catatan internal (opsional)" } %>
           <%= form.submit "Barang layak, refund", class: "btn btn-ink" %>
           <%= form.submit "Barang tidak layak", formaction: reject_item_admin_return_request_path(return_request), class: "btn btn-outline-danger" %>
           <%= form.submit "Barang tidak sampai", formaction: not_received_admin_return_request_path(return_request), class: "btn btn-outline-secondary" %>
@@ -239,8 +241,8 @@
 
       <% if return_request.requested? %>
         <%= form_with url: approve_admin_return_request_path(return_request), method: :patch do |form| %>
-          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib saat menolak)" %>
-          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)" %>
+          <%= form.text_area :admin_note, class: "form-control mb-2", placeholder: "Catatan untuk pelanggan (wajib saat menolak)", aria: { label: "Catatan untuk pelanggan (wajib saat menolak)" } %>
+          <%= form.text_area :internal_note, class: "form-control mb-2", placeholder: "Catatan internal (opsional)", aria: { label: "Catatan internal (opsional)" } %>
           <%= form.submit "Setujui", class: "btn btn-ink" %>
           <%= form.submit "Tolak", formaction: reject_admin_return_request_path(return_request), class: "btn btn-outline-danger" %>
         <% end %>

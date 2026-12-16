@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
   <head>
     <title><%= content_for(:title) || "E Commerce" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,9 +36,10 @@
   </head>
 
   <body class="d-flex flex-column min-vh-100">
+    <a class="skip-link visually-hidden-focusable" href="#main-content">Langsung ke konten</a>
     <%= render "shared/navbar" %>
 
-    <main class="container flex-grow-1 py-4">
+    <main id="main-content" class="container flex-grow-1 py-4" tabindex="-1">
       <%= render "shared/flash" %>
             <%= content_for?(:content) ? yield(:content) : yield %>
     </main>

@@ -33,7 +33,7 @@
             <div>
               <%= link_to item.product.name, product_path(item.product), class: "line-item__name text-decoration-none d-block" %>
               <div class="line-item__meta mb-2"><%= rupiah(item.product.price) %> &middot; Maks. <%= item.product.stock %></div>
-              <div class="d-flex align-items-center gap-3">
+              <div class="d-flex flex-wrap align-items-center gap-2">
                 <%= form_with model: item, url: cart_item_path(item), data: { controller: "auto-submit" }, class: "m-0" do |form| %>
                   <%= form.number_field :quantity, min: 1, max: item.product.stock, class: "form-control qty-input",
                         "aria-label": "Jumlah #{item.product.name}", data: { action: "input->auto-submit#submit" } %>

@@ -99,7 +99,8 @@ class ChatUnreadBadgesTest < ActionDispatch::IntegrationTest
 
     get admin_conversations_path
 
-    assert_select "a[href=?] .badge", admin_conversation_path(@chat_sari), text: "2"
+    assert_select 'a[href=?] .badge [aria-hidden="true"]', admin_conversation_path(@chat_sari), text: "2"
+    assert_select "a[href=?] .badge .visually-hidden", admin_conversation_path(@chat_sari), text: "2 pesan belum dibaca"
     assert_select "a[href=?] .badge", admin_conversation_path(@chat_budi), false
   end
 end

@@ -18,24 +18,25 @@
 </div>
 
 <%# Category filter. Every link keeps the active search, sort and 4-star filter (product_list_params). %>
-<div class="d-flex flex-wrap gap-2 mb-2">
-  <%= link_to "Semua", products_path(product_list_params(category: nil)), class: "filter-pill #{'active' unless @selected_category}" %>
+<nav class="d-flex flex-wrap gap-2 mb-2" aria-label="Filter kategori produk">
+  <%= link_to "Semua", products_path(product_list_params(category: nil)), class: "filter-pill #{'active' unless @selected_category}",
+        aria: { current: ("true" unless @selected_category) } %>
   <% @categories.each do |category| %>
     <%= link_to category.name, products_path(product_list_params(category: category.id)),
-          class: "filter-pill #{'active' if category == @selected_category}" %>
+          class: "filter-pill #{'active' if category == @selected_category}", aria: { current: ("true" if category == @selected_category) } %>
   <% end %>
-</div>
+</nav>
 
 <%# Sort and the 4-star filter, on their own row so they are not mistaken for categories. %>
-<div class="d-flex flex-wrap gap-2 mb-4">
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Urutan dan rating produk">
   <%= link_to "Terbaru", products_path(product_list_params(sort: nil)),
-        class: "filter-pill #{'active' if @sort.blank?}" %>
+        class: "filter-pill #{'active' if @sort.blank?}", aria: { current: ("true" if @sort.blank?) } %>
   <%= link_to "Rating tertinggi", products_path(product_list_params(sort: "rating")),
-        class: "filter-pill #{'active' if @sort == 'rating'}" %>
+        class: "filter-pill #{'active' if @sort == 'rating'}", aria: { current: ("true" if @sort == 'rating') } %>
   <%# a switch: when the filter is on, the link turns it off %>
   <%= link_to "★ 4 ke atas", products_path(product_list_params(min_rating: @min_rating ? nil : 4)),
         class: "filter-pill #{'active' if @min_rating}" %>
-</div>
+</nav>
 
 <% if @products.any? %>
   <div class="row g-4">

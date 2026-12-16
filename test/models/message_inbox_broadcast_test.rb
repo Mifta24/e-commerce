@@ -67,7 +67,8 @@ class MessageInboxBroadcastTest < ActiveSupport::TestCase
     end
 
     badge = Nokogiri::HTML.fragment(broadcasts.first.to_html).at_css(".badge")
-    assert_equal "2", badge.text.strip
+    assert_equal "2", badge.at_css('[aria-hidden="true"]').text.strip
+    assert_equal "2 pesan belum dibaca", badge.at_css(".visually-hidden").text.strip
   end
 
   test "an admin reply also moves the row up, without a badge when nothing is unread" do

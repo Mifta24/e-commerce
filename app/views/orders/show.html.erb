@@ -1,4 +1,8 @@
 <% content_for :title, "Pesanan ##{@order.invoice_number} | E Commerce" %>
+<% content_for :head do %>
+  <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% end %>
+<% payment = @order.latest_payment %>
 
 <p><%= link_to "← Pesanan saya", orders_path, class: "btn-text" %></p>
 
@@ -7,7 +11,7 @@
     <p class="eyebrow mb-1">Pesanan</p>
     <h1 class="section-title"><strong>#<%= @order.invoice_number %></strong></h1>
   </div>
-  <div class="fs-5"><%= order_status_badge(@order) %></div>
+  <div id="order-status" class="fs-5" role="status"><%= order_status_badge(@order) %></div>
 </div>
 
 <p class="mb-4">
@@ -36,7 +40,8 @@
     <% end %>
 
     <div class="panel mb-4">
-      <p class="panel-title">Barang</p>
+      <p class="panel-title" id="order-items-heading">Barang</p>
+      <div class="table-responsive" tabindex="0" role="region" aria-labelledby="order-items-heading">
       <table class="items-table">
         <thead>
           <tr>
@@ -57,6 +62,7 @@
           <% end %>
         </tbody>
       </table>
+      </div>
       <div class="summary-row summary-row--total">
         <span>Total</span>
         <strong><%= rupiah(@order.total) %></strong>
@@ -74,8 +80,8 @@
   </div>
 
   <aside class="col-12 col-lg-5">
-    <div class="panel mb-4">
-      <%= render "orders/payment", order: @order %>
+    <div id="order-payment" class="panel mb-4">
+      <%= render "orders/payment", order: @order, payment: payment %>
     </div>
 
     <% if @order.refunds.any? %>

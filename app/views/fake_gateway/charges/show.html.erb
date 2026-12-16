@@ -9,67 +9,69 @@
 <div class="gw-card">
   <div class="gw-summary">
     <p class="gw-label">Pembayaran ke <strong>E Commerce</strong></p>
-    <p class="gw-amount"><%= rupiah(@charge.amount) %></p>
+    <h1 class="gw-amount"><%= rupiah(@charge.amount) %></h1>
     <p class="gw-invoice">No. tagihan <code><%= @charge.external_id %></code></p>
   </div>
 
   <% if @charge.unpaid? %>
     <%= form_with url: fake_gateway_charge_path(@charge.external_id), method: :patch, class: "gw-form" do |form| %>
-      <p class="gw-section">Pilih metode pembayaran</p>
+      <fieldset>
+        <legend class="gw-section">Pilih metode pembayaran</legend>
 
-      <label class="gw-method">
-        <input type="radio" name="payment_method" value="virtual_account" checked>
-        <span class="gw-method-head">
-          <i class="bi bi-bank"></i>
-          <span class="gw-method-name">Virtual Account<small>BCA, BNI, Mandiri</small></span>
-          <span class="gw-radio"></span>
-        </span>
-        <span class="gw-method-detail">
-          <span class="gw-detail-label">Nomor virtual account</span>
-          <span class="gw-va"><%= virtual_account_number %></span>
-          <span class="gw-detail-hint">Transfer sesuai jumlah di atas lewat ATM atau mobile banking, lalu tekan Bayar.</span>
-        </span>
-      </label>
+        <label class="gw-method">
+          <input type="radio" name="payment_method" value="virtual_account" checked>
+          <span class="gw-method-head">
+            <i class="bi bi-bank"></i>
+            <span class="gw-method-name">Virtual Account<small>BCA, BNI, Mandiri</small></span>
+            <span class="gw-radio"></span>
+          </span>
+          <span class="gw-method-detail">
+            <span class="gw-detail-label">Nomor virtual account</span>
+            <span class="gw-va"><%= virtual_account_number %></span>
+            <span class="gw-detail-hint">Transfer sesuai jumlah di atas lewat ATM atau mobile banking, lalu tekan Bayar.</span>
+          </span>
+        </label>
 
-      <label class="gw-method">
-        <input type="radio" name="payment_method" value="qris">
-        <span class="gw-method-head">
-          <i class="bi bi-qr-code"></i>
-          <span class="gw-method-name">QRIS<small>Semua aplikasi bank dan e-wallet</small></span>
-          <span class="gw-radio"></span>
-        </span>
-        <span class="gw-method-detail">
-          <span class="gw-qr"><i class="bi bi-qr-code-scan"></i></span>
-          <span class="gw-detail-hint">Pindai kode QR dengan aplikasi pembayaran Anda, lalu tekan Bayar.</span>
-        </span>
-      </label>
+        <label class="gw-method">
+          <input type="radio" name="payment_method" value="qris">
+          <span class="gw-method-head">
+            <i class="bi bi-qr-code"></i>
+            <span class="gw-method-name">QRIS<small>Semua aplikasi bank dan e-wallet</small></span>
+            <span class="gw-radio"></span>
+          </span>
+          <span class="gw-method-detail">
+            <span class="gw-qr"><i class="bi bi-qr-code-scan"></i></span>
+            <span class="gw-detail-hint">Pindai kode QR dengan aplikasi pembayaran Anda, lalu tekan Bayar.</span>
+          </span>
+        </label>
 
-      <label class="gw-method">
-        <input type="radio" name="payment_method" value="ewallet">
-        <span class="gw-method-head">
-          <i class="bi bi-wallet2"></i>
-          <span class="gw-method-name">E-wallet<small>GoPay, OVO, DANA</small></span>
-          <span class="gw-radio"></span>
-        </span>
-        <span class="gw-method-detail">
-          <span class="gw-detail-hint">Anda akan diarahkan ke aplikasi e-wallet untuk konfirmasi. Di sini cukup tekan Bayar.</span>
-        </span>
-      </label>
+        <label class="gw-method">
+          <input type="radio" name="payment_method" value="ewallet">
+          <span class="gw-method-head">
+            <i class="bi bi-wallet2"></i>
+            <span class="gw-method-name">E-wallet<small>GoPay, OVO, DANA</small></span>
+            <span class="gw-radio"></span>
+          </span>
+          <span class="gw-method-detail">
+            <span class="gw-detail-hint">Anda akan diarahkan ke aplikasi e-wallet untuk konfirmasi. Di sini cukup tekan Bayar.</span>
+          </span>
+        </label>
 
-      <label class="gw-method">
-        <input type="radio" name="payment_method" value="card">
-        <span class="gw-method-head">
-          <i class="bi bi-credit-card-2-front"></i>
-          <span class="gw-method-name">Kartu kredit/debit<small>Visa, Mastercard</small></span>
-          <span class="gw-radio"></span>
-        </span>
-        <span class="gw-method-detail">
-          <span class="gw-detail-label">Nomor kartu</span>
-          <span class="gw-va">4811 1111 1111 1114</span>
-          <span class="gw-detail-hint">Kartu uji coba. Tidak ada data kartu yang disimpan atau dikirim.</span>
-        </span>
-      </label>
+        <label class="gw-method">
+          <input type="radio" name="payment_method" value="card">
+          <span class="gw-method-head">
+            <i class="bi bi-credit-card-2-front"></i>
+            <span class="gw-method-name">Kartu kredit/debit<small>Visa, Mastercard</small></span>
+            <span class="gw-radio"></span>
+          </span>
+          <span class="gw-method-detail">
+            <span class="gw-detail-label">Nomor kartu</span>
+            <span class="gw-va">4811 1111 1111 1114</span>
+            <span class="gw-detail-hint">Kartu uji coba. Tidak ada data kartu yang disimpan atau dikirim.</span>
+          </span>
+        </label>
 
+      </fieldset>
       <%= form.button type: :submit, class: "gw-pay" do %>
         <i class="bi bi-lock-fill"></i> Bayar <%= rupiah(@charge.amount) %>
       <% end %>
@@ -96,7 +98,7 @@
        }.fetch(@charge.status) %>
     <div class="gw-result <%= result[1] %>">
       <i class="bi <%= result[0] %>"></i>
-      <h1><%= result[2] %></h1>
+      <h2><%= result[2] %></h2>
       <p><%= result[3] %></p>
     </div>
 
@@ -104,6 +106,7 @@
     <%= form_with url: resend_fake_gateway_charge_path(@charge.external_id), method: :post, class: "gw-tools" do |form| %>
       <p class="gw-section">Uji coba: kirim ulang callback ke toko</p>
       <div class="gw-tool-buttons">
+        <%= form.label :type, "Jenis callback", class: "visually-hidden" %>
         <%= form.select :type, FakeGateway::ChargesController::RESENDABLE_TYPES,
               { selected: "payment.#{@charge.status}" }, class: "gw-tool-select" %>
         <%= form.button "Kirim ulang callback", type: :submit, class: "gw-tool" %>

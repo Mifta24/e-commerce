@@ -38,7 +38,7 @@ class FakeGateway::ChargesController < ApplicationController
     end
 
     # return_url is built by the store itself; a real gateway also sends the customer back to a store-owned URL
-    redirect_to @charge.return_url.presence || root_path, notice: notice, allow_other_host: true
+    redirect_to @charge.return_url.presence || root_path, notice: notice, allow_other_host: true, status: :see_other
   end
 
   # Sends a callback again, of any payment type, even one that does not match the charge status.

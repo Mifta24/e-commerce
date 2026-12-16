@@ -1,7 +1,7 @@
 <% content_for :title, "Invoice #{@order.invoice_number}" %>
 
 <div class="invoice-sheet">
-  <div class="d-flex justify-content-between align-items-start mb-4">
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-4">
     <div>
       <h1 class="h3 mb-1">INVOICE</h1>
       <div class="fw-semibold"><%= @order.invoice_number %></div>
@@ -41,6 +41,7 @@
     <div><%= @order.city %>, <%= @order.province %> <%= @order.postal_code %></div>
   </div>
 
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Rincian barang pada invoice">
   <table class="table align-middle">
     <thead>
       <tr><th>Produk</th><th class="text-end">Harga</th><th class="text-end">Jumlah</th><th class="text-end">Subtotal</th></tr>
@@ -62,6 +63,7 @@
       </tr>
     </tfoot>
   </table>
+  </div>
 
   <% if @payment %>
     <p class="mb-0">

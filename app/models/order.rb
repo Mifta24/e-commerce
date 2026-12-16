@@ -213,7 +213,8 @@ class Order < ApplicationRecord
   def awaiting_payment?
    # the order is pending and the latest payment was rejected or failed: it counts as awaiting payment.
    # If there is no payment at all, the order also counts as awaiting payment.
-   pending? && (latest_payment.nil? || latest_payment.rejected? || latest_payment.failed?)
+   payment = latest_payment
+   pending? && (payment.nil? || payment.rejected? || payment.failed? || payment.expired?)
   end
 
   # true if the customer has submitted proof of payment and the admin has not reviewed it yet.

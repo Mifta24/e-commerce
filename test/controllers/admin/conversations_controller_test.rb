@@ -42,6 +42,9 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "budi@example.com"
     assert_select "a[href=?]", admin_customer_path(@budi)
     assert_select "form[action=?]", admin_conversation_messages_path(@chat_budi)
+    assert_select "#chat-error[aria-live=polite]"
+    assert_select "label[for=message_body]", text: "Pesan"
+    assert_select "textarea#message_body"
   end
 
   test "regular buyer is denied access to the inbox and conversations" do

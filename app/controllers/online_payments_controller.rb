@@ -5,13 +5,13 @@ class OnlinePaymentsController < ApplicationController
     # unless runs the code when a condition is false (or nil), the opposite of if.
     # Here, if the Gateway is unavailable or the order is not awaiting payment, the user is
     # redirected back to the order detail page with a warning message.
-    unless Gateway.available? && order.awaiting_payment?
+    unless Gateway.available? && order.awaiting_payment? && order.payment_deadline.future?
       return redirect_to order_path(order), alert: "Pesanan ini tidak sedang menunggu pembayaran."
     end
 
     # create a new payment at the gateway, then redirect to the pay url
     payment = Payment.start_gateway_payment!(order: order, return_url: order_url(order))
-    redirect_to payment.pay_url, allow_other_host: true
+    redirect_to payment.pay_url, allow_other_host: true, status: :see_other
 
     # catches errors raised in the method body; if one occurs, the matching rescue clause runs.
   rescue ActiveRecord::RecordNotUnique

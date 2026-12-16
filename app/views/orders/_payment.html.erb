@@ -1,4 +1,3 @@
-<% payment = order.latest_payment %>
 <% info = Rails.configuration.x.payment %>
 
 <p class="panel-title">Pembayaran</p>
@@ -8,9 +7,11 @@
 
 <%# if a payment exists and its status is waiting %>
 <% elsif payment&.waiting? %>
-  <div class="alert alert-warning">
+  <div class="alert alert-warning" data-controller="payment-status"
+       data-payment-status-url-value="<%= order_path(order, format: :turbo_stream, payment_id: payment.id) %>">
     Menunggu pembayaran online. Selesaikan sebelum
     <%= order.payment_deadline.strftime("%d-%m-%Y %H:%M") %>.
+    Status akan diperbarui otomatis.
   </div>
   <% if payment.pay_url.present? %>
   <%= link_to "Lanjutkan pembayaran", payment.pay_url, class: "btn btn-ink" %>
@@ -24,9 +25,11 @@
     <div class="alert alert-danger">
       Pembayaran online gagal: <strong><%= payment.failure_reason %></strong>
     </div>
+  <% elsif payment&.expired? %>
+    <div class="alert alert-warning">Tagihan online kedaluwarsa.</div>
   <% end %>
 <%# if the gateway is available %>
-  <% if Gateway.available? %>
+  <% if Gateway.available? && order.payment_deadline.future? %>
     <%= button_to "Bayar online", order_online_payment_path(order), class: "btn btn-ink mb-3" %>
   <% end %>
 <%# if a payment exists and its status is rejected %>
@@ -61,6 +64,7 @@
       <%= form.text_field :sender_name, class: "form-control", required: true %>
     </div>
     <div class="mb-3">
+      <%= form.label :sender_bank, "Bank pengirim", class: "form-label" %>
      <%= form.select :sender_bank, Payment::BANKS,
       { include_blank: "-- Pilih bank --" },
       class: "form-select", required: true %>

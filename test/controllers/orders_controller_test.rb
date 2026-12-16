@@ -29,6 +29,53 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "button, input[type=submit]", text: /Batalkan pesanan/
   end
 
+  test "the payment check requests a Turbo refresh after the webhook confirms payment" do
+    status_path = order_path(@order, format: :turbo_stream, payment_id: @payment.id)
+    get status_path
+    assert_response :no_content
+
+    callback = FakeGateway::WebhookRequest.build(charge: @charge, type: "payment.paid")
+    post webhooks_payments_path, params: callback.body, headers: callback.headers
+    assert_response :ok
+
+    get status_path
+    assert_response :success
+    assert_select 'turbo-stream[action="refresh"]'
+
+    get order_path(@order)
+    assert_select "#order-payment", text: /Pembayaran sudah dikonfirmasi/
+    assert_select '[data-controller="payment-status"]', count: 0
+    assert_select "button, input[type=submit]", text: /Batalkan pesanan/, count: 0
+  end
+
+  test "an expired gateway charge is displayed as expired and can be replaced" do
+    callback = FakeGateway::WebhookRequest.build(charge: @charge, type: "payment.expired")
+    post webhooks_payments_path, params: callback.body, headers: callback.headers
+    assert_response :ok
+
+    get order_path(@order, format: :turbo_stream, payment_id: @payment.id)
+    assert_select 'turbo-stream[action="refresh"]'
+
+    get order_path(@order)
+    assert_select "#order-payment", text: /Tagihan online kedaluwarsa/
+    assert_select "form[action=?]", order_online_payment_path(@order)
+  end
+
+  test "the payment check is available only to the order owner" do
+    sign_out
+    sign_in_as @other_user
+
+    get order_path(@order, format: :turbo_stream, payment_id: @payment.id)
+    assert_response :not_found
+  end
+
+  test "normal Turbo navigation still renders the order detail page" do
+    get order_path(@order), headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+
+    assert_response :success
+    assert_select "#order-payment", text: /Menunggu pembayaran online/
+  end
+
   test "customer cannot cancel an order whose transfer proof is being reviewed by an admin" do
     @payment.update_columns(channel: Payment.channels[:manual], status: Payment.statuses[:submitted])
 
