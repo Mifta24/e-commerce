@@ -128,8 +128,9 @@
 </p>
 
     <% if payment.proof.attached? %>
-      <%= link_to url_for(payment.proof), target: "_blank", rel: "noopener" do %>
-        <%= image_tag payment.proof, alt: "Bukti transfer", style: "max-width: 14rem; border-radius: 1rem;" %>
+      <% proof_path = order_payment_proof_path(@order, payment) %>
+      <%= link_to proof_path, target: "_blank", rel: "noopener" do %>
+        <%= image_tag proof_path, alt: "Bukti transfer", style: "max-width: 14rem; border-radius: 1rem;" %>
       <% end %>
     <% end %>
 
@@ -214,8 +215,9 @@
       <% if return_request.description.present? %><p class="mb-1"><%= return_request.description %></p><% end %>
       <p class="mb-2">
         <% return_request.photos.each do |photo| %>
-          <%= link_to url_for(photo), target: "_blank", rel: "noopener" do %>
-            <%= image_tag photo, alt: "Foto retur", style: "max-width: 8rem; border-radius: .75rem;" %>
+          <% photo_path = order_return_photo_path(@order, return_request, photo) %>
+          <%= link_to photo_path, target: "_blank", rel: "noopener" do %>
+            <%= image_tag photo_path, alt: "Foto retur", style: "max-width: 8rem; border-radius: .75rem;" %>
           <% end %>
         <% end %>
       </p>

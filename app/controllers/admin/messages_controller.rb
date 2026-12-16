@@ -1,7 +1,7 @@
 class Admin::MessagesController < Admin::BaseController
   before_action :set_conversation, only: :create
   def create
-    attributes = params.expect(message: [ :body, :photo ])
+    attributes = require_file_uploads(params.expect(message: [ :body, :photo ]), :photo)
 
     message = @conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user)
     if message.save

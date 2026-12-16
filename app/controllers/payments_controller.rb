@@ -23,6 +23,6 @@ class PaymentsController < ApplicationController
   private
 
   def payment_params
-    params.expect(payment: [ :sender_name, :sender_bank, :proof ])
+    require_file_uploads(params.expect(payment: [ :sender_name, :sender_bank, :proof ]), :proof)
   end
 end

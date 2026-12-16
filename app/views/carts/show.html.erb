@@ -24,7 +24,7 @@
           <div class="line-item">
             <%= link_to product_path(item.product), class: "line-item__thumb tile--#{tone_for(item.product)}" do %>
               <% if item.product.image.attached? %>
-                <%= image_tag item.product.image.variant(:thumb), alt: item.product.name %>
+                <%= image_tag product_image_path(item.product, item.product.image_attachment, "thumb"), alt: item.product.name %>
               <% else %>
                 <i class="bi bi-bag-heart tile-icon" aria-hidden="true"></i>
               <% end %>

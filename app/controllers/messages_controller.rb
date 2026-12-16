@@ -5,7 +5,7 @@ class MessagesController < ApplicationController
 
   def create
     conversation = Conversation.for_user(current_user)
-    attributes = params.expect(message: [ :body, :photo ])
+    attributes = require_file_uploads(params.expect(message: [ :body, :photo ]), :photo)
     context = Message.find_context(current_user, product_id: params[:product_id], order_id: params[:order_id])
 
     message = conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user, context: context)

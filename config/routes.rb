@@ -23,6 +23,8 @@ Rails.application.routes.draw do
       patch :ship_back
     end
     resources :payments, only: :create
+    get "payments/:payment_id/proof", to: "order_attachments#payment_proof", as: :payment_proof
+    get "return_requests/:return_request_id/photos/:id", to: "order_attachments#return_photo", as: :return_photo
     resource :online_payment, only: :create
     resource :invoice, only: :show
     # PATCH /orders/:order_id/refunds/:refund_id/account: the customer says where a manual refund goes
@@ -59,6 +61,8 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
   resources :products, only: %i[index show] do
+      get "images/:id/:size", to: "catalog_images#product_image", as: :image
+      get "ratings/:rating_id/photos/:id/:size", to: "catalog_images#rating_photo", as: :rating_photo
       # Adds the route for creating comments on a product
       resources :comments, only: :create
       resource :rating, only: %i[create update]

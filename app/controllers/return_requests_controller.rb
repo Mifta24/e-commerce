@@ -55,6 +55,6 @@ end
   end
 
   def return_request_params
-    params.expect(return_request: [ :reason, :description, photos: [] ])
+    require_file_uploads(params.expect(return_request: [ :reason, :description, photos: [] ]), :photos)
   end
 end

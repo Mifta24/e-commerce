@@ -62,6 +62,16 @@ class ApplicationController < ActionController::Base
     redirect_to root_path, alert: "Anda tidak punya akses." unless admin?
   end
 
+  def require_file_uploads(attributes, key)
+    # These forms upload files directly. A blob reference must not reassign an existing file.
+    files = Array(attributes[key]).compact_blank
+    unless files.all?(ActionDispatch::Http::UploadedFile)
+      raise ActionController::BadRequest, "Invalid file upload"
+    end
+
+    attributes
+  end
+
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
 end

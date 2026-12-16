@@ -38,7 +38,7 @@ class RatingsController < ApplicationController
 
   # raw values: do not call to_i here, otherwise "4.5" would slip through as 4
   def rating_attributes
-    attributes = params.expect(rating: [ :stars, :body, photos: [] ])
+    attributes = require_file_uploads(params.expect(rating: [ :stars, :body, photos: [] ]), :photos)
    Array(attributes[:photos]).compact_blank.empty? ? attributes.except(:photos) : attributes
   end
 

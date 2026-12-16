@@ -80,7 +80,9 @@
   <div class="alert alert-warning">
     Bukti pembayaran sudah kami terima dan sedang diperiksa admin.
   </div>
-  <%= image_tag payment.proof, alt: "Bukti transfer", style: "max-width: 14rem; border-radius: 1rem;" %>
+  <% if payment.proof.attached? %>
+    <%= image_tag order_payment_proof_path(order, payment), alt: "Bukti transfer", style: "max-width: 14rem; border-radius: 1rem;" %>
+  <% end %>
 
 <% else %>
   <div class="alert alert-success">Pembayaran sudah dikonfirmasi. Terima kasih!</div>

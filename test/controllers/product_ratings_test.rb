@@ -236,7 +236,7 @@ class ProductRatingsTest < ActionDispatch::IntegrationTest
   end
 
   test "photo-only review appears in the list with a thumbnail linking to the larger photo" do
-    rated_with_photos("Andi", photos: 1)   # no text
+    rating = rated_with_photos("Andi", photos: 1)
 
     get product_url(@product)
 
@@ -244,8 +244,13 @@ class ProductRatingsTest < ActionDispatch::IntegrationTest
     assert_equal 1, links.size
     image = links.first.at_css("img[alt='Foto ulasan']")
     assert image, "the link should wrap the thumbnail"
-    assert_match %r{/rails/active_storage/representations/}, links.first["href"]
-    assert_not_equal image["src"], links.first["href"], "the link should open the larger version, not the thumbnail"
+    photo = rating.photos.first
+    assert_equal product_rating_photo_path(@product, rating, photo, "medium"), links.first["href"]
+    assert_equal product_rating_photo_path(@product, rating, photo, "thumb"), image["src"]
+
+    get links.first["href"]
+    assert_response :success
+    assert_equal "image/webp", response.media_type
   end
 
   test "each photo of a review is shown" do
@@ -254,6 +259,19 @@ class ProductRatingsTest < ActionDispatch::IntegrationTest
     get product_url(@product)
 
     assert_select "#rating .review-card img[alt='Foto ulasan']", 3
+  end
+
+  test "a hidden review photo is available to its author only" do
+    rating = rated_with_photos("Andi", status: :hidden)
+    path = product_rating_photo_path(@product, rating, rating.photos.first, "thumb")
+
+    get path
+    assert_response :not_found
+
+    sign_in_as rating.user
+    get path
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
   end
 
   test "review without photos shows no images" do

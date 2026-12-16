@@ -55,6 +55,7 @@ class Admin::ProductsController < Admin::BaseController
   end
 
   def product_params
-    params.require(:product).permit(:name, :description, :price, :stock, :category_id, :image)
+    attributes = params.require(:product).permit(:name, :description, :price, :stock, :category_id, :image)
+    require_file_uploads(attributes, :image)
   end
 end

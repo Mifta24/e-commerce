@@ -104,7 +104,9 @@ class Admin::OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Layar pecah di sudut/
     assert_select "body", text: /Catatan rahasia admin/
     assert_select "body", text: /Menunggu persetujuan/
-    assert_select "a[href*='active_storage']", count: 2
+    return_request.photos.each do |photo|
+      assert_select "a[href=?]", order_return_photo_path(order, return_request, photo)
+    end
     assert_equal 2, return_request.reload.photos.count, "the test prepares two photos"
   end
 

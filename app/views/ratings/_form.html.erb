@@ -20,7 +20,7 @@
       <div class="d-flex flex-wrap gap-2">
         <% my_rating.photos.each do |photo| %>
           <div class="position-relative">
-            <%= image_tag photo.variant(:thumb), alt: "Foto ulasan", class: "rounded" %>
+            <%= image_tag product_rating_photo_path(my_rating.product_id, my_rating, photo, "thumb"), alt: "Foto ulasan", class: "rounded" %>
           </div>
         <% end %>
       </div>
