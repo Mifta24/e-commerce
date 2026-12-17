@@ -1,12 +1,15 @@
 class MessagePhotosController < ApplicationController
   def show
+    # Find the message by ID, ensuring it's accessible to the current user
     message = accessible_messages.find(params[:id])
     photo = message.photo
     raise ActiveRecord::RecordNotFound unless photo.attached?
 
     data = params[:size] == "small" ? small_photo(photo) : photo.download
 
-    expires_in 1.hour
+    # Set headers to prevent caching of the photo
+    no_store
+    # Send the photo data with appropriate headers for inline display
     send_data data, type: photo.content_type, disposition: "inline", filename: photo.filename.to_s
   end
 

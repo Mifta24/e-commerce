@@ -57,9 +57,11 @@
              aria-label="Grafik penjualan <%= @days %> hari terakhir, tertinggi <%= rupiah(highest) %> per hari">
           <% @chart.each do |day| %>
             <% height = day[:total].zero? ? 2 : [ day[:total] * 100.0 / highest, 3 ].max %>
-            <div class="sales-chart__bar <%= 'sales-chart__bar--empty' if day[:total].zero? %>"
-                 style="height: <%= height.round(1) %>%;"
-                 title="<%= day[:date].strftime('%d-%m-%Y') %>: <%= rupiah(day[:total]) %> (<%= day[:count] %> pesanan)"></div>
+            <svg class="sales-chart__bar<%= ' sales-chart__bar--empty' if day[:total].zero? %>"
+                 height="<%= height.round(1) %>%" aria-hidden="true">
+              <title><%= day[:date].strftime('%d-%m-%Y') %>: <%= rupiah(day[:total]) %> (<%= day[:count] %> pesanan)</title>
+              <rect width="100%" height="100%" />
+            </svg>
           <% end %>
         </div>
         <div class="d-flex justify-content-between small text-body-secondary mt-2">

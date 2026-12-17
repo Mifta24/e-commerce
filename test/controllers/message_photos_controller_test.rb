@@ -20,7 +20,7 @@ class MessagePhotosControllerTest < ActionDispatch::IntegrationTest
     assert_equal SMALL_PNG.b, response.body.b
     assert response.headers["Content-Disposition"].start_with?("inline")
     assert_equal "nosniff", response.headers["X-Content-Type-Options"]
-    assert_includes response.headers["Cache-Control"], "private"
+    assert_includes response.headers["Cache-Control"], "no-store"
   end
 
   test "small size is available to the owner" do

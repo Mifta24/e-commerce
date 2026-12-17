@@ -153,6 +153,6 @@ body { letter-spacing: -0.01em; }
 
 /* ---------- Sales chart (admin dashboard) ---------- */
 .sales-chart { display: flex; align-items: flex-end; gap: 2px; height: 160px; }
-.sales-chart__bar { flex: 1; background: var(--ink); border-radius: 3px 3px 0 0; min-width: 2px; }
-.sales-chart__bar--empty { background: #e4e4ea; }
+.sales-chart__bar { flex: 1; fill: var(--ink); border-radius: 3px 3px 0 0; min-width: 2px; overflow: hidden; }
+.sales-chart__bar--empty { fill: #e4e4ea; }
 .sales-chart__bar:hover { opacity: .75; }
