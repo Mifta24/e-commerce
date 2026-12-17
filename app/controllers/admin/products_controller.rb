@@ -20,7 +20,7 @@ class Admin::ProductsController < Admin::BaseController
 
   def create
     @product = Product.new(product_params)
-    if @product.save
+    if assign_image_attributes(@product, product_params, :image) && @product.save
       redirect_to admin_products_path, notice: "Produk berhasil dibuat."
     else
       render :new, status: :unprocessable_entity
@@ -31,7 +31,7 @@ class Admin::ProductsController < Admin::BaseController
   end
 
   def update
-    if @product.update(product_params)
+    if assign_image_attributes(@product, product_params, :image) && @product.save
       redirect_to admin_products_path, notice: "Produk berhasil diperbarui."
     else
       render :edit, status: :unprocessable_entity

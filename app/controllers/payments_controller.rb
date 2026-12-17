@@ -5,10 +5,9 @@ class PaymentsController < ApplicationController
     if !order.awaiting_payment?
       redirect_to order_path(order), alert: "Pesanan ini tidak sedang menunggu pembayaran."
     else
-      payment = order.payments.new(payment_params)
-      payment.amount = order.total
+      payment = order.payments.new(amount: order.total)
 
-      if payment.save
+      if assign_image_attributes(payment, payment_params, :proof) && payment.save
         Notifier.call(:payment_submitted, payment)
         redirect_to order_path(order), notice: "Bukti pembayaran terkirim. Mohon tunggu verifikasi admin."
       else

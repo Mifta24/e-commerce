@@ -7,9 +7,9 @@ class ReturnRequestsController < ApplicationController
   end
 
   def create
-    @return_request = @order.return_requests.new(return_request_params.merge(user: current_user))
+    @return_request = @order.return_requests.new(user: current_user)
 
-    if @return_request.save
+    if assign_image_attributes(@return_request, return_request_params, :photos, max_files: 3) && @return_request.save
       Notifier.call(:return_submitted, @return_request)
       redirect_to order_path(@order), notice: "Permintaan pengembalian terkirim. Mohon tunggu persetujuan admin."
     else

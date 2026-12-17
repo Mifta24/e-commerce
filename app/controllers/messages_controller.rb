@@ -8,9 +8,19 @@ class MessagesController < ApplicationController
     attributes = require_file_uploads(params.expect(message: [ :body, :photo ]), :photo)
     context = Message.find_context(current_user, product_id: params[:product_id], order_id: params[:order_id])
 
-    message = conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user, context: context)
-    # if the message was saved
-    if message.save
+   upload = attributes[:photo]
+   upload_error = ImageUploadCheck.error_for(upload) if upload.present?
+
+    message = conversation.messages.new(
+      body: attributes[:body],
+      user: current_user,
+      context: context
+    )
+
+    message.errors.add(:photo, upload_error) if upload_error
+    message.photo = upload if upload.present? && upload_error.nil?
+
+    if upload_error.nil? && message.save
       # respond_to block to support both Turbo Streams and plain HTML
       respond_to do |format|
         format.turbo_stream do # for Turbo Streams: broadcast to all conversation participants so they receive the new message in real time

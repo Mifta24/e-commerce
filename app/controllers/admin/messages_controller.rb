@@ -3,8 +3,17 @@ class Admin::MessagesController < Admin::BaseController
   def create
     attributes = require_file_uploads(params.expect(message: [ :body, :photo ]), :photo)
 
-    message = @conversation.messages.new(body: attributes[:body], photo: attributes[:photo], user: current_user)
-    if message.save
+    upload = attributes[:photo]
+    upload_error = ImageUploadCheck.error_for(upload) if upload.present?
+    message = @conversation.messages.new(
+      body: attributes[:body],
+      user: current_user,
+    )
+
+    message.errors.add(:photo, upload_error) if upload_error
+    message.photo = upload if upload.present? && upload_error.nil?
+
+    if upload_error.nil? && message.save
       respond_to do |format|
         format.turbo_stream do # Turbo Streams: append the new message to the sender's own page right away
           render turbo_stream: [

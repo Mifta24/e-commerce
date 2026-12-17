@@ -8,9 +8,8 @@ class RatingsController < ApplicationController
   before_action :set_product
 
   def create
-   rating = current_user.ratings.new(rating_attributes)   # the form's attributes are passed in whole
-   rating.product = @product                              # the product is set separately, from the URL
-    if rating.save
+    rating = current_user.ratings.new(product: @product)
+    if assign_image_attributes(rating, rating_attributes, :photos, max_files: Rating::MAX_PHOTOS) && rating.save
       redirect_to_rating(notice: "Rating berhasil dikirim.")
     else
       redirect_to_rating(alert: rating.errors.full_messages.to_sentence)
@@ -24,7 +23,8 @@ class RatingsController < ApplicationController
     rating = current_user.ratings.find_by(product: @product)
     return redirect_to_rating(alert: "Rating tidak ditemukan.") if rating.nil?
 
-    if rating.update(rating_attributes)
+    # && skips save when an uploaded photo fails validation.
+    if assign_image_attributes(rating, rating_attributes, :photos, max_files: Rating::MAX_PHOTOS) && rating.save
       redirect_to_rating(notice: "Rating berhasil diperbarui.")
     else
       redirect_to_rating(alert: rating.errors.full_messages.to_sentence)
@@ -39,7 +39,9 @@ class RatingsController < ApplicationController
   # raw values: do not call to_i here, otherwise "4.5" would slip through as 4
   def rating_attributes
     attributes = require_file_uploads(params.expect(rating: [ :stars, :body, photos: [] ]), :photos)
-   Array(attributes[:photos]).compact_blank.empty? ? attributes.except(:photos) : attributes
+
+    # Keep existing photos when the file input is empty.
+    Array(attributes[:photos]).compact_blank.empty? ? attributes.except(:photos) : attributes
   end
 
   def redirect_to_rating(**flash_messages)

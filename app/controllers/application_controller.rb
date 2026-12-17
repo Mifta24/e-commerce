@@ -72,6 +72,27 @@ class ApplicationController < ActionController::Base
     attributes
   end
 
+  # Check the new files before assigning attachments to the record.
+  def assign_image_attributes(record, attributes, key, max_files: 1)
+    files = Array(attributes[key]).compact_blank
+
+    error = if files.size > max_files
+      "maksimal #{max_files} foto."
+    else
+      files.lazy.map { |file| ImageUploadCheck.error_for(file) }.find(&:present?)
+    end
+
+    if error
+      # Keep the other form fields for the error response.
+      record.assign_attributes(attributes.except(key))
+      record.errors.add(key, error)
+      false
+    else
+      record.assign_attributes(attributes)
+      true
+    end
+  end
+
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
 end
