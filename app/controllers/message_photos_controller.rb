@@ -5,21 +5,28 @@ class MessagePhotosController < ApplicationController
     photo = message.photo
     raise ActiveRecord::RecordNotFound unless photo.attached?
 
-    data = params[:size] == "small" ? small_photo(photo) : photo.download
 
     # Set headers to prevent caching of the photo
     no_store
-    # Send the photo data with appropriate headers for inline display
-    send_data data, type: photo.content_type, disposition: "inline", filename: photo.filename.to_s
+
+    if params[:size] == "small" && (variant = small_variant(photo))
+      send_data variant.download, type: variant.variation.content_type,
+                disposition: "inline", filename: variant.filename.to_s
+    else
+      blob = photo.blob
+      send_data blob.download, type: blob.content_type_for_serving,
+                disposition: blob.forced_disposition_for_serving || "inline",
+                filename: blob.filename.to_s
+    end
   end
 
   private
 
-  def small_photo(photo)
+  def small_variant(photo)
     # resize to 300x300 while keeping the original aspect ratio, so the longest side is 300px.
-    photo.variant(:small).processed.download
-    rescue Vips::Error
-      photo.download # fallback: send the original photo if resizing fails
+    photo.variant(:small).processed
+  rescue Vips::Error, ActiveStorage::InvariableError
+      nil # fallback: send the original photo if resizing fails
   end
 
   def accessible_messages

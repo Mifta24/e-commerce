@@ -27,3 +27,9 @@ send_unpaid_reminders:
   cron: "*/15 * * * *"
   active_job: true
   description: "Send reminders for unpaid orders that are approaching the payment deadline"
+# purge unattached blobs job every day at 3 AM Jakarta time to delete unattached blobs older than two days.
+purge_unattached_blobs:
+  class: PurgeUnattachedBlobsJob
+  cron: "0 3 * * * Asia/Jakarta"
+  active_job: true
+  description: "Purge unattached blobs older than two days"
