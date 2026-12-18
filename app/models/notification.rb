@@ -5,7 +5,7 @@ class Notification < ApplicationRecord
     order_created order_shipped order_delivered
     payment_submitted payment_confirmed payment_rejected
     return_submitted return_approved return_rejected return_accepted return_item_rejected return_not_received
-    refund_succeeded refund_account_needed refund_account_submitted unpaid_reminder order_auto_canceled
+    refund_succeeded refund_account_needed refund_account_submitted unpaid_reminder order_auto_canceled payment_amount_mismatch
   ].freeze
 
   # Associations
@@ -25,7 +25,7 @@ class Notification < ApplicationRecord
   # Returns the list of users who should receive a notification of the given kind for the given record.
   def self.recipients_for(kind, record)
     case kind.to_s
-    when "payment_submitted", "return_submitted", "refund_account_submitted"
+    when "payment_submitted", "return_submitted", "refund_account_submitted", "payment_amount_mismatch"
       User.admin.to_a                  # something an admin must act on
     when "order_created", "order_delivered", "order_shipped", "unpaid_reminder", "order_auto_canceled",
          "return_approved", "return_rejected", "return_accepted", "return_item_rejected", "return_not_received"

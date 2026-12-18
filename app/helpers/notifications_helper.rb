@@ -1,5 +1,5 @@
 module NotificationsHelper
-  ADMIN_KINDS = %w[payment_submitted return_submitted refund_account_submitted].freeze
+  ADMIN_KINDS = %w[payment_submitted return_submitted refund_account_submitted payment_amount_mismatch].freeze
 
   # Every notification is ultimately about one order.
   def notification_order(notification)
@@ -29,6 +29,7 @@ module NotificationsHelper
     when "refund_account_submitted" then "Pelanggan sudah mengisi rekening tujuan refund untuk pesanan #{invoice}."
     when "unpaid_reminder"      then "Pesanan #{invoice} belum dibayar. Harap selesaikan pembayaran sebelum waktu habis."
     when "order_auto_canceled"  then "Pesanan #{invoice} secara otomatis dibatalkan karena tidak dibayar."
+    when "payment_amount_mismatch" then "Pembayaran pesanan #{invoice} tidak sesuai jumlah yang diminta."
     else raise ArgumentError, "unknown notification kind: #{notification.kind}"
     end
   end

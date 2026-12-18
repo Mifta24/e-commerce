@@ -25,6 +25,19 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     end
   end
 
+  test "a flagged amount mismatch reaches the admins, and a matching amount does not" do
+    admin = User.create!(name: "Admin", email_address: "admin@example.com", password: "password", role: :admin)
+
+    assert_difference -> { admin.notifications.where(kind: "payment_amount_mismatch").count }, 1 do
+      perform_enqueued_jobs { PaymentEventProcessor.call(event(amount: 1)) }
+    end
+    assert_empty @user.notifications.where(kind: "payment_amount_mismatch")
+
+    assert_no_difference -> { Notification.where(kind: "payment_amount_mismatch").count } do
+      perform_enqueued_jobs { PaymentEventProcessor.call(event(amount: 10_000)) }
+    end
+  end
+
   test "payment.paid for a waiting payment and a pending order is applied" do
     assert_equal :applied, PaymentEventProcessor.call(event)
 

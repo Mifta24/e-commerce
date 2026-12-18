@@ -44,7 +44,7 @@ class NotificationTest < ActiveSupport::TestCase
                   return_submitted return_approved return_rejected return_accepted
                   return_item_rejected return_not_received refund_succeeded
                   refund_account_needed refund_account_submitted
-                  unpaid_reminder order_auto_canceled]
+                  unpaid_reminder order_auto_canceled payment_amount_mismatch]
 
     assert_equal expected.sort, Notification::KINDS.map(&:to_s).sort
   end

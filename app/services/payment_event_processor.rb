@@ -23,8 +23,9 @@ class PaymentEventProcessor
         if !SETTLEABLE_STATUSES.include?(payment.status)
           :ignored
         elsif event.amount != payment.amount
-          # fail closed: a missing amount (nil) is also a mismatch. Do not settle, leave the payment as it is.
-          Rails.logger.error("[webhook] amount mismatch payment=#{payment.id} expected=#{payment.amount} got=#{event.amount.inspect}")
+          Rails.logger.error("[payment] Payment #{payment.id} amount mismatch: expected #{payment.amount}, got #{event.amount}")
+          # fail closed: a missing amount (nil) is also a mismatch. Do not settle; an admin has to look at it.
+          Notifier.call(:payment_amount_mismatch, payment)
           :flagged
         elsif payment.order.pending?
           payment.settle!
@@ -69,7 +70,5 @@ class PaymentEventProcessor
     end
   end
 
-
-    
   private_class_method :settle, :close_payment, :settle_refund
 end
