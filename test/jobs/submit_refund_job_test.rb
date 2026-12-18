@@ -45,6 +45,17 @@ class SubmitRefundJobTest < ActiveJob::TestCase
     SubmitRefundJob.perform_now(@refund.id)
 
     assert_enqueued_with(job: SubmitRefundJob)
-    assert_match(/\Arf_/, @refund.reload.external_id)
+    external_id = @refund.reload.external_id
+    assert_match(/\Arf_/, external_id)
+    assert_nil @refund.submitted_at
+
+    @charge.pay!
+
+    assert_enqueued_jobs 1, only: FakeGateway::DeliverWebhookJob do
+      SubmitRefundJob.perform_now(@refund.id)
+    end
+
+    assert_equal external_id, @refund.reload.external_id
+    assert_not_nil @refund.submitted_at
   end
 end

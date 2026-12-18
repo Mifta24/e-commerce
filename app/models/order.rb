@@ -114,9 +114,16 @@ class Order < ApplicationRecord
    )
    total = 0
 
-   transaction do
-    # fixed ordering so two simultaneous checkouts do not wait on each other
-    cart.cart_items.includes(:product).order(:product_id).each do |item|
+  #  Lock the cart so two checkouts at the same time do not oversell the stock. The cart is locked first, then each product is locked in turn.
+   cart.with_lock do
+   items = cart.cart_items.includes(:product).order(:product_id).to_a
+
+    if items.empty?
+      order.errors.add(:base, "Keranjang kamu masih kosong.")
+      raise ActiveRecord::Rollback
+    end
+
+    items.each do |item|
       product = item.product
       product.lock!
 

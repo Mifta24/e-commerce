@@ -12,9 +12,17 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
                                        external_id: @charge.external_id)
   end
 
-  def event(type: "payment.paid", payment_external_id: @charge.external_id, refund_external_id: nil)
+  def event(type: "payment.paid", payment_external_id: @charge.external_id, refund_external_id: nil, amount: 10_000)
     Gateway::Event.new(event_id: "evt_x", type: type, payment_external_id: payment_external_id,
-                       refund_external_id: refund_external_id, occurred_at: Time.current)
+                       refund_external_id: refund_external_id, amount: amount, occurred_at: Time.current)
+  end
+
+  test "payment.paid with a wrong or missing amount is flagged and settles nothing" do
+    [ 1, 10_001, nil ].each do |amount|
+      assert_equal :flagged, PaymentEventProcessor.call(event(amount: amount))
+      assert @payment.reload.waiting?
+      assert @order.reload.pending?
+    end
   end
 
   test "payment.paid for a waiting payment and a pending order is applied" do

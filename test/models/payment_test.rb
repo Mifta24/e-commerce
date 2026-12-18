@@ -63,6 +63,46 @@ class PaymentTest < ActiveSupport::TestCase
     assert_equal "/fake_gateway/charges/#{payment.external_id}", payment.pay_url
   end
 
+  test "start_gateway_payment! cancels a charge returned after the order was canceled" do
+    gateway = Class.new(Gateway::Fake) do
+      def create_charge(payment, return_url:)
+        charge = super
+        payment.order.cancel(gateway: self)
+        charge
+      end
+    end.new
+
+    assert_raises(Gateway::Error) do
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway)
+    end
+
+    payment = @order.payments.sole
+    assert @order.reload.canceled?
+    assert payment.canceled?
+    assert_nil payment.pay_url
+    assert FakeGateway::Charge.find_by!(external_id: payment.external_id).canceled?
+  end
+
+  test "start_gateway_payment! preserves cancellation when the gateway fails" do
+    gateway = Class.new(Gateway::Fake) do
+      def create_charge(payment, return_url:)
+        payment.order.cancel(gateway: self)
+        raise Gateway::Error, "gateway down"
+      end
+    end.new
+
+    error = assert_raises(Gateway::Error) do
+      Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1", gateway: gateway)
+    end
+
+    payment = @order.payments.sole
+    assert @order.reload.canceled?
+    assert payment.canceled?
+    assert_nil payment.pay_url
+    assert_nil payment.failure_reason
+    assert_equal "Gagal membuat tagihan di gateway", error.message
+  end
+
   test "start_gateway_payment! marks the payment failed when the gateway fails, after which the order can be paid again" do
     dead_gateway = Class.new do
       def create_charge(*, **)
@@ -93,6 +133,7 @@ class PaymentTest < ActiveSupport::TestCase
 
     payment = @order.payments.last
     assert payment.failed?
+    assert_equal "Gagal membuat tagihan di gateway", error.message
     assert_not_includes error.message, "internal secret"
     assert_not_includes payment.failure_reason, "internal secret"
     assert @order.reload.awaiting_payment?

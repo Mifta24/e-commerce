@@ -247,7 +247,7 @@ class NotificationTriggersTest < ActionDispatch::IntegrationTest
   # 2) Payment gateway: the gateway reports the refund by webhook (PaymentEventProcessor.settle_refund).
   def refund_event(type)
     Gateway::Event.new(event_id: "evt_#{SecureRandom.hex(4)}", type: type, payment_external_id: nil,
-                       refund_external_id: "rf_abc", occurred_at: Time.current)
+                       refund_external_id: "rf_abc", amount: nil, occurred_at: Time.current)
   end
 
   def gateway_refund

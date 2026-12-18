@@ -1,5 +1,5 @@
 class WebhookEvent < ApplicationRecord
-enum :outcome, { applied: 0, ignored: 1 }
+enum :outcome, { applied: 0, ignored: 1, flagged: 2 } # flagged: looked genuine but needs a human (e.g. wrong amount)
 
 # Claims an event: the first one wins. Returns the record, or nil if it was already received. Uses a unique index to avoid race conditions.
 def self.claim(provider:, event:, payload:)

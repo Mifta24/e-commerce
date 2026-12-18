@@ -97,4 +97,18 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Menunggu pembayaran online/
     assert_select "a", text: /Lanjutkan pembayaran/, count: 0
   end
+
+  test "too many online payment attempts are redirected back to the order with a warning" do
+    # the test cache stores nothing; simulate a count that is already over the limit
+    OnlinePaymentsController.cache_store.define_singleton_method(:increment) { |*, **| 99 }
+
+    assert_no_difference -> { Payment.count } do
+      post order_online_payment_path(@order)
+    end
+
+    assert_redirected_to order_path(@order)
+    assert_match(/terlalu sering/, flash[:alert])
+  ensure
+    OnlinePaymentsController.cache_store.singleton_class.remove_method(:increment)
+  end
 end

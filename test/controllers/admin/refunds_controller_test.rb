@@ -64,6 +64,19 @@ class Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
     assert flash[:alert].present?
   end
 
+  test "retrying the same failed refund twice keeps one active refund" do
+    @refund.update!(status: :failed)
+    @payment.update_columns(channel: Payment.channels[:gateway])
+
+    assert_difference -> { @payment.refunds.count }, 1 do
+      2.times { post retry_admin_refund_path(@refund) }
+    end
+
+    assert_redirected_to admin_order_path(@order)
+    assert @refund.reload.failed?
+    assert_equal 1, @payment.refunds.requested.count
+  end
+
   test "regular customer is not allowed access" do
     sign_out
     sign_in_as @user

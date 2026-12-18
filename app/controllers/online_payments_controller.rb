@@ -1,4 +1,6 @@
 class OnlinePaymentsController < ApplicationController
+  rate_limit to: 5, within: 10.minutes, only: :create, by: -> { current_user.id },
+  with: -> { redirect_to order_path(params[:order_id]), alert: "Anda terlalu sering membuat pembayaran online." }
   def create
     order = current_user.orders.find(params[:order_id])
 

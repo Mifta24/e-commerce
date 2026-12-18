@@ -3,7 +3,7 @@ require "test_helper"
 class WebhookEventTest < ActiveSupport::TestCase
   def event(id: "evt_1", type: "payment.paid")
     Gateway::Event.new(event_id: id, type: type, payment_external_id: "ch_abc",
-                       refund_external_id: nil, occurred_at: Time.current)
+                       refund_external_id: nil, amount: 10_000, occurred_at: Time.current)
   end
 
   test "the first claim stores the event with its contents" do

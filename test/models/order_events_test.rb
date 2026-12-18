@@ -36,7 +36,7 @@ class OrderEventsTest < ActiveJob::TestCase
     cart.add_product(@product, 1)
     address = @user.addresses.create!(recipient_name: "Budi", phone: "08123456789", street: "Jl. Mawar 1",
                                       city: "Bandung", province: "Jawa Barat", postal_code: "40111")
-    yield if block_given?  # yield to the block before checkout, so the test can change the world in between
+    yield cart if block_given?
     Order.checkout(user: @user, cart: cart, address: address)
   end
 
@@ -56,6 +56,32 @@ class OrderEventsTest < ActiveJob::TestCase
 
     assert_not order.persisted?
     assert_empty queued_order_emails
+  end
+
+  test "checkout records the current product price in the order" do
+    order = checkout { @product.update!(price: 12_000) }
+
+    assert_equal 12_000, order.reload.total
+    assert_equal 12_000, order.order_items.sole.unit_price
+  end
+
+  test "checkout keeps the cart and rolls back stock changes if a later item is unavailable" do
+    other_product = Product.create!(name: "Produk B", price: 5_000, stock: 1)
+
+    assert_no_difference ["Order.count", "OrderItem.count"] do
+      order = checkout do |cart|
+        cart.add_product(other_product, 1)
+        other_product.update!(stock: 0)
+      end
+
+      assert_not order.persisted?
+      assert_includes order.errors[:base], "Stok produk Produk B tidak cukup"
+    end
+
+    assert_equal 3, @product.reload.stock
+    assert_equal 0, other_product.reload.stock
+    cart_contents = @user.cart.cart_items.pluck(:product_id, :quantity).to_h
+    assert_equal({ @product.id => 1, other_product.id => 1 }, cart_contents)
   end
 
   # --- shipping -------------------------------------------------------------

@@ -12,6 +12,24 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "checkout requires a shipping address owned by the buyer" do
+    cart = @user.create_cart!
+    cart.add_product(@product, 1)
+    other_address = @other_user.addresses.create!(
+      recipient_name: "Sari", phone: "08123456789", street: "Jl. Melati",
+      city: "Bandung", province: "Jawa Barat", postal_code: "40111"
+    )
+
+    assert_no_difference ["Order.count", "OrderItem.count"] do
+      post orders_path, params: { address_id: other_address.id }
+    end
+
+    assert_redirected_to new_order_path
+    assert_equal "Pilih alamat pengiriman dulu.", flash[:alert]
+    assert_equal 3, @product.reload.stock
+    assert_equal 1, cart.cart_items.sole.quantity
+  end
+
   test "customer can cancel an order whose online payment is still waiting" do
     patch cancel_order_path(@order)
 
@@ -20,6 +38,18 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert @order.reload.canceled?
     assert @payment.reload.canceled?
     assert @charge.reload.canceled?
+    assert_equal 4, @product.reload.stock
+  end
+
+  test "canceling twice restores stock only once" do
+    patch cancel_order_path(@order)
+
+    assert_no_difference -> { @product.reload.stock } do
+      patch cancel_order_path(@order)
+    end
+
+    assert_redirected_to order_path(@order)
+    assert @order.reload.canceled?
     assert_equal 4, @product.reload.stock
   end
 

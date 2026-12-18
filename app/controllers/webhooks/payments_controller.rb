@@ -1,4 +1,8 @@
 class Webhooks::PaymentsController < ActionController::API
+  # Flood guard per IP. Generous on purpose: a genuine gateway sends bursts when it retries.
+  # Machines call this, not browsers, so the answer is a bare 429, not a redirect.
+  rate_limit to: 60, within: 1.minute, only: :create, with: -> { head :too_many_requests }
+
   def create
     event = Gateway.current.parse_webhook(request.raw_post, request.headers)
 

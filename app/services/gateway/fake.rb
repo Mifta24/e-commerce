@@ -45,6 +45,7 @@ class Gateway::Fake
       type: data["type"],
       payment_external_id: payload["charge_id"],
       refund_external_id: payload["refund_id"],
+      amount: payload["amount"].is_a?(Integer) ? payload["amount"] : nil,
       occurred_at: Time.iso8601(data["created_at"].to_s)
     )
   rescue JSON::ParserError, ArgumentError => e

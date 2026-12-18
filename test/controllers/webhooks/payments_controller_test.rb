@@ -44,6 +44,31 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal settled_at, @payment.reload.paid_at
   end
 
+  test "paid callback whose amount differs from the payment is NOT settled" do
+    underpaid = FakeGateway::Charge.create!(amount: 1)
+    @payment.update!(external_id: underpaid.external_id)
+
+    deliver callback(charge: underpaid)
+
+    assert_response :ok # the signature is valid, so we acknowledge it; retrying would not help
+    assert_order_unchanged
+    assert_equal "flagged", WebhookEvent.last.outcome
+  end
+
+  test "a flood of callbacks is answered with 429 and changes nothing" do
+    # the test cache stores nothing; simulate a count that is already over the limit
+    Webhooks::PaymentsController.cache_store.define_singleton_method(:increment) { |*, **| 61 }
+
+    assert_no_difference "WebhookEvent.count" do
+      deliver callback
+    end
+
+    assert_response :too_many_requests
+    assert_order_unchanged
+  ensure
+    Webhooks::PaymentsController.cache_store.singleton_class.remove_method(:increment)
+  end
+
   test "callback without a signature is rejected with 401" do
     request = callback
 
@@ -161,14 +186,26 @@ class WebhooksPaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[applied ignored], WebhookEvent.order(:id).map(&:outcome)
   end
 
-  test "paid callback for an already canceled order is answered with 200, the order stays canceled, and the money is refunded" do
+  test "repeated paid callbacks for a canceled order request only one refund" do
     @order.cancel
+    request = callback
 
-    deliver callback
+    assert_enqueued_jobs 1, only: SubmitRefundJob do
+      deliver request
+    end
 
     assert_response :ok
     assert @order.reload.canceled?
     assert @payment.reload.confirmed?
-    assert @payment.refunds.last.requested?
+    assert @payment.refunds.sole.requested?
+
+    assert_no_difference ["WebhookEvent.count", "Refund.count"] do
+      assert_no_enqueued_jobs(only: SubmitRefundJob) do
+        deliver request
+      end
+    end
+
+    assert_response :ok
+    assert @order.reload.canceled?
   end
 end

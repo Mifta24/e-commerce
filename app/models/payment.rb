@@ -30,21 +30,51 @@ class Payment < ApplicationRecord
 
   # Starts a payment through the gateway: record the intent first, then call the gateway
   def self.start_gateway_payment!(order:, return_url:, gateway: Gateway.current)
-    # create a new payment with waiting status so the gateway webhook can update it later
-    payment = order.payments.create!(
-      channel: :gateway,
-      status: :waiting,
-      amount: order.total,
-    )
+    # before calling the gateway check with lock
+    payment = order.with_lock do
+      unless order.awaiting_payment? && order.payment_deadline.future?
+        raise Gateway::Error, "Pesanan ini tidak sedang menunggu pembayaran."
+      end
 
+      order.payments.create!(channel: :gateway, status: :waiting, amount: order.total)
+    end
     begin
       charge = gateway.create_charge(payment, return_url: return_url)
-      payment.update!(external_id: charge.external_id, pay_url: charge.pay_url)
-    rescue StandardError => e
-      # technical details only go to the log; the customer only sees a generic message
-      Rails.logger.error("[gateway] failed to create charge for payment #{payment.id}: #{e.class}: #{e.message}")
-        payment.reload.update!(status: :failed, failure_reason: "Gagal membuat tagihan di gateway")
+
+      payable = order.with_lock do
+        payment.reload
+        active = order.pending? && payment.waiting?
+
+        payment.update!(
+          external_id: charge.external_id,
+          pay_url: active ? charge.pay_url : nil
+        )
+
+        active
+    end
+    rescue
+      order.with_lock do
+        payment.reload
+        # Update payment status to failed if it is still waiting, and set the failure reason
+        if payment.waiting?
+          payment.update!(status: :failed, failure_reason: "Gagal membuat tagihan di gateway")
+        end
+      end
       raise Gateway::Error, "Gagal membuat tagihan di gateway"
+    end
+
+    unless payable
+      if payment.canceled?
+        begin
+          gateway.cancel_charge(payment)
+        rescue StandardError => error
+          Rails.logger.error(
+            "[gateway] Gagal membatalkan tagihan payment #{payment.id}: #{error.class}"
+          )
+        end
+      end
+
+      raise Gateway::Error, "Pesanan ini tidak sedang menunggu pembayaran."
     end
 
     payment
@@ -52,21 +82,36 @@ class Payment < ApplicationRecord
 
   # admin confirms the payment, so the order becomes paid
   def confirm!
-    transaction do
+    payment_order = order
+
+    confirmed = payment_order.with_lock do
+      reload
+      next false unless submitted? && payment_order.pending?
+
       update!(status: :confirmed, reviewed_at: Time.current)
-      order.update!(status: :paid)
+      payment_order.update!(status: :paid)
+      true
     end
-    # notifier
-    Notifier.call(:payment_confirmed, self)
+
+    Notifier.call(:payment_confirmed, self) if confirmed
+    confirmed
   end
 
   # admin rejects the payment
   def reject!(reason)
-    transaction do
+    payment_order = order
+
+    rejected = payment_order.with_lock do
+      reload
+      next false unless submitted? && payment_order.pending?
+
       update!(status: :rejected, note: reason, reviewed_at: Time.current)
+      payment_order.update!(status: :pending)
+      true
     end
-    # notifier
-    Notifier.call(:payment_rejected, self)
+
+    Notifier.call(:payment_rejected, self) if rejected
+    rejected
   end
 
   private
