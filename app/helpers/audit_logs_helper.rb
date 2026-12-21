@@ -13,6 +13,11 @@ module AuditLogsHelper
     "refund.completed"  => "Refund ditransfer admin",
     "refund.succeeded"  => "Refund berhasil (gateway)",
     "refund.failed"     => "Refund gagal (gateway)",
+    "return.approved"      => "Retur disetujui",
+    "return.rejected"      => "Retur ditolak",
+    "return.accepted"      => "Barang retur diterima",
+    "return.item_rejected" => "Barang retur tidak layak",
+    "return.not_received"  => "Barang retur tidak sampai",
     "product.created"   => "Produk dibuat",
     "product.updated"   => "Produk diubah",
     "product.deleted"   => "Produk dihapus"

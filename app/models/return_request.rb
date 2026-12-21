@@ -29,9 +29,11 @@ class ReturnRequest < ApplicationRecord
   def approve(admin_note: nil, internal_note: nil)
     approved = transition(from: %i[requested]) do
       now = Time.current
+      note = admin_note.to_s.strip.presence
       update!(status: :approved, approved_at: now,
               ship_back_deadline: now + Rails.configuration.x.returns.ship_back_days.days,
-              admin_note: admin_note.to_s.strip.presence, internal_note: internal_note.to_s.strip.presence)
+              admin_note: note, internal_note: internal_note.to_s.strip.presence)
+      audit!("return.approved", "note" => note) # inside the transition: same lock, same transaction
     end
     Notifier.call(:return_approved, self) if approved
     approved
@@ -47,6 +49,7 @@ class ReturnRequest < ApplicationRecord
 
     result = transition(from: %i[requested]) do
       update!(status: :rejected, admin_note: note, internal_note: internal_note.to_s.strip.presence, resolved_at: Time.current)
+      audit!("return.rejected", "note" => note)
     end
     Notifier.call(:return_rejected, self) if result
     result
@@ -103,6 +106,8 @@ class ReturnRequest < ApplicationRecord
         now = Time.current
         update!(status: :accepted, refund: refund, received_at: now, resolved_at: now,
                 admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+        # last, so it is only written when everything above worked (the refund request logs itself)
+        audit!("return.accepted", "note" => admin_note.to_s.strip)
       end
     end
 
@@ -119,6 +124,7 @@ class ReturnRequest < ApplicationRecord
       now = Time.current
       update!(status: :item_rejected, received_at: now, resolved_at: now,
               admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+      audit!("return.item_rejected", "note" => admin_note.to_s.strip)
     end
     Notifier.call(:return_item_rejected, self) if item_rejected
     item_rejected
@@ -131,6 +137,7 @@ class ReturnRequest < ApplicationRecord
     not_received = transition(from: %i[shipped_back]) do
       update!(status: :not_received, resolved_at: Time.current,
               admin_note: admin_note.to_s.strip, internal_note: internal_note.to_s.strip.presence)
+      audit!("return.not_received", "note" => admin_note.to_s.strip)
     end
     Notifier.call(:return_not_received, self) if not_received
     not_received
@@ -187,5 +194,9 @@ class ReturnRequest < ApplicationRecord
 
     blocker = order&.return_blocker
     errors.add(:base, blocker) if blocker
+  end
+
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "order_id" => order_id, "user_id" => user_id }.merge(extra))
   end
 end
