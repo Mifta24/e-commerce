@@ -29,6 +29,31 @@ class Product < ApplicationRecord
   scope :low_stock, -> { where(stock: 1..LOW_STOCK) }
   scope :out_of_stock, -> { where(stock: 0) }
 
+  # --- audit (called by Admin::ProductsController, in the same transaction as the save) -------------
+  # Only these fields are worth a log entry. Stock also moves by itself (checkout, cancel, return), and that
+  # is NOT logged here: it already has an entry through the order. Only an admin's manual edit is.
+  AUDITED_FIELDS = %w[name price stock].freeze
+
+  # Call right after a successful save. A new record writes product.created, an existing one product.updated,
+  # and an edit that changed none of AUDITED_FIELDS writes nothing.
+  def audit_save!
+    changes = saved_changes.slice(*AUDITED_FIELDS)
+    return if changes.empty?
+
+    if previously_new_record?
+      # a brand new product has no "old" value: show the column default (price 0) as empty
+      audit!("product.created", "changes" => changes.transform_values { |(_, new_value)| [ nil, new_value ] })
+    else
+      audit!("product.updated", "changes" => changes)
+    end
+  end
+
+  # Call after a successful destroy. The name and last values are copied into the entry, because the product
+  # itself is gone and the entry must still be readable.
+  def audit_destroy!
+    audit!("product.deleted", "changes" => AUDITED_FIELDS.index_with { |field| [ self[field], nil ] })
+  end
+
   # Best-selling product of the last 30 days, based on the item quantity
   # in paid orders. If there are no sales yet, fall back to the newest product.
   def self.top_of_the_month
@@ -56,6 +81,10 @@ class Product < ApplicationRecord
   scope :min_rating, ->(stars) {
     where("ratings_count > 0 AND ROUND(ratings_stars_sum::numeric / ratings_count, 1) >= ?", stars)
   }
+
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "name" => name }.merge(extra))
+  end
 
   def self.search(keyword)
     return all if keyword.blank?

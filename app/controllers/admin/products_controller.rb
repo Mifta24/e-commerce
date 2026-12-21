@@ -20,7 +20,7 @@ class Admin::ProductsController < Admin::BaseController
 
   def create
     @product = Product.new(product_params)
-    if assign_image_attributes(@product, product_params, :image) && @product.save
+    if save_with_audit
       redirect_to admin_products_path, notice: "Produk berhasil dibuat."
     else
       render :new, status: :unprocessable_entity
@@ -31,7 +31,7 @@ class Admin::ProductsController < Admin::BaseController
   end
 
   def update
-    if assign_image_attributes(@product, product_params, :image) && @product.save
+    if save_with_audit
       redirect_to admin_products_path, notice: "Produk berhasil diperbarui."
     else
       render :edit, status: :unprocessable_entity
@@ -39,7 +39,7 @@ class Admin::ProductsController < Admin::BaseController
   end
 
   def destroy
-    if @product.destroy
+    if destroy_with_audit
       redirect_to admin_products_path, notice: "Produk berhasil dihapus.", status: :see_other
     else
       # destroy fails if the product was ever ordered (order_items uses restrict_with_error)
@@ -49,6 +49,25 @@ class Admin::ProductsController < Admin::BaseController
   end
 
   private
+
+  # Saves and writes the audit entry in ONE transaction: there is never a price change without a log.
+  def save_with_audit
+    Product.transaction do
+      next false unless assign_image_attributes(@product, product_params, :image) && @product.save
+
+      @product.audit_save!
+      true
+    end
+  end
+
+  def destroy_with_audit
+    Product.transaction do
+      next false unless @product.destroy
+
+      @product.audit_destroy!
+      true
+    end
+  end
 
   def set_product
     @product = Product.find(params.expect(:id))

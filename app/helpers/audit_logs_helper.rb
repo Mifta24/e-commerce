@@ -12,8 +12,14 @@ module AuditLogsHelper
     "refund.requested"  => "Refund diminta",
     "refund.completed"  => "Refund ditransfer admin",
     "refund.succeeded"  => "Refund berhasil (gateway)",
-    "refund.failed"     => "Refund gagal (gateway)"
+    "refund.failed"     => "Refund gagal (gateway)",
+    "product.created"   => "Produk dibuat",
+    "product.updated"   => "Produk diubah",
+    "product.deleted"   => "Produk dihapus"
   }.freeze
+
+  # Names of the fields that appear in details["changes"] ({ "price" => [old, new] }).
+  AUDIT_FIELD_LABELS = { "name" => "Nama", "price" => "Harga", "stock" => "Stok" }.freeze
 
   # The facts worth showing for an entry, as plain strings (the view escapes them).
   # Only known keys are shown, so a new key in details never appears by accident.
@@ -23,7 +29,8 @@ module AuditLogsHelper
     "courier"         => "Kurir",
     "tracking_number" => "Resi",
     "from"            => "Status sebelumnya",
-    "source"          => "Sumber"
+    "source"          => "Sumber",
+    "name"            => "Produk"
   }.freeze
 
   def audit_action_label(action)
@@ -37,6 +44,26 @@ module AuditLogsHelper
     AUDIT_DETAIL_LABELS.each do |key, label|
       lines << "#{label}: #{details[key]}" if details[key].present?
     end
-    lines
+    lines.concat(audit_change_lines(details["changes"]))
+  end
+
+  private
+
+  # { "price" => [80000, 95000] } -> [ "Harga: Rp80.000 → Rp95.000" ]. Only known fields are shown.
+  def audit_change_lines(changes)
+    return [] unless changes.is_a?(Hash)
+
+    AUDIT_FIELD_LABELS.filter_map do |field, label|
+      next unless changes[field].is_a?(Array)
+
+      old_value, new_value = changes[field]
+      "#{label}: #{audit_field_value(field, old_value)} → #{audit_field_value(field, new_value)}"
+    end
+  end
+
+  def audit_field_value(field, value)
+    return "-" if value.nil?
+
+    field == "price" ? rupiah(value) : value.to_s
   end
 end

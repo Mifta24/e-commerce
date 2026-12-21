@@ -6,6 +6,7 @@ class AuditLog < ApplicationRecord
     payment.confirmed payment.rejected payment.settled
     order.shipped order.delivered order.completed order.canceled
     refund.requested refund.completed refund.succeeded refund.failed
+    product.created product.updated product.deleted
   ].freeze
   validates :action, presence: true, inclusion: { in: ACTIONS }
 
