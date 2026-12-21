@@ -1,5 +1,9 @@
 class OrdersController < ApplicationController
   before_action :require_filled_cart, only: %i[new create]
+  rate_limit to: 5, within: 1.minute, only: :create, by: -> { current_user.id },
+     with: -> { redirect_to cart_path, alert: "Terlalu banyak pesanan. Coba lagi sebentar." }
+
+
 
   def index
     @orders = current_user.orders.includes(:payments).order(created_at: :desc)

@@ -17,6 +17,9 @@ class PaymentReviewConcurrencyTest < ActiveJob::TestCase
   end
 
   teardown do
+    # This test does not run in a transaction, so the audit entry written by confirm!/reject! was really
+    # committed. It would stay in the table and break the counts of other tests, so remove it here.
+    AuditLog.where(auditable: @payment).delete_all if @payment
     @payment&.proof&.purge
     @order&.destroy!
     @buyer&.destroy!

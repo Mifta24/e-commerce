@@ -1,0 +1,67 @@
+<% content_for :title, "Audit | Admin" %>
+
+<div class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Admin · <%= @audit_logs.total_count %> catatan</p>
+    <h1 class="section-title"><strong>Audit</strong></h1>
+  </div>
+</div>
+
+<%= form_with url: admin_audit_logs_path, method: :get, class: "row g-2 mb-4" do |form| %>
+  <div class="col-12 col-md-6">
+    <%= form.label :aksi, "Jenis aksi", class: "visually-hidden" %>
+    <%= form.select :aksi,
+          options_for_select(AuditLog::ACTIONS.map { |action| [ audit_action_label(action), action ] }, @selected_action),
+          { include_blank: "Semua aksi" }, class: "form-select" %>
+  </div>
+  <div class="col-12 col-md-6 d-flex flex-wrap gap-2">
+    <%= form.submit "Terapkan", class: "btn btn-ink flex-grow-1" %>
+    <%= link_to "Reset", admin_audit_logs_path, class: "btn-text align-self-center" %>
+  </div>
+<% end %>
+
+<% if @audit_logs.any? %>
+  <div class="table-card" tabindex="0" role="region" aria-label="Catatan audit">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Pelaku</th>
+          <th>Aksi</th>
+          <th>Objek</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @audit_logs.each do |log| %>
+          <tr>
+            <td><%= log.created_at.strftime("%d-%m-%Y %H:%M") %></td>
+            <td>
+              <% if log.actor %>
+                <%= log.actor.name %>
+              <% else %>
+                <span class="text-body-secondary">Sistem</span>
+              <% end %>
+            </td>
+            <td><%= audit_action_label(log.action) %></td>
+            <td>
+              <%# For an Order the link below already says it; for Payment / Refund show what it is, then the order. %>
+              <% unless log.auditable_type == "Order" %><%= log.auditable_type %> #<%= log.auditable_id %><% end %>
+              <% if log.details["order_id"] %>
+                <%= "·" unless log.auditable_type == "Order" %>
+                <%= link_to "Pesanan ##{log.details['order_id']}", admin_order_path(log.details["order_id"]) %>
+              <% end %>
+            </td>
+            <td><%= safe_join(audit_detail_lines(log), tag.br) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= paginate @audit_logs %>
+<% else %>
+  <p class="text-center text-body-secondary py-5">
+    <%= @selected_action ? "Tidak ada catatan untuk aksi ini." : "Belum ada catatan audit." %>
+  </p>
+<% end %>

@@ -20,7 +20,11 @@ class Refund < ApplicationRecord
     existing = payment.refunds.where(status: %i[requested succeeded]).first
     return existing if existing
 
-    refund = create!(order: payment.order, payment: payment, amount: payment.amount, reason: reason)
+    refund = transaction do
+      created = create!(order: payment.order, payment: payment, amount: payment.amount, reason: reason)
+      created.audit!("refund.requested", "reason" => reason)
+      created
+    end
     Notifier.call(:refund_account_needed, refund) if payment.manual?
     refund
   end
@@ -49,5 +53,11 @@ class Refund < ApplicationRecord
 
     Notifier.call(:refund_account_submitted, self) if saved
     saved
+  end
+
+  # Writes one audit entry about this refund. Public because the admin controller and the gateway event
+  # processor change a refund too. The bank account is deliberately NOT recorded: a log must not leak it.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "order_id" => order_id, "amount" => amount }.merge(extra))
   end
 end

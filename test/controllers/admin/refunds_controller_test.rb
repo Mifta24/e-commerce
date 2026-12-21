@@ -25,6 +25,26 @@ class Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil @refund.processed_at
   end
 
+  test "completing a manual refund writes refund.completed with the note, but never the bank account" do
+    assert_difference -> { AuditLog.where(action: "refund.completed").count }, 1 do
+      patch complete_admin_refund_path(@refund), params: { note: "Transfer balik BCA 1 Des", account_number: "0123456789" }
+    end
+
+    log = AuditLog.where(action: "refund.completed").sole
+    assert_equal @admin, log.actor
+    assert_equal @refund, log.auditable
+    assert_equal "Transfer balik BCA 1 Des", log.details["note"]
+    assert_equal @order.id, log.details["order_id"]
+    assert_not_includes log.details.to_json, "0123456789", "the account number must not end up in the log"
+  end
+
+  test "a refused completion writes no audit entry" do
+    assert_no_difference -> { AuditLog.where(action: "refund.completed").count } do
+      patch complete_admin_refund_path(@refund), params: { note: " " }
+      patch complete_admin_refund_path(@refund), params: { note: "ok", account_number: "999999" } # account changed
+    end
+  end
+
   test "marking complete without a note is rejected" do
     patch complete_admin_refund_path(@refund), params: { note: " " }
 

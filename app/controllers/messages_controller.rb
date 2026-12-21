@@ -1,6 +1,7 @@
 class MessagesController < ApplicationController
-  # write limit: 10 messages per minute per user (same pattern as CommentsController)
-  rate_limit to: 10, within: 1.minute, only: :create, by: -> { current_user.id },
+  # write limit: 5 
+  #messages per minute per user (same pattern as CommentsController)
+  rate_limit to: 5, within: 1.minute, only: :create, by: -> { current_user.id },
     with: -> { reject_if_rate_limited }
 
   def create

@@ -62,6 +62,7 @@ class PaymentEventProcessor
     refund.with_lock do
       if refund.requested?
         refund.update!(status: status, processed_at: Time.current)
+        refund.audit!("refund.#{status}", "source" => "gateway")
         Notifier.call(:refund_succeeded, refund) if status == :succeeded
         :applied
       else

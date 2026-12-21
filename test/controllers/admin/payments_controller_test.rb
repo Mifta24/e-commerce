@@ -14,6 +14,52 @@ class Admin::PaymentsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "confirming a payment writes an audit entry naming the admin" do
+    sign_in_as @admin
+
+    assert_difference -> { AuditLog.count }, 1 do
+      patch confirm_admin_payment_path(@payment)
+    end
+
+    log = AuditLog.last
+    assert_equal "payment.confirmed", log.action
+    assert_equal @admin, log.actor
+    assert_equal @payment, log.auditable
+    assert_equal @payment.amount, log.details["amount"]
+    assert_equal @order.id, log.details["order_id"]
+  end
+
+  test "rejecting a payment writes an audit entry with the reason" do
+    sign_in_as @admin
+
+    assert_difference -> { AuditLog.count }, 1 do
+      patch reject_admin_payment_path(@payment), params: { note: "Bukti tidak sesuai" }
+    end
+
+    log = AuditLog.last
+    assert_equal "payment.rejected", log.action
+    assert_equal @admin, log.actor
+    assert_equal "Bukti tidak sesuai", log.details["reason"]
+  end
+
+  test "an action that changes nothing writes no audit entry" do
+    sign_in_as @admin
+    patch confirm_admin_payment_path(@payment) # first time: works
+
+    assert_no_difference -> { AuditLog.count } do
+      patch confirm_admin_payment_path(@payment) # second time: already confirmed, nothing happens
+      patch reject_admin_payment_path(@payment), params: { note: "Terlambat" } # cannot reject a confirmed payment
+    end
+  end
+
+  test "a buyer who is refused writes no audit entry" do
+    sign_in_as @buyer
+
+    assert_no_difference -> { AuditLog.count } do
+      patch confirm_admin_payment_path(@payment)
+    end
+  end
+
   test "a buyer cannot confirm or reject a transfer proof" do
     sign_in_as @buyer
 

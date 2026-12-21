@@ -176,6 +176,7 @@ class Order < ApplicationRecord
       next false unless shipped?   # `next` leaves the block with false; with_lock returns it
 
       update!(status: :delivered, delivered_at: Time.current)
+      audit!("order.delivered")
       true
     end
     Notifier.call(:order_delivered, self) if delivered   # outside the lock, only on success
@@ -250,7 +251,12 @@ class Order < ApplicationRecord
       tracking_number: tracking_number.to_s.strip,
       shipped_at: Time.current
     )
-    shipped = save(context: :ship)
+    # save and log in one transaction: a shipment without a log (or a log without a shipment) cannot happen
+    shipped = transaction do
+      saved = save(context: :ship)
+      audit!("order.shipped", "courier" => courier, "tracking_number" => tracking_number.to_s.strip) if saved
+      saved
+    end
 
     # notifier
     Notifier.call(:order_shipped, self) if shipped
@@ -275,6 +281,7 @@ class Order < ApplicationRecord
     # "Cancel" at the same time do not restore the stock twice
     with_lock do
       if pending? || paid?
+        previous_status = status
         order_items.includes(:product).order(:product_id).each do |item|
           product = item.product
           product.lock! # lock so the product is not changed by another admin at the same time
@@ -294,6 +301,7 @@ class Order < ApplicationRecord
         end
 
         canceled!
+        audit!("order.canceled", "from" => previous_status, "refunds" => new_refunds.size)
         result = true
       end
     end
@@ -349,8 +357,14 @@ end
     with_lock do
       return false unless completable?
       update!(status: :completed, completed_at: Time.current)
+      audit!("order.completed")
       true
     end
+  end
+
+  # Writes one audit entry about this order. Call it inside the transaction of the change it describes.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "order_id" => id, "amount" => total }.merge(extra))
   end
 
   

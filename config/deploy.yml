@@ -42,10 +42,32 @@ registry:
 env:
   secret:
     - RAILS_MASTER_KEY
+    - GATEWAY_WEBHOOK_SECRET       # webhook signature secret; empty in production = every webhook is rejected
+    - E_COMMERCE_DATABASE_PASSWORD # read by config/database.yml (production)
+    - VAPID_PRIVATE_KEY            # web push private key
   clear:
     # Redis accessory above (db 1 = Action Cable, db 2 = Sidekiq: the same defaults as the code)
     REDIS_URL: redis://e_commerce-redis:6379/1
     SIDEKIQ_REDIS_URL: redis://e_commerce-redis:6379/2
+
+    # --- TODO: replace every CHANGE_ME before the first deploy -----------------
+    # Public domain of the app (used for links in emails)
+    APP_HOST: CHANGE_ME.example.com
+    MAILER_FROM: CHANGE_ME@example.com
+
+    # Payment gateway. "fake" is blocked in production (Gateway.available?), so online payment stays off
+    # until a real adapter exists. Set the provider name here once that adapter is written.
+    GATEWAY_PROVIDER: fake
+    GATEWAY_WEBHOOK_URL: https://CHANGE_ME.example.com/webhooks/payments
+
+    # Bank transfer details shown to customers (the code default is a placeholder account: never ship it)
+    PAYMENT_BANK_NAME: CHANGE_ME
+    PAYMENT_ACCOUNT_NUMBER: CHANGE_ME
+    PAYMENT_ACCOUNT_HOLDER: CHANGE_ME
+
+    # Web push (public part of the VAPID pair; the private part is a secret above)
+    VAPID_PUBLIC_KEY: CHANGE_ME
+    VAPID_SUBJECT: mailto:CHANGE_ME@example.com
 
     # Set number of processes dedicated to Solid Queue (default: 1)
     # JOB_CONCURRENCY: 3

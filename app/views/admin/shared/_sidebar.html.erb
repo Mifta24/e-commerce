@@ -20,4 +20,6 @@
       active: controller_path.start_with?("admin/conversations"), badge: unread_chat_count(Current.user) %>
   <%= admin_nav_link "Laporan", "flag", admin_comment_reports_path,
       active: controller_path == "admin/comment_reports", badge: Comment.reported.count %>
+  <%= admin_nav_link "Audit", "journal-text", admin_audit_logs_path,
+      active: controller_path == "admin/audit_logs" %>
 </nav>

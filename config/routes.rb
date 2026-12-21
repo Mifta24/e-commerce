@@ -116,6 +116,7 @@ Rails.application.routes.draw do
       end
     end
     resources :comment_reports, only: :index
+    resources :audit_logs, only: :index # read-only on purpose: no edit, no delete
     resources :ratings, only: :index do
       member do
         patch :hide

@@ -38,6 +38,22 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     end
   end
 
+  # Out-of-order delivery: the gateway may deliver events in any order. Instead of comparing timestamps,
+  # the handlers are written so that the ORDER DOES NOT MATTER for the final state.
+  test "paid, failed and expired in ANY order always end with a confirmed payment and a paid order" do
+    types = %w[payment.paid payment.failed payment.expired]
+
+    types.permutation.each do |order_of_arrival|
+      @payment.update_columns(status: Payment.statuses[:waiting], paid_at: nil, failure_reason: nil)
+      @order.update_columns(status: Order.statuses[:pending])
+
+      order_of_arrival.each { |type| PaymentEventProcessor.call(event(type: type)) }
+
+      assert @payment.reload.confirmed?, "payment not confirmed for arrival order #{order_of_arrival.inspect}"
+      assert @order.reload.paid?, "order not paid for arrival order #{order_of_arrival.inspect}"
+    end
+  end
+
   test "payment.paid for a waiting payment and a pending order is applied" do
     assert_equal :applied, PaymentEventProcessor.call(event)
 
@@ -157,6 +173,28 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     @refund = @payment.reload.refunds.last
     @refund.update!(external_id: "rf_abc")
     @refund
+  end
+
+  test "a gateway refund answer is written to the audit log as the system, once" do
+    refund_requested
+
+    assert_difference -> { AuditLog.where(action: "refund.succeeded").count }, 1 do
+      PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc"))
+      PaymentEventProcessor.call(event(type: "refund.succeeded", refund_external_id: "rf_abc")) # duplicate
+    end
+
+    log = AuditLog.where(action: "refund.succeeded").sole
+    assert_nil log.actor
+    assert_equal @refund, log.auditable
+    assert_equal "gateway", log.details["source"]
+  end
+
+  test "a failed gateway refund is written to the audit log" do
+    refund_requested
+
+    assert_difference -> { AuditLog.where(action: "refund.failed").count }, 1 do
+      PaymentEventProcessor.call(event(type: "refund.failed", refund_external_id: "rf_abc"))
+    end
   end
 
   test "refund.succeeded turns a requested refund into succeeded" do

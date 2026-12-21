@@ -12,6 +12,23 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "too many checkout attempts are redirected back to the cart with a warning and create no order" do
+    cart = @user.create_cart!
+    cart.add_product(@product, 1)
+    # the test cache stores nothing; simulate a count that is already over the limit
+    OrdersController.cache_store.define_singleton_method(:increment) { |*, **| 99 }
+
+    assert_no_difference -> { Order.count } do
+      post orders_path, params: { address_id: 1 }
+    end
+
+    assert_redirected_to cart_path
+    assert_match(/Terlalu banyak pesanan/, flash[:alert])
+    assert_equal 3, @product.reload.stock # the stock was not touched
+  ensure
+    OrdersController.cache_store.singleton_class.remove_method(:increment)
+  end
+
   test "checkout requires a shipping address owned by the buyer" do
     cart = @user.create_cart!
     cart.add_product(@product, 1)

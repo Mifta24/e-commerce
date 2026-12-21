@@ -20,6 +20,20 @@ class PaymentTest < ActiveSupport::TestCase
     assert payment.errors.key?(:sender_name)
   end
 
+  test "settle! writes an audit entry from the system, not from a person" do
+    payment = @order.payments.create!(channel: :gateway, status: :waiting, amount: 10_000, external_id: "ch_audit")
+
+    assert_difference -> { AuditLog.count }, 1 do
+      payment.settle!
+    end
+
+    log = AuditLog.last
+    assert_equal "payment.settled", log.action
+    assert_nil log.actor
+    assert_equal payment, log.auditable
+    assert_equal "gateway", log.details["source"]
+  end
+
   test "settle! confirms the payment and marks the order as paid" do
     payment = Payment.create!(order: @order, channel: :gateway, status: :waiting, amount: 10_000)
 

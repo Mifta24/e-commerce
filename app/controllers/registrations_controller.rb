@@ -1,5 +1,7 @@
 class RegistrationsController < ApplicationController
   allow_unauthenticated_access only: %i[new create]
+  rate_limit to: 5, within: 1.minute, only: :create, by: -> { request.ip },
+      with: -> { redirect_to new_registration_path, alert: "Terlalu banyak percobaan pendaftaran. Coba lagi sebentar." }
 
   def new
     @user = User.new

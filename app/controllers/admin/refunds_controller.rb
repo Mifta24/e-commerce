@@ -9,7 +9,10 @@ class Admin::RefundsController < Admin::BaseController
 
     @refund.with_lock do
       alert = complete_blocker(note)
-      @refund.update!(status: :succeeded, note: note, processed_at: Time.current) unless alert
+      unless alert
+        @refund.update!(status: :succeeded, note: note, processed_at: Time.current)
+        @refund.audit!("refund.completed", "note" => note)
+      end
     end
 
     if alert

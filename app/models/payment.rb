@@ -23,6 +23,7 @@ class Payment < ApplicationRecord
     transaction do
       update!(status: :confirmed,  paid_at: Time.current)
       order.update!(status: :paid)
+      audit!("payment.settled", "source" => "gateway") # same transaction: no change without a log
     end
     # notifier
     Notifier.call(:payment_confirmed, self)
@@ -90,6 +91,7 @@ class Payment < ApplicationRecord
 
       update!(status: :confirmed, reviewed_at: Time.current)
       payment_order.update!(status: :paid)
+      audit!("payment.confirmed")
       true
     end
 
@@ -107,6 +109,7 @@ class Payment < ApplicationRecord
 
       update!(status: :rejected, note: reason, reviewed_at: Time.current)
       payment_order.update!(status: :pending)
+      audit!("payment.rejected", "reason" => reason)
       true
     end
 
@@ -115,6 +118,12 @@ class Payment < ApplicationRecord
   end
 
   private
+
+  # Writes one audit entry about this payment. The common facts are filled in here, so each call site
+  # only adds what is specific to it. Must be called inside the transaction of the change it describes.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "amount" => amount, "order_id" => order_id }.merge(extra))
+  end
 
   def proof_must_be_valid
     return unless proof.attached?
