@@ -41,6 +41,8 @@ class Payment < ApplicationRecord
     end
     begin
       charge = gateway.create_charge(payment, return_url: return_url)
+      # the pay url is not trusted: it is later used for a redirect and printed as a link
+      raise Gateway::Error, "pay url tidak aman" unless Gateway.safe_pay_url?(charge.pay_url)
 
       payable = order.with_lock do
         payment.reload
@@ -53,7 +55,8 @@ class Payment < ApplicationRecord
 
         active
     end
-    rescue
+    rescue => error
+      Rails.logger.error("[gateway] create_charge failed for payment #{payment.id}: #{error.class}: #{error.message}")
       order.with_lock do
         payment.reload
         # Update payment status to failed if it is still waiting, and set the failure reason

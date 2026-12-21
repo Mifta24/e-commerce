@@ -1,0 +1,28 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "a0a824b7a3e50f36226ebdd0e4edcacf7c8a6a3267b9eb9c3b5250ac0faa8626",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/online_payments_controller.rb",
+      "line": 20,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(Payment.start_gateway_payment!(:order => current_user.orders.find(params[:order_id]), :return_url => order_url(current_user.orders.find(params[:order_id]))).pay_url, :allow_other_host => true, :status => :see_other)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "OnlinePaymentsController",
+        "method": "create"
+      },
+      "user_input": "Payment.start_gateway_payment!(:order => current_user.orders.find(params[:order_id]), :return_url => order_url(current_user.orders.find(params[:order_id]))).pay_url",
+      "confidence": "Weak",
+      "cwe_id": [
+        601
+      ],
+      "note": "Reviewed 2026-12-21. The redirect to pay_url needs allow_other_host (a real gateway has its own domain), but pay_url is not user input: it comes from the gateway answer and is checked by Gateway.safe_pay_url? (own path, or https on a host listed in GATEWAY_PAY_HOSTS) before it is stored (Payment.start_gateway_payment!) and again right before the redirect. Tested in test/services/gateway_pay_url_test.rb and online_payments_controller_test.rb."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

@@ -9,6 +9,23 @@ class OnlinePaymentsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "a gateway that answers with an unsafe pay url never sends the customer off-site" do
+    evil = Class.new do
+      def create_charge(_payment, return_url:) = Gateway::Charge.new(external_id: "ch_evil1", pay_url: "https://evil.example/phish")
+      def cancel_charge(_payment) = nil
+    end.new
+    original = Gateway.method(:current)
+    Gateway.define_singleton_method(:current) { evil }
+
+    post order_online_payment_path(@order)
+
+    assert_redirected_to order_path(@order)
+    assert_match(/Gagal membuat pembayaran/, flash[:alert])
+    assert_not_includes response.location.to_s, "evil.example"
+  ensure
+    Gateway.define_singleton_method(:current, original)
+  end
+
   test "starting an online payment creates a waiting Payment and redirects to the gateway page" do
     assert_difference -> { Payment.count }, 1 do
       post order_online_payment_path(@order)

@@ -66,6 +66,29 @@ class PaymentTest < ActiveSupport::TestCase
     end
   end
 
+  # a gateway double that answers with whatever pay_url the test wants
+  def gateway_answering(pay_url)
+    Class.new do
+      define_method(:create_charge) { |_payment, return_url:| Gateway::Charge.new(external_id: "ch_#{SecureRandom.hex(4)}", pay_url: pay_url) }
+      def cancel_charge(_payment) = nil
+    end.new
+  end
+
+  test "start_gateway_payment! refuses an unsafe pay url: the payment fails and the url is never stored" do
+    [ "https://evil.example/pay", "javascript:alert(1)", "//evil.example/pay" ].each do |url|
+      order = create_order(user: @user, product: @product, status: :pending)
+
+      error = assert_raises(Gateway::Error) do
+        Payment.start_gateway_payment!(order: order, return_url: "http://www.example.com/orders/1", gateway: gateway_answering(url))
+      end
+
+      payment = order.payments.sole
+      assert payment.failed?, "payment must fail for #{url}"
+      assert_nil payment.pay_url, "#{url} must not be stored"
+      assert_match(/Gagal membuat tagihan/, error.message)
+    end
+  end
+
   test "start_gateway_payment! creates a waiting payment with an id and a pay url" do
     payment = Payment.start_gateway_payment!(order: @order, return_url: "http://www.example.com/orders/1")
 

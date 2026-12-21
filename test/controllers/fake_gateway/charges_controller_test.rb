@@ -34,6 +34,14 @@ class FakeGateway::ChargesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "http://www.example.com/orders/7"
   end
 
+  test "a return_url that points to another site is not followed" do
+    charge = FakeGateway::Charge.create!(amount: 25_000, return_url: "https://evil.example/phish")
+
+    patch fake_gateway_charge_path(charge.external_id)
+
+    assert_redirected_to root_path
+  end
+
   test "paying marks the charge as paid, schedules the callback, and returns to the store" do
     assert_enqueued_with(job: FakeGateway::DeliverWebhookJob, args: [ @charge.id, "payment.paid" ]) do
       patch fake_gateway_charge_path(@charge.external_id)

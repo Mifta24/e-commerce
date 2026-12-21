@@ -13,6 +13,23 @@ module Gateway
     end
   end
 
+  # May we send a customer to this url (redirect) or print it as a link? The url comes from the gateway's answer,
+  # so it is not trusted. Safe means: a path on our own site, or an https url whose host is in config.x.gateway.pay_hosts.
+  # Everything else is refused: other hosts, plain http, "javascript:", "//evil.com", "user@host" tricks, control characters.
+  def self.safe_pay_url?(url)
+    value = url.to_s
+    return false if value.blank? || value.match?(/[[:space:][:cntrl:]]/)
+
+    # our own path. "//evil.com" and "/\evil.com" look like paths, but a browser reads them as another site
+    return !value.start_with?("//") && !value.include?("\\") if value.start_with?("/")
+
+    uri = URI.parse(value)
+    uri.scheme == "https" && uri.userinfo.nil? && uri.host.present? &&
+      Rails.configuration.x.gateway.pay_hosts.include?(uri.host.downcase)
+  rescue URI::InvalidURIError
+    false
+  end
+
   # The fake gateway must not be used in production: customers would get stuck on a page that does not exist.
   def self.available?
     !(Rails.configuration.x.gateway.provider == :fake && Rails.env.production?)

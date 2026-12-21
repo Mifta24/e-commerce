@@ -13,6 +13,10 @@ class OnlinePaymentsController < ApplicationController
 
     # create a new payment at the gateway, then redirect to the pay url
     payment = Payment.start_gateway_payment!(order: order, return_url: order_url(order))
+    # allow_other_host is needed: a real gateway has its own domain. Only a url that passed Gateway.safe_pay_url?
+    # (own path, or https on a listed host) may get here; the check is repeated so this line is safe on its own.
+    raise Gateway::Error, "pay url tidak aman" unless Gateway.safe_pay_url?(payment.pay_url)
+
     redirect_to payment.pay_url, allow_other_host: true, status: :see_other
 
     # catches errors raised in the method body; if one occurs, the matching rescue clause runs.

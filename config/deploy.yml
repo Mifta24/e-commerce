@@ -59,6 +59,9 @@ env:
     # until a real adapter exists. Set the provider name here once that adapter is written.
     GATEWAY_PROVIDER: fake
     GATEWAY_WEBHOOK_URL: https://CHANGE_ME.example.com/webhooks/payments
+    # Hosts the customer may be sent to for paying, comma separated (e.g. the gateway's pay page). Without this,
+    # every pay url of a real gateway is refused (Gateway.safe_pay_url?). Not needed for the fake gateway.
+    GATEWAY_PAY_HOSTS: CHANGE_ME
 
     # Bank transfer details shown to customers (the code default is a placeholder account: never ship it)
     PAYMENT_BANK_NAME: CHANGE_ME
