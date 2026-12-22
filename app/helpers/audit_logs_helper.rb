@@ -5,6 +5,7 @@ module AuditLogsHelper
     "payment.confirmed" => "Pembayaran dikonfirmasi",
     "payment.rejected"  => "Pembayaran ditolak",
     "payment.settled"   => "Pembayaran lunas (gateway)",
+    "payment.received_late" => "Pembayaran diterima terlambat",
     "order.shipped"     => "Pesanan dikirim",
     "order.delivered"   => "Pesanan sampai",
     "order.completed"   => "Pesanan selesai",
@@ -32,7 +33,10 @@ module AuditLogsHelper
     "user.unmuted"               => "Bisu pelanggan dibuka",
     "admin.signed_in"           => "Admin masuk",
     "user.password_changed"     => "Kata sandi diubah",
-    "user.password_reset"       => "Kata sandi direset"
+    "user.password_reset"       => "Kata sandi direset",
+    "category.created"          => "Kategori dibuat",
+    "category.updated"          => "Kategori diubah",
+    "category.deleted"          => "Kategori dihapus"
   }.freeze
   # Names of the fields that appear in details["changes"] ({ "price" => [old, new] }).
   AUDIT_FIELD_LABELS = { "name" => "Nama", "price" => "Harga", "stock" => "Stok" }.freeze
@@ -48,7 +52,8 @@ module AuditLogsHelper
     "source"          => "Sumber",
     "name"            => "Produk",
     "reports"         => "Laporan ditutup",
-    "comment_id"      => "Komentar"
+    "comment_id"      => "Komentar",
+    "products"         => "Produk kehilangan kategori"
   }.freeze
 
   def audit_action_label(action)

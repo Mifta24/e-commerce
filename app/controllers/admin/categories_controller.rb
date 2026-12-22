@@ -15,7 +15,7 @@ class Admin::CategoriesController < Admin::BaseController
 
   def create
     @category = Category.new(category_params)
-    if @category.save
+    if save_with_audit
       redirect_to admin_categories_path, notice: "Kategori berhasil dibuat."
     else
       render :new, status: :unprocessable_entity
@@ -26,7 +26,8 @@ class Admin::CategoriesController < Admin::BaseController
   end
 
   def update
-    if @category.update(category_params)
+    @category.assign_attributes(category_params)
+    if save_with_audit
       redirect_to admin_categories_path, notice: "Kategori berhasil diperbarui."
     else
       render :edit, status: :unprocessable_entity
@@ -35,11 +36,30 @@ class Admin::CategoriesController < Admin::BaseController
 
   def destroy
     # products in it are not deleted: their category_id is cleared (dependent: :nullify)
-    @category.destroy
+    destroy_with_audit
     redirect_to admin_categories_path, notice: "Kategori berhasil dihapus.", status: :see_other
   end
 
   private
+
+  # Saves and writes the audit entry in ONE transaction: there is never a category change without a log.
+  def save_with_audit
+    Category.transaction do
+      next false unless @category.save
+
+      @category.audit_save!
+      true
+    end
+  end
+
+  # Counts the products first: once the category is destroyed nothing links to it any more.
+  def destroy_with_audit
+    Category.transaction do
+      products_count = @category.products.count
+      @category.destroy!
+      @category.audit_destroy!(products_count)
+    end
+  end
 
   def set_category
     @category = Category.find(params.expect(:id))

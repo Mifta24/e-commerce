@@ -3,7 +3,7 @@ class AuditLog < ApplicationRecord
   belongs_to :auditable, polymorphic: true
 
   ACTIONS = %w[
-    payment.confirmed payment.rejected payment.settled
+    payment.confirmed payment.rejected payment.settled payment.received_late
     order.shipped order.delivered order.completed order.canceled
     refund.requested refund.completed refund.succeeded refund.failed
     refund.account_submitted refund.account_changed
@@ -13,6 +13,7 @@ class AuditLog < ApplicationRecord
     rating.hidden rating.restored
     user.muted user.unmuted
     admin.signed_in user.password_changed user.password_reset
+    category.created category.updated category.deleted
   ].freeze
   validates :action, presence: true, inclusion: { in: ACTIONS }
 

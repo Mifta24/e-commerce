@@ -120,13 +120,14 @@ class Payment < ApplicationRecord
     rejected
   end
 
-  private
-
   # Writes one audit entry about this payment. The common facts are filled in here, so each call site
   # only adds what is specific to it. Must be called inside the transaction of the change it describes.
+  # Public because PaymentEventProcessor records a late payment (same reason Refund#audit! is public).
   def audit!(action, extra = {})
     AuditLog.record!(action, self, { "amount" => amount, "order_id" => order_id }.merge(extra))
   end
+
+  private
 
   def proof_must_be_valid
     return unless proof.attached?

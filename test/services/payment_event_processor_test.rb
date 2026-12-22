@@ -151,6 +151,57 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
     assert_equal 10_000, refund.amount
   end
 
+  test "money that arrives after the order was canceled is audited as a late payment, then as a refund request" do
+    @order.cancel
+
+    PaymentEventProcessor.call(event)
+
+    late = AuditLog.where(action: "payment.received_late").sole
+    assert_equal @payment, late.auditable
+    assert_nil late.actor                          # the gateway did it, not a person
+    assert_equal "gateway", late.details["source"]
+    assert_equal 10_000, late.details["amount"]
+    assert_equal @order.id, late.details["order_id"]
+    assert_equal 1, AuditLog.where(action: "refund.requested").count
+    assert_equal 0, AuditLog.where(action: "payment.settled").count, "an order that was not revived is not 'settled'"
+  end
+
+  test "a normal payment is audited as settled, not as late" do
+    PaymentEventProcessor.call(event)
+
+    assert_equal 1, AuditLog.where(action: "payment.settled").count
+    assert_equal 0, AuditLog.where(action: "payment.received_late").count
+  end
+
+  test "a repeated late payment event adds no second audit entry" do
+    @order.cancel
+    PaymentEventProcessor.call(event)
+
+    assert_no_difference -> { AuditLog.where(action: "payment.received_late").count } do
+      PaymentEventProcessor.call(event)
+    end
+  end
+
+  test "a late payment is not recorded when its audit entry cannot be written" do
+    @order.cancel
+    status_before = @payment.reload.status
+    original = AuditLog.method(:record!)
+    # only the late-payment entry fails; the refund request that follows would write its own entry fine
+    AuditLog.define_singleton_method(:record!) do |action, *args, **kwargs|
+      raise ActiveRecord::RecordInvalid if action == "payment.received_late"
+
+      original.call(action, *args, **kwargs)
+    end
+
+    assert_raises(ActiveRecord::RecordInvalid) { PaymentEventProcessor.call(event) }
+
+    assert_equal status_before, @payment.reload.status, "no money recorded without a log"
+    assert_nil @payment.paid_at
+    assert_equal 0, @payment.refunds.count
+  ensure
+    AuditLog.define_singleton_method(:record!, original)
+  end
+
   test "a repeated payment.paid for an already confirmed payment creates no refund" do
     @order.cancel
     PaymentEventProcessor.call(event)

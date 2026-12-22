@@ -33,6 +33,7 @@ class PaymentEventProcessor
         else
           # the money arrived, but the order was already canceled: record it, then refund
           payment.update!(status: :confirmed, paid_at: Time.current)
+          payment.audit!("payment.received_late", "source" => "gateway") # same lock and transaction as the update
           refund = Refund.request!(payment: payment, reason: "Pembayaran diterima setelah pesanan dibatalkan")
           SubmitRefundJob.perform_later(refund.id)
           :applied
