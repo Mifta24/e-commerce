@@ -22,6 +22,35 @@ class Admin::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_nil flash[:alert]
   end
 
+  test "an admin who sends too many replies is stopped (html redirects back with a warning)" do
+    sign_in_as @admin
+    Admin::MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 999 }
+
+    assert_no_difference "@conversation.messages.count" do
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Halo" } }
+    end
+
+    assert_redirected_to admin_conversation_path(@conversation)
+    assert_match(/Terlalu banyak/, flash[:alert])
+  ensure
+    Admin::MessagesController.cache_store.singleton_class.remove_method(:increment)
+  end
+
+  test "an admin who sends too many replies is stopped (turbo stream shows the error in the chat)" do
+    sign_in_as @admin
+    Admin::MessagesController.cache_store.define_singleton_method(:increment) { |*, **| 999 }
+
+    assert_no_difference "@conversation.messages.count" do
+      post admin_conversation_messages_path(@conversation), params: { message: { body: "Halo" } },
+           headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end
+
+    assert_response :too_many_requests
+    assert_match(/chat-error/, response.body)
+  ensure
+    Admin::MessagesController.cache_store.singleton_class.remove_method(:increment)
+  end
+
   test "admin reply carries no context even when product_id is sent" do
     sign_in_as @admin
 

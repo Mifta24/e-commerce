@@ -20,6 +20,20 @@ class AuditLogTest < ActiveSupport::TestCase
     assert_equal({ "amount" => 10_000 }, log.reload.details)
   end
 
+  test "record! stores the IP address of the request that caused it" do
+    Current.ip_address = "203.0.113.7"
+
+    log = AuditLog.record!("payment.confirmed", @product)
+
+    assert_equal "203.0.113.7", log.reload.ip_address
+  end
+
+  test "the actor can be given explicitly, for someone who is not signed in (password reset by token)" do
+    log = AuditLog.record!("payment.confirmed", @product, {}, actor: @admin)
+
+    assert_equal @admin, log.reload.actor
+  end
+
   test "without a logged-in user the actor is empty (the system) and the row is still saved" do
     log = AuditLog.record!("payment.settled", @product)
 

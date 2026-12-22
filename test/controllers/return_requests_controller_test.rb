@@ -20,6 +20,22 @@ class ReturnRequestsControllerTest < ActionDispatch::IntegrationTest
     post order_return_request_path(order), params: { return_request: params }
   end
 
+  # ---- rate limit ----
+
+  test "too many return requests are redirected back to the order with a warning" do
+    # the test cache stores nothing; simulate a count that is already over the limit
+    ReturnRequestsController.cache_store.define_singleton_method(:increment) { |*, **| 99 }
+
+    assert_no_difference -> { ReturnRequest.count } do
+      submit_request
+    end
+
+    assert_redirected_to order_path(@order)
+    assert_match(/terlalu sering/, flash[:alert])
+  ensure
+    ReturnRequestsController.cache_store.singleton_class.remove_method(:increment)
+  end
+
   # ---- form ----
 
   test "form is shown for an eligible order" do

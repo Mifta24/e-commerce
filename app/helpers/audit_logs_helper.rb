@@ -29,7 +29,10 @@ module AuditLogsHelper
     "rating.hidden"             => "Ulasan disembunyikan",
     "rating.restored"           => "Ulasan ditampilkan lagi",
     "user.muted"                => "Pelanggan dibisukan",
-    "user.unmuted"               => "Bisu pelanggan dibuka"
+    "user.unmuted"               => "Bisu pelanggan dibuka",
+    "admin.signed_in"           => "Admin masuk",
+    "user.password_changed"     => "Kata sandi diubah",
+    "user.password_reset"       => "Kata sandi direset"
   }.freeze
   # Names of the fields that appear in details["changes"] ({ "price" => [old, new] }).
   AUDIT_FIELD_LABELS = { "name" => "Nama", "price" => "Harga", "stock" => "Stok" }.freeze

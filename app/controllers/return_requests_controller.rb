@@ -1,4 +1,6 @@
 class ReturnRequestsController < ApplicationController
+  rate_limit to: 5, within: 10.minutes, only: :create, by: -> { current_user.id },
+  with: -> { redirect_to order_path(params[:order_id]), alert: "Anda terlalu sering mengajukan retur. Coba lagi nanti." }
   before_action :set_order
   before_action :require_returnable, only: %i[new create]
 
@@ -28,7 +30,7 @@ class ReturnRequestsController < ApplicationController
       redirect_to order_path(@order), alert: "Permintaan ini tidak bisa dibatalkan."
     end
   end
-  
+
   # moves the return request to shipped_back, storing the courier and tracking number for the shipment back to the store
   def ship_back
   return_request = @order.active_return_request

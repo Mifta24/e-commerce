@@ -1,5 +1,9 @@
 class Admin::MessagesController < Admin::BaseController
+  # replies per minute per admin (a stolen admin session or a script must not be able to flood the chat)
+  rate_limit to: 30, within: 1.minute, only: :create, by: -> { current_user.id },
+             with: -> { reject_if_rate_limited }
   before_action :set_conversation, only: :create
+
   def create
     attributes = require_file_uploads(params.expect(message: [ :body, :photo ]), :photo)
 
@@ -18,7 +22,7 @@ class Admin::MessagesController < Admin::BaseController
         format.turbo_stream do # Turbo Streams: append the new message to the sender's own page right away
           render turbo_stream: [
             turbo_stream.append("messages", partial: "messages/message", locals: { message: message }),
-            turbo_stream.update("chat-error", ""),        # clear the old error
+            turbo_stream.update("chat-error", "")        # clear the old error
           ]
         end
         format.html { redirect_to admin_conversation_path(@conversation), notice: "Berhasil mengirim pesan." }
@@ -34,7 +38,19 @@ class Admin::MessagesController < Admin::BaseController
   end
 
   private
+
   def set_conversation
     @conversation = Conversation.find(params[:conversation_id])
+  end
+
+  # Same two answers as the customer chat: the chat form shows the error in place (turbo stream),
+  # a plain request goes back to the conversation with a flash.
+  def reject_if_rate_limited
+    error_message = "Terlalu banyak pesan. Coba lagi sebentar."
+
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: turbo_stream.update("chat-error", error_message), status: :too_many_requests }
+      format.html { redirect_to admin_conversation_path(params[:conversation_id]), alert: error_message }
+    end
   end
 end

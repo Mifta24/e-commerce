@@ -58,6 +58,14 @@ class User < ApplicationRecord
       )
   }
 
+  def change_password(attributes, action:)
+    transaction do
+      next false unless update(attributes)
+      audit!(action, {}, actor: self)
+      true
+    end
+  end
+
   def push_enabled_for?(kind)
     return false unless NotificationPreference::KINDS.include?(kind.to_s)
 
@@ -79,7 +87,7 @@ class User < ApplicationRecord
 
   # Writes one audit entry about this user. Public because the admin controller mutes and unmutes customers.
   # Nothing about the user is copied into the log: the entry points to the user, and `extra` adds the context.
-  def audit!(action, extra = {})
-    AuditLog.record!(action, self, extra)
+  def audit!(action, extra = {}, actor: Current.user)
+    AuditLog.record!(action, self, extra, actor: actor)
   end
 end
