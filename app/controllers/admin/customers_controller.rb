@@ -21,8 +21,11 @@ class Admin::CustomersController < Admin::BaseController
   end
 
  def unmute
-    customer = User.find(params[:id])
-    customer.unmute!
+   customer = User.find(params[:id])
+    User.transaction do
+      customer.unmute!
+      customer.audit!("user.unmuted")
+    end
     redirect_to admin_customer_path(customer), notice: "Bisu dibuka.", status: :see_other
  end
 end

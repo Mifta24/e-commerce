@@ -40,6 +40,7 @@ class Refund < ApplicationRecord
   # Locked, so it cannot slip in while the admin marks the refund as paid out (Admin::RefundsController#complete).
   def submit_account(bank:, number:, holder:)
     saved = with_lock do
+      replaced = account_number.present?
       unless account_editable?
         errors.add(:base, "Rekening tujuan refund ini tidak bisa diubah lagi.")
         next false
@@ -48,9 +49,11 @@ class Refund < ApplicationRecord
       assign_attributes(account_bank: bank.to_s.strip,
                         account_number: number.to_s.gsub(/[\s.-]/, ""),
                         account_holder: holder.to_s.squish)
-      save(context: :account)
+      # The account is validated only when the customer submits it, not when the refund is created.
+      next false unless save(context: :account)
+      audit!(replaced ? "refund.account_changed" : "refund.account_submitted")
+      true
     end
-
     Notifier.call(:refund_account_submitted, self) if saved
     saved
   end

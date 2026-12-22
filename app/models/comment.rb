@@ -40,6 +40,12 @@ class Comment < ApplicationRecord
     reports.pending.update_all(status: CommentReport.statuses[:resolved])
   end
 
+  # Writes one audit entry about this comment. Public because the admin controller moderates it.
+  # The comment text is deliberately NOT recorded: it stays in the comment itself, and a log must not copy it.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "product_id" => product_id, "author_id" => user_id }.merge(extra))
+  end
+
   private
 
   # The parent must be a top-level comment on the same product

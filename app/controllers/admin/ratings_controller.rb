@@ -12,12 +12,20 @@ class Admin::RatingsController < Admin::BaseController
   end
 
   def hide
-    Rating.find(params[:id]).hidden!
+    Rating.transaction do
+      rating = Rating.find(params[:id])
+      rating.hidden!
+      rating.audit!("rating.hidden")
+    end
     redirect_back fallback_location: admin_ratings_path, notice: "Ulasan disembunyikan.", status: :see_other
   end
 
   def restore
-    Rating.find(params[:id]).visible!
+    Rating.transaction do
+      rating = Rating.find(params[:id])
+      rating.visible!
+      rating.audit!("rating.restored")
+    end
     redirect_back fallback_location: admin_ratings_path, notice: "Ulasan ditampilkan kembali.", status: :see_other
   end
 end

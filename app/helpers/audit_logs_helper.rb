@@ -13,6 +13,8 @@ module AuditLogsHelper
     "refund.completed"  => "Refund ditransfer admin",
     "refund.succeeded"  => "Refund berhasil (gateway)",
     "refund.failed"     => "Refund gagal (gateway)",
+    "refund.account_submitted" => "Rekening refund diisi",
+    "refund.account_changed"   => "Rekening refund diubah",
     "return.approved"      => "Retur disetujui",
     "return.rejected"      => "Retur ditolak",
     "return.accepted"      => "Barang retur diterima",
@@ -20,9 +22,15 @@ module AuditLogsHelper
     "return.not_received"  => "Barang retur tidak sampai",
     "product.created"   => "Produk dibuat",
     "product.updated"   => "Produk diubah",
-    "product.deleted"   => "Produk dihapus"
+    "product.deleted"   => "Produk dihapus",
+    "comment.hidden"            => "Komentar disembunyikan",
+    "comment.restored"          => "Komentar ditampilkan lagi",
+    "comment.reports_dismissed" => "Laporan komentar diabaikan",
+    "rating.hidden"             => "Ulasan disembunyikan",
+    "rating.restored"           => "Ulasan ditampilkan lagi",
+    "user.muted"                => "Pelanggan dibisukan",
+    "user.unmuted"               => "Bisu pelanggan dibuka"
   }.freeze
-
   # Names of the fields that appear in details["changes"] ({ "price" => [old, new] }).
   AUDIT_FIELD_LABELS = { "name" => "Nama", "price" => "Harga", "stock" => "Stok" }.freeze
 
@@ -35,7 +43,9 @@ module AuditLogsHelper
     "tracking_number" => "Resi",
     "from"            => "Status sebelumnya",
     "source"          => "Sumber",
-    "name"            => "Produk"
+    "name"            => "Produk",
+    "reports"         => "Laporan ditutup",
+    "comment_id"      => "Komentar"
   }.freeze
 
   def audit_action_label(action)

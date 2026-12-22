@@ -13,6 +13,7 @@ class Admin::CommentsController < Admin::BaseController
     Comment.transaction do
       @comment.hidden!
       @comment.resolve_reports!
+      @comment.audit!("comment.hidden")
     end
     redirect_back fallback_location: admin_comments_path, notice: "Komentar disembunyikan.", status: :see_other
   end
@@ -21,12 +22,16 @@ class Admin::CommentsController < Admin::BaseController
     Comment.transaction do
       @comment.visible!
       @comment.resolve_reports!
+      @comment.audit!("comment.restored")
     end
     redirect_back fallback_location: admin_comments_path, notice: "Komentar ditampilkan kembali.", status: :see_other
   end
 
   def dismiss_reports
-    @comment.resolve_reports!
+    Comment.transaction do
+      closed = @comment.resolve_reports!
+      @comment.audit!("comment.reports_dismissed", "reports" => closed)
+    end
     redirect_back fallback_location: admin_comment_reports_path, notice: "Laporan diabaikan.", status: :see_other
   end
 
@@ -39,6 +44,8 @@ class Admin::CommentsController < Admin::BaseController
         author.mute!
         @comment.hidden!
         @comment.resolve_reports!
+       author.audit!("user.muted", "comment_id" => @comment.id)
+        @comment.audit!("comment.hidden")
       end
       redirect_back fallback_location: admin_comment_reports_path, notice: "Penulis dibisukan.", status: :see_other
     end

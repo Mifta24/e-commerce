@@ -76,4 +76,10 @@ class User < ApplicationRecord
   def unmute!
     update!(muted_at: nil)
   end
+
+  # Writes one audit entry about this user. Public because the admin controller mutes and unmutes customers.
+  # Nothing about the user is copied into the log: the entry points to the user, and `extra` adds the context.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, extra)
+  end
 end

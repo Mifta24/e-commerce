@@ -23,11 +23,16 @@ class Rating < ApplicationRecord
 
   scope :with_review, -> { where.not(body: nil).or(where(id: ActiveStorage::Attachment.where(record_type: "Rating", name: "photos").select(:record_id))) }
 
-  private
+  # Writes one audit entry about this review. Public because the admin controller moderates it.
+  # The review text and photos are deliberately NOT recorded: they stay in the review itself.
+  def audit!(action, extra = {})
+    AuditLog.record!(action, self, { "product_id" => product_id, "author_id" => user_id }.merge(extra))
+  end
 
   # after the rating is really saved (or deleted), recount the product's cached numbers
   after_commit :refresh_product_rating_cache
 
+  private
   # validates the attached photos: maximum number is MAX_PHOTOS, each photo must be JPG, PNG, or WebP, and each photo must be no larger than 5 MB.
   def photos_must_be_valid
     attached_photos = photos.attachments
