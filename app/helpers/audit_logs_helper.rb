@@ -6,6 +6,7 @@ module AuditLogsHelper
     "payment.rejected"  => "Pembayaran ditolak",
     "payment.settled"   => "Pembayaran lunas (gateway)",
     "payment.received_late" => "Pembayaran diterima terlambat",
+    "payment.flagged"   => "Pembayaran ditandai",
     "order.shipped"     => "Pesanan dikirim",
     "order.delivered"   => "Pesanan sampai",
     "order.completed"   => "Pesanan selesai",
@@ -53,7 +54,7 @@ module AuditLogsHelper
     "name"            => "Produk",
     "reports"         => "Laporan ditutup",
     "comment_id"      => "Komentar",
-    "products"         => "Produk kehilangan kategori"
+    "products"        => "Produk kehilangan kategori"
   }.freeze
 
   def audit_action_label(action)
@@ -64,6 +65,8 @@ module AuditLogsHelper
     details = log.details
     lines = []
     lines << "Nominal #{rupiah(details['amount'])}" if details["amount"]
+    # a flagged payment: what the gateway reported (the line above is what it should have been)
+    lines << "Diterima dari gateway: #{rupiah(details['received'])}" if details["received"]
     AUDIT_DETAIL_LABELS.each do |key, label|
       lines << "#{label}: #{details[key]}" if details[key].present?
     end

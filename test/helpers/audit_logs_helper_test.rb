@@ -18,6 +18,12 @@ class AuditLogsHelperTest < ActionView::TestCase
     assert_equal [ "Nominal Rp10.000", "Kurir: JNE", "Resi: JNE123" ], audit_detail_lines(log)
   end
 
+  test "a flagged payment shows the amount it should have been and the amount that arrived" do
+    log = AuditLog.new(details: { "amount" => 10_000, "received" => 10_001 })
+
+    assert_equal [ "Nominal Rp10.000", "Diterima dari gateway: Rp10.001" ], audit_detail_lines(log)
+  end
+
   test "an unknown action raises instead of showing a blank cell" do
     assert_raises(KeyError) { audit_action_label("hapus.semua") }
   end

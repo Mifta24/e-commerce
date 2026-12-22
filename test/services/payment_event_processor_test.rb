@@ -17,6 +17,33 @@ class PaymentEventProcessorTest < ActiveSupport::TestCase
                        refund_external_id: refund_external_id, amount: amount, occurred_at: Time.current)
   end
 
+  test "a flagged payment is audited with the amount that was expected and the one that was received" do
+    assert_equal :flagged, PaymentEventProcessor.call(event(amount: 10_001))
+
+    log = AuditLog.where(action: "payment.flagged").sole
+    assert_equal @payment, log.auditable
+    assert_nil log.actor                          # the gateway sent it, no person did anything
+    assert_equal 10_000, log.details["amount"]    # what the payment should have been
+    assert_equal 10_001, log.details["received"]  # what the gateway reported
+    assert_equal @order.id, log.details["order_id"]
+    assert_equal "gateway", log.details["source"]
+    assert_equal 0, AuditLog.where(action: "payment.settled").count
+  end
+
+  test "a flagged payment with no amount at all is audited too, with an empty received amount" do
+    assert_equal :flagged, PaymentEventProcessor.call(event(amount: nil))
+
+    log = AuditLog.where(action: "payment.flagged").sole
+    assert log.details.key?("received"), "the entry must say that nothing was received"
+    assert_nil log.details["received"]
+  end
+
+  test "a payment with the right amount is not flagged" do
+    PaymentEventProcessor.call(event)
+
+    assert_equal 0, AuditLog.where(action: "payment.flagged").count
+  end
+
   test "payment.paid with a wrong or missing amount is flagged and settles nothing" do
     [ 1, 10_001, nil ].each do |amount|
       assert_equal :flagged, PaymentEventProcessor.call(event(amount: amount))

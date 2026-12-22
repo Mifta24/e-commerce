@@ -3,7 +3,7 @@ class AuditLog < ApplicationRecord
   belongs_to :auditable, polymorphic: true
 
   ACTIONS = %w[
-    payment.confirmed payment.rejected payment.settled payment.received_late
+    payment.confirmed payment.rejected payment.settled payment.received_late payment.flagged
     order.shipped order.delivered order.completed order.canceled
     refund.requested refund.completed refund.succeeded refund.failed
     refund.account_submitted refund.account_changed

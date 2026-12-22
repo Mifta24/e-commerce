@@ -25,6 +25,8 @@ class PaymentEventProcessor
         elsif event.amount != payment.amount
           Rails.logger.error("[payment] Payment #{payment.id} amount mismatch: expected #{payment.amount}, got #{event.amount}")
           # fail closed: a missing amount (nil) is also a mismatch. Do not settle; an admin has to look at it.
+          # The entry keeps what was reported (nil too), so the attempt stays on record after the notification is read.
+          payment.audit!("payment.flagged", "received" => event.amount, "source" => "gateway")
           Notifier.call(:payment_amount_mismatch, payment)
           :flagged
         elsif payment.order.pending?
