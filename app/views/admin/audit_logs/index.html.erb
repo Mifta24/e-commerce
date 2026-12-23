@@ -8,13 +8,29 @@
 </div>
 
 <%= form_with url: admin_audit_logs_path, method: :get, class: "row g-2 mb-4" do |form| %>
-  <div class="col-12 col-md-6">
+  <div class="col-12 col-md-4">
     <%= form.label :aksi, "Jenis aksi", class: "visually-hidden" %>
     <%= form.select :aksi,
           options_for_select(AuditLog::ACTIONS.map { |action| [ audit_action_label(action), action ] }, @selected_action),
           { include_blank: "Semua aksi" }, class: "form-select" %>
   </div>
-  <div class="col-12 col-md-6 d-flex flex-wrap gap-2">
+  <div class="col-6 col-md-2">
+    <%= form.label :pesanan, "Nomor pesanan", class: "visually-hidden" %>
+    <%= form.number_field :pesanan, value: @order_number, min: 1, placeholder: "No. pesanan", class: "form-control" %>
+  </div>
+  <div class="col-6 col-md-3">
+    <%= form.label :pelaku, "Pelaku", class: "visually-hidden" %>
+    <%= form.search_field :pelaku, value: @actor_query, placeholder: "Nama atau email pelaku", class: "form-control" %>
+  </div>
+  <div class="col-6 col-md-3">
+    <%= form.label :dari, "Dari tanggal", class: "visually-hidden" %>
+    <%= form.date_field :dari, value: @from, class: "form-control", title: "Dari tanggal" %>
+  </div>
+  <div class="col-6 col-md-3">
+    <%= form.label :sampai, "Sampai tanggal", class: "visually-hidden" %>
+    <%= form.date_field :sampai, value: @to, class: "form-control", title: "Sampai tanggal" %>
+  </div>
+  <div class="col-12 col-md-9 d-flex flex-wrap gap-2">
     <%= form.submit "Terapkan", class: "btn btn-ink flex-grow-1" %>
     <%= link_to "Reset", admin_audit_logs_path, class: "btn-text align-self-center" %>
   </div>
@@ -62,6 +78,6 @@
   <%= paginate @audit_logs %>
 <% else %>
   <p class="text-center text-body-secondary py-5">
-    <%= @selected_action ? "Tidak ada catatan untuk aksi ini." : "Belum ada catatan audit." %>
+    <%= filtered? ? "Tidak ada catatan yang cocok." : "Belum ada catatan audit." %>
   </p>
 <% end %>

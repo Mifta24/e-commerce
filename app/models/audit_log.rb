@@ -17,6 +17,14 @@ class AuditLog < ApplicationRecord
   ].freeze
   validates :action, presence: true, inclusion: { in: ACTIONS }
 
+  scope :for_order, ->(id) {
+    where(auditable_type: "Order", auditable_id: id)
+      .or(where("details->>'order_id' = ?", id.to_s))
+  }
+  scope :by_actor, ->(keyword) { joins(:actor).merge(User.search(keyword)) }
+  scope :created_from, ->(date) { where(created_at: date.beginning_of_day..) }
+  scope :created_to, ->(date) { where(created_at: ..date.end_of_day) }
+
   # Records an audit log entry with the given action, auditable object, and optional details.
   # The actor is automatically set to the current user (Current.user).
   def self.record!(action, auditable, details = {}, actor: Current.user)
