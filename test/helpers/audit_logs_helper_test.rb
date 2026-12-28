@@ -11,6 +11,16 @@ class AuditLogsHelperTest < ActionView::TestCase
     end
   end
 
+  test "every kind of object in AuditLog::OBJECT_TYPES has a label" do
+    AuditLog::OBJECT_TYPES.each do |type|
+      assert audit_object_label(type).present?, "no label for #{type}"
+    end
+  end
+
+  test "an unknown kind of object raises instead of showing a blank option" do
+    assert_raises(KeyError) { audit_object_label("Hacker") }
+  end
+
   test "details are shown as plain labelled lines, only for known keys" do
     log = AuditLog.new(details: { "amount" => 10_000, "courier" => "JNE", "tracking_number" => "JNE123",
                                   "secret_thing" => "do not show", "reason" => "" })

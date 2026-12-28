@@ -1,6 +1,6 @@
 require "test_helper"
 
-# How the admin audit page narrows the list down: by order, by who did it, and by date.
+# How the admin audit page narrows the list down: by object (an order, a product...), by who did it, and by date.
 class AuditLogSearchTest < ActiveSupport::TestCase
   setup do
     @rina    = User.create!(name: "Rina Admin", email_address: "rina@toko.test", password: "password", role: :admin)
@@ -47,6 +47,75 @@ class AuditLogSearchTest < ActiveSupport::TestCase
     entry = log!("payment.confirmed", @payment, { "order_id" => @order.id * 10 + 1 })
 
     assert_not_includes AuditLog.for_order(@order.id), entry
+  end
+
+  # ---- for_object: a kind of object (Product, Category...) and, optionally, one of them ----
+
+  test "OBJECT_TYPES only names real models" do
+    AuditLog::OBJECT_TYPES.each do |type|
+      assert type.safe_constantize, "#{type} is not a model"
+    end
+  end
+
+  test "for_object with a kind and a number finds only that object" do
+    other_product = Product.create!(name: "Produk B", price: 1000, stock: 1)
+    mine   = log!("product.updated", @product)
+    theirs = log!("product.updated", other_product)
+
+    found = AuditLog.for_object("Product", @product.id)
+
+    assert_includes found, mine
+    assert_not_includes found, theirs
+  end
+
+  test "for_object with only a kind finds every object of that kind and nothing of another kind" do
+    on_product  = log!("product.created", @product)
+    on_category = log!("category.created", Category.create!(name: "Baju"))
+
+    found = AuditLog.for_object("Product")
+
+    assert_includes found, on_product
+    assert_not_includes found, on_category
+  end
+
+  test "for_object does not mix up two kinds that share the same number" do
+    category = Category.create!(id: @product.id, name: "Baju")
+    entry = log!("category.created", category)
+
+    assert_not_includes AuditLog.for_object("Product", @product.id), entry
+    assert_includes AuditLog.for_object("Category", category.id), entry
+  end
+
+  test "for_object on an order also finds the entries that only carry its order_id" do
+    on_order  = log!("order.shipped", @order)
+    on_pay    = log!("payment.confirmed", @payment, { "order_id" => @order.id })
+    elsewhere = log!("order.shipped", @other)
+
+    found = AuditLog.for_object("Order", @order.id)
+
+    assert_includes found, on_order
+    assert_includes found, on_pay
+    assert_not_includes found, elsewhere
+  end
+
+  test "for_object on a payment finds only the payment itself, not the whole order" do
+    on_order = log!("order.shipped", @order)
+    on_pay   = log!("payment.confirmed", @payment, { "order_id" => @order.id })
+
+    found = AuditLog.for_object("Payment", @payment.id)
+
+    assert_includes found, on_pay
+    assert_not_includes found, on_order
+  end
+
+  test "for_object on orders without a number finds entries written on orders only" do
+    on_order = log!("order.shipped", @order)
+    on_pay   = log!("payment.confirmed", @payment, { "order_id" => @order.id })
+
+    found = AuditLog.for_object("Order")
+
+    assert_includes found, on_order
+    assert_not_includes found, on_pay
   end
 
   # ---- by_actor: name or email contains the text; entries by "the system" are never matched ----

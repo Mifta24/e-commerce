@@ -5,7 +5,7 @@ class Admin::AuditLogsController < Admin::BaseController
 
     @audit_logs = AuditLog.includes(:actor).order(created_at: :desc, id: :desc)
     @audit_logs = @audit_logs.where(action: @selected_action) if @selected_action
-    @audit_logs = @audit_logs.for_order(@order_number) if @order_number
+    @audit_logs = @audit_logs.for_object(@object_type, @object_number) if @object_type
     @audit_logs = @audit_logs.by_actor(@actor_query) if @actor_query
     @audit_logs = @audit_logs.created_from(@from) if @from
     @audit_logs = @audit_logs.created_to(@to) if @to
@@ -18,14 +18,15 @@ class Admin::AuditLogsController < Admin::BaseController
   # Nothing from params is ever put into SQL as text.
   def read_filters
     @selected_action = params[:aksi] if AuditLog::ACTIONS.include?(params[:aksi])
-    @order_number = positive_integer(params[:pesanan])
+    @object_type = params[:objek] if AuditLog::OBJECT_TYPES.include?(params[:objek])
+    @object_number = positive_integer(params[:nomor])
     @actor_query = params[:pelaku].to_s.strip.presence
     @from = parse_date(params[:dari])
     @to = parse_date(params[:sampai])
   end
 
   def filtered?
-    [ @selected_action, @order_number, @actor_query, @from, @to ].any?
+    [ @selected_action, @object_type, @actor_query, @from, @to ].any?
   end
   helper_method :filtered?
 

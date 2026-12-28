@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The search form on /admin/audit_logs: order number, who did it, from/to date, on top of the action filter.
+# The search form on /admin/audit_logs: object (kind + number), who did it, from/to date, on top of the action filter.
 class Admin::AuditLogsSearchTest < ActionDispatch::IntegrationTest
   setup do
     @rina    = User.create!(name: "Rina Admin", email_address: "rina@toko.test", password: "password", role: :admin)
@@ -31,38 +31,71 @@ class Admin::AuditLogsSearchTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # ---- order number ----
+  # ---- object: a kind (Pesanan, Produk...) and, optionally, its number ----
 
-  test "searching by order number shows only what happened to that order" do
+  test "searching an order shows what happened to it, including its payments" do
     log!("order.shipped", @order, { "order_id" => @order.id })
     log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
     log!("payment.confirmed", @pay_b, { "order_id" => @other.id }, as: @dedi)
 
-    search(pesanan: @order.id)
+    search(objek: "Order", nomor: @order.id)
 
     assert_select "tbody tr", 2
     assert_select "tbody tr a[href=?]", admin_order_path(@other), count: 0
   end
 
-  test "an order number that is not a number is ignored instead of failing" do
+  test "searching a kind and a number shows only that object" do
+    other_product = Product.create!(name: "Produk B", price: 1000, stock: 1)
+    log!("product.updated", @product, as: @dedi)
+    log!("product.updated", other_product, as: @dedi)
     log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
 
-    search(pesanan: "abc")
+    search(objek: "Product", nomor: @product.id)
+
+    assert_select "tbody tr", 1
+    assert_select "tbody tr", text: /Product ##{@product.id}/
+  end
+
+  test "searching only a kind shows every object of that kind" do
+    other_product = Product.create!(name: "Produk B", price: 1000, stock: 1)
+    log!("product.updated", @product, as: @dedi)
+    log!("product.updated", other_product, as: @dedi)
+    log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
+
+    search(objek: "Product")
+
+    assert_select "tbody tr", 2
+  end
+
+  test "a number without a kind is ignored" do
+    log!("product.updated", @product, as: @dedi)
+    log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
+
+    search(nomor: @product.id)
+
+    assert_select "tbody tr", 2
+  end
+
+  test "a kind that is not on the list is ignored instead of failing" do
+    log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
+
+    search(objek: "Hacker")
     assert_select "tbody tr", 1
 
-    search(pesanan: "1; DROP TABLE audit_logs")
+    search(objek: "Order'; DROP TABLE audit_logs; --")
     assert_select "tbody tr", 1
     assert_equal 1, AuditLog.count
   end
 
-  test "an order number of zero or less is ignored, not treated as a search for order 0" do
+  test "a number that is not a positive number is ignored, but the kind still applies" do
+    log!("product.updated", @product, as: @dedi)
     log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @dedi)
 
-    search(pesanan: "0")
-    assert_select "tbody tr", 1
-
-    search(pesanan: "-5")
-    assert_select "tbody tr", 1
+    [ "abc", "0", "-5", "1; DROP TABLE audit_logs" ].each do |nomor|
+      search(objek: "Product", nomor: nomor)
+      assert_select "tbody tr", 1
+    end
+    assert_equal 2, AuditLog.count
   end
 
   # ---- who did it ----
@@ -116,15 +149,16 @@ class Admin::AuditLogsSearchTest < ActionDispatch::IntegrationTest
     log!("payment.confirmed", @pay_b, { "order_id" => @other.id }, as: @dedi)
     log!("payment.confirmed", @pay_a, { "order_id" => @order.id }, as: @rina)
 
-    search(pesanan: @order.id, pelaku: "dedi", aksi: "payment.confirmed")
+    search(objek: "Order", nomor: @order.id, pelaku: "dedi", aksi: "payment.confirmed")
 
     assert_select "tbody tr", 1
   end
 
   test "the form keeps what was typed" do
-    search(pesanan: "12", pelaku: "rina", dari: "2026-12-01", sampai: "2026-12-31", aksi: "payment.confirmed")
+    search(objek: "Product", nomor: "12", pelaku: "rina", dari: "2026-12-01", sampai: "2026-12-31", aksi: "payment.confirmed")
 
-    assert_select "input[name=pesanan][value=?]", "12"
+    assert_select "select[name=objek] option[selected][value=?]", "Product"
+    assert_select "input[name=nomor][value=?]", "12"
     assert_select "input[name=pelaku][value=?]", "rina"
     assert_select "input[name=dari][value=?]", "2026-12-01"
     assert_select "input[name=sampai][value=?]", "2026-12-31"
@@ -141,6 +175,12 @@ class Admin::AuditLogsSearchTest < ActionDispatch::IntegrationTest
 
   test "when nothing matches the page says so, whichever filter was used" do
     search(pelaku: "tidak-ada")
+
+    assert_select "p", text: /Tidak ada catatan yang cocok/
+  end
+
+  test "the object filter also counts as a filter for the empty message" do
+    search(objek: "Product", nomor: 999_999)
 
     assert_select "p", text: /Tidak ada catatan yang cocok/
   end

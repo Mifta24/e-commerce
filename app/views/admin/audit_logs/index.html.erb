@@ -15,8 +15,14 @@
           { include_blank: "Semua aksi" }, class: "form-select" %>
   </div>
   <div class="col-6 col-md-2">
-    <%= form.label :pesanan, "Nomor pesanan", class: "visually-hidden" %>
-    <%= form.number_field :pesanan, value: @order_number, min: 1, placeholder: "No. pesanan", class: "form-control" %>
+    <%= form.label :objek, "Jenis objek", class: "visually-hidden" %>
+    <%= form.select :objek,
+          options_for_select(AuditLog::OBJECT_TYPES.map { |type| [ audit_object_label(type), type ] }, @object_type),
+          { include_blank: "Semua objek" }, class: "form-select" %>
+  </div>
+  <div class="col-6 col-md-2">
+    <%= form.label :nomor, "Nomor objek", class: "visually-hidden" %>
+    <%= form.number_field :nomor, value: @object_number, min: 1, placeholder: "No. objek", class: "form-control" %>
   </div>
   <div class="col-6 col-md-3">
     <%= form.label :pelaku, "Pelaku", class: "visually-hidden" %>

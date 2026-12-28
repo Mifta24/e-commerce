@@ -2,6 +2,7 @@ class AuditLog < ApplicationRecord
   belongs_to :actor, class_name: "User", optional: true
   belongs_to :auditable, polymorphic: true
 
+  OBJECT_TYPES = %w[Order Payment Refund ReturnRequest Product Category Comment Rating User].freeze
   ACTIONS = %w[
     payment.confirmed payment.rejected payment.settled payment.received_late payment.flagged
     order.shipped order.delivered order.completed order.canceled
@@ -30,6 +31,13 @@ class AuditLog < ApplicationRecord
   def self.record!(action, auditable, details = {}, actor: Current.user)
     create!(action: action, auditable: auditable, details: details,
             actor: actor, ip_address: Current.ip_address)
+  end
+
+  def self.for_object(type, id = nil)
+    return for_order(id) if type == "Order" && id   # cabang 1: payment dan refund ikut
+
+    logs = where(auditable_type: type)              # cabang 2: jenis saja
+    id ? logs.where(auditable_id: id) : logs        # cabang 3: tambah nomor kalau ada
   end
 
   # Override readonly? to make audit logs immutable after creation.

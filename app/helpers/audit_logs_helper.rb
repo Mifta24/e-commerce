@@ -39,6 +39,19 @@ module AuditLogsHelper
     "category.updated"          => "Kategori diubah",
     "category.deleted"          => "Kategori dihapus"
   }.freeze
+
+  AUDIT_OBJECT_LABELS = {
+    "Order"         => "Pesanan",
+    "Payment"       => "Pembayaran",
+    "Refund"        => "Refund",
+    "ReturnRequest" => "Retur",
+    "Product"       => "Produk",
+    "Category"      => "Kategori",
+    "Comment"       => "Komentar",
+    "Rating"        => "Ulasan",
+    "User"          => "Pengguna"
+  }.freeze
+
   # Names of the fields that appear in details["changes"] ({ "price" => [old, new] }).
   AUDIT_FIELD_LABELS = { "name" => "Nama", "price" => "Harga", "stock" => "Stok" }.freeze
 
@@ -59,6 +72,10 @@ module AuditLogsHelper
 
   def audit_action_label(action)
     AUDIT_ACTION_LABELS.fetch(action)
+  end
+
+  def audit_object_label(type)
+    AUDIT_OBJECT_LABELS.fetch(type)
   end
 
   def audit_detail_lines(log)
