@@ -25,7 +25,7 @@ default: &default
 
 development:
   <<: *default
-  database: e_commerce_development
+  database: <%= ENV.fetch("DB_NAME", "e_commerce_development") %>
 
   # The specified database role being used to connect to PostgreSQL.
   # To create additional roles in PostgreSQL see `$ createuser --help`.
