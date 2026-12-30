@@ -16,19 +16,29 @@
 class PerfMeasure
   RUNS = Integer(ENV.fetch("RUNS", 15))
 
-  # INITIAL GUESSES. Part of Day 1 is to revise these with a reason (what does a user tolerate?).
-  # A journey passes when BOTH its median time and its query count are within budget.
+  # Budgets: a journey passes when BOTH its median time and its query count are within budget.
+  #
+  # Time: server time only. Public pages 100 ms, admin pages 200 ms, so network + browser rendering
+  # still fit in a "feels instant" ~300 ms total. At 5,000 products almost everything is far below
+  # this, so time only starts to bite on the big (SCALE=10) database. Queries are the strict budget.
+  #
+  # Queries: set from the count a page SHOULD need, measured on 2026-12-30 by listing the SQL of each page:
+  #   * public layout adds almost nothing; a catalog page needs ~6 (categories, count, page, images).
+  #   * the ADMIN layout runs 9 queries on every page (2 for auth + 7 nav badge counts, favorites and cart),
+  #     so an admin page cannot go below ~14 today (page ~5 + layout 9). Budget 12 = page (~5) + layout cut
+  #     to ~7 or fewer (Day 4 caching can shrink the badge counts further).
+  # A budget is meant to FAIL today where there is a known fix: that failure is the to-do list.
   BUDGETS = {
-    "home"                 => { ms: 150, queries: 12 },
-    "catalog"              => { ms: 200, queries: 12 },
-    "catalog_search"       => { ms: 250, queries: 12 },
-    "catalog_top_rated"    => { ms: 250, queries: 12 },
-    "catalog_category"     => { ms: 200, queries: 12 },
-    "product_detail"       => { ms: 200, queries: 20 },
-    "admin_dashboard"      => { ms: 300, queries: 20 },
-    "admin_orders"         => { ms: 300, queries: 12 },
-    "admin_orders_status"  => { ms: 300, queries: 12 },
-    "admin_audit_logs"     => { ms: 250, queries: 10 }
+    "home"                 => { ms: 100, queries: 12 }, # today 20: 9x image N+1 (Day 3) + a query that always returns nothing
+    "catalog"              => { ms: 100, queries: 7 },  # today 6: at the floor, this budget guards against regressions
+    "catalog_search"       => { ms: 100, queries: 7 },
+    "catalog_top_rated"    => { ms: 100, queries: 7 },
+    "catalog_category"     => { ms: 100, queries: 7 },
+    "product_detail"       => { ms: 100, queries: 12 }, # today 13: users loaded 3x for comments/replies/reviews
+    "admin_dashboard"      => { ms: 200, queries: 18 }, # today 22: many separate COUNTs and .any? checks that could merge
+    "admin_orders"         => { ms: 200, queries: 12 }, # today 14: 9 of them are layout queries, not the order list
+    "admin_orders_status"  => { ms: 200, queries: 12 },
+    "admin_audit_logs"     => { ms: 200, queries: 12 }
   }.freeze
 
   Journey = Struct.new(:name, :user, :path)
@@ -84,7 +94,11 @@ class PerfMeasure
   def admin_session
     new_session.tap do |s|
       s.post "/session", params: { email_address: "admin@example.com", password: "password123" }
-      abort "Admin login failed (status #{s.response.status}). Does admin@example.com exist in #{db_name}?" unless s.response.redirect?
+      unless s.response.redirect?
+        abort "Admin login failed: POST /session answered #{s.response.status} (a redirect was expected). " \
+              "The real cause is in log/development.log: a 500 is usually an exception such as a pending migration " \
+              "(run `DB_NAME=#{db_name} bin/rails db:migrate:status`); a 200 usually means wrong credentials."
+      end
       s.get "/admin"
       abort "Admin session is not authenticated (got #{s.response.status})." unless s.response.status == 200
     end
