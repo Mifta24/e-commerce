@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_072411) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_081758) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -265,6 +266,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_072411) do
     t.virtual "rating_score", type: :decimal, as: "\nCASE\n    WHEN (ratings_count = 0) THEN NULL::numeric\n    ELSE (((ratings_stars_sum)::numeric + 15.0) / ((ratings_count + 5))::numeric)\nEND", stored: true
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["created_at", "id"], name: "index_products_on_created_at_and_id", order: :desc
+    t.index ["description"], name: "index_products_on_description_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["name"], name: "index_products_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["rating_score"], name: "index_products_on_rating_score"
   end
 
