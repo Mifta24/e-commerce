@@ -15,7 +15,8 @@
       </div>
     <% end %>
   </div>
-<% else %>
+  <%= paginate @products %>
+<% else %>  
   <div class="text-center text-body-secondary py-5">
     <p>Belum ada produk favorit.</p>
     <%= link_to "Jelajahi produk", products_path, class: "btn btn-ink" %>

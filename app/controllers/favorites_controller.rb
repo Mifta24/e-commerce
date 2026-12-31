@@ -2,10 +2,8 @@ class FavoritesController < ApplicationController
 
   # GET /favorites or /favorites.json
   def index
-    @products = current_user.favorite_products.with_attached_image.order("favorites.created_at DESC")
+    @products = current_user.favorite_products.for_card.with_attached_image.order("favorites.created_at DESC, favorites.id DESC").page(params[:page]).per(12).load
   end
-
- 
 
   # GET /favorites/new
   def create
