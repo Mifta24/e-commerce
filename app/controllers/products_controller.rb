@@ -7,7 +7,8 @@ class ProductsController < ApplicationController
     @sort = params[:sort].presence_in(%w[rating])
     @min_rating = 4 if params[:min_rating] == "4"
     @categories = Category.order(:name)
-    @selected_category = @categories.find_by(id: params[:category])
+    # only look the category up when a filter was chosen: find_by(id: nil) still costs a query
+    @selected_category = (@categories.find_by(id: params[:category]) if params[:category].present?)
     # Optional filter via ?category=ID. An unknown ID is treated as "All".
     @products = Product.search(params[:q]).with_attached_image.order(created_at: :desc, id: :desc)
     @products = @products.where(category: @selected_category) if @selected_category

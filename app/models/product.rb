@@ -69,9 +69,13 @@ class Product < ApplicationRecord
       .order(Arel.sql("SUM(order_items.quantity) DESC")) # order by the number of items ordered, descending
       .pick(:product_id) # pick the product_id of the best seller
 
-    find_by(id: top_id) ||
-      where.not(description: [ nil, "" ]).order(created_at: :desc).first ||
-      order(created_at: :desc).first
+    # The home page renders this product's image and category name, so load both now
+    # instead of letting the view run one extra query for each.
+    shown = includes(:category).with_attached_image
+    # no sale yet means top_id is nil: skip the lookup instead of running "WHERE id IS NULL"
+    (shown.find_by(id: top_id) if top_id) ||
+      shown.where.not(description: [ nil, "" ]).order(created_at: :desc).first ||
+      shown.order(created_at: :desc).first
   end
 
   # "Highest Rated": weighted score, products without ratings last, then more ratings first

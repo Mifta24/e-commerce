@@ -128,7 +128,29 @@ Bukti di level query (`EXPLAIN (ANALYZE, BUFFERS)`):
 
 Bukti di level halaman (`perf:compare baseline after-day2`, database kecil, ambang noise 15 ms): **tidak ada journey yang membaik di atas noise.** `catalog_search` turun dari 35,4 ke 24,8 ms, tetapi dua run kode identik juga berbeda sampai 13,6 ms, jadi selisih itu tidak bisa diklaim. Jumlah query tidak berubah di semua journey, dan itu wajar karena index tidak mengurangi jumlah query. Artinya manfaat index terbukti di level **query** (tabel di atas), sedangkan di level **halaman** butuh database besar untuk terlihat.
 
-## 9. Keterbatasan yang diketahui
+## 9. Day 3: N+1 dan pemuatan data (hasil sejauh ini)
+
+Perbandingan `after-day2-repeat` (sebelum) dengan `day3-n1` (sesudah), database kecil, index Day 2 sama.
+
+| Journey | Query sebelum | Query sesudah | Budget |
+|---|---|---|---|
+| home | 20 | **11** | 12: sekarang lulus |
+| catalog | 6 | **5** | 7 |
+| catalog_search | 6 | **5** | 7 |
+| catalog_top_rated | 6 | **5** | 7 |
+| catalog_category | 6 | 6 | 7 (satu query memang dipakai untuk mencari kategori terpilih) |
+
+Penyebab dan perbaikan (query adalah bukti utama; selisih waktu masih di bawah noise 15 ms):
+- Beranda, kartu "Pilihan Favorit": `product.image.attached?` dipanggil per kartu tanpa preload, sehingga 8 query. Perbaikan: `with_attached_image` pada daftar favorit.
+- Beranda, produk terlaris: gambar dan kategori dimuat satu per satu. Perbaikan: preload di `Product.top_of_the_month`.
+- Beranda dan katalog: `find_by(id: params[:category])` tetap menjalankan `WHERE id IS NULL` ketika filter kategori tidak dipakai. Perbaikan: lewati pencarian jika parameter kosong.
+- `includes(:category)` pada daftar favorit dihapus karena kartu tidak menampilkan kategori; ia hanya menambah satu query.
+
+Ukuran HTML tidak berubah (home 21,8 KB, catalog 22,3 KB sebelum dan sesudah), dan 48 test terkait lulus.
+
+Belum dikerjakan: detail produk (`users` dimuat 3×), layout admin (9 query per halaman), dashboard admin (22 query).
+
+## 10. Keterbatasan yang diketahui
 
 - Pengukuran di mode development, bukan production (tanpa eager load, tanpa compile aset produksi).
 - Halaman publik diukur sebagai tamu; produk detail belum diukur sebagai pembeli yang login.
