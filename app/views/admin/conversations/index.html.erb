@@ -2,7 +2,7 @@
 
 <div class="page-header">
   <div>
-    <p class="eyebrow mb-1">Admin · <span id="conversation_count"><%= @conversations.size %></span> percakapan</p>
+    <p class="eyebrow mb-1">Admin · <span id="conversation_count"><%= @conversations.total_count %></span> percakapan</p>
     <h1 class="section-title"><strong>Chat</strong></h1>
   </div>
 </div>
@@ -13,10 +13,15 @@
   <% end %>
 </div>
 
+<%=paginate @conversations %>
+
 <% if @conversations.empty? %>
   <div id="conversations_empty" class="empty-state">
     <i class="bi bi-chat-dots tile-icon" aria-hidden="true"></i>
     <p>Belum ada pesan masuk.</p>
   </div>
 <% end %>
-<%= turbo_stream_from "admin_inbox" %>
+
+<% if @conversations.first_page? %>
+  <%= turbo_stream_from "admin_inbox" %>
+<% end %>

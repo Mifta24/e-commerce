@@ -161,4 +161,94 @@ class Admin::ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#conversation_count", text: "0"
     assert_select "#conversations_empty", text: /Belum ada pesan masuk/
   end
+
+  # ---- inbox pagination (Week 21, Day 3): an inbox with thousands of buyers must not load them all ----
+
+  # `count` more buyers, each with one unread message, all in the same instant on purpose: the order
+  # between them can only come from a tie-breaker (a page boundary must never repeat or skip a chat)
+  def add_inbox_conversations(count)
+    freeze_time do
+      count.times do |i|
+        buyer = User.create!(name: "Pembeli #{User.count}-#{i}", email_address: "p#{User.count}-#{i}@example.com", password: "password")
+        Conversation.for_user(buyer).messages.create!(user: buyer, body: "halo")
+      end
+    end
+  end
+
+  def inbox_links
+    css_select("#conversations a.conversation-card").map { |link| link["href"] }
+  end
+
+  # names of the streams the page listens to (the admin layout has its own, so count by name, not by element)
+  def subscribed_streams
+    css_select("turbo-cable-stream-source").map { |source| Turbo::StreamsChannel.verified_stream_name(source["signed-stream-name"]) }
+  end
+
+  test "inbox shows 20 conversations per page" do
+    add_inbox_conversations(23) # plus the 2 from setup: 25 in total
+    sign_in_as @admin
+
+    get admin_conversations_path
+    assert_response :success
+    assert_equal 20, inbox_links.size
+
+    get admin_conversations_path(page: 2)
+    assert_equal 5, inbox_links.size
+  end
+
+  test "inbox links to the next page only when there is one" do
+    sign_in_as @admin
+    get admin_conversations_path
+    assert_select "a[href=?]", admin_conversations_path(page: 2), count: 0
+
+    add_inbox_conversations(19) # 21 in total
+    get admin_conversations_path
+    assert_select "a[href=?]", admin_conversations_path(page: 2)
+  end
+
+  test "inbox keeps newest first across pages without repeating a conversation" do
+    add_inbox_conversations(23)
+    sign_in_as @admin
+    expected = Conversation.with_messages.order(last_message_at: :desc, id: :desc).map { |conversation| admin_conversation_path(conversation) }
+
+    get admin_conversations_path
+    first_page = inbox_links
+    get admin_conversations_path(page: 2)
+    second_page = inbox_links
+
+    assert_equal expected, first_page + second_page
+    assert_equal 25, (first_page + second_page).uniq.size, "a conversation appeared twice or went missing"
+  end
+
+  test "inbox header counts all conversations, not just the ones on this page" do
+    add_inbox_conversations(23)
+    sign_in_as @admin
+
+    get admin_conversations_path
+
+    assert_select "#conversation_count", text: "25"
+  end
+
+  test "inbox shows the unread badge of the conversations on page 2 too" do
+    add_inbox_conversations(23)
+    sign_in_as @admin
+
+    get admin_conversations_path(page: 2)
+
+    assert_select "#conversations .badge.text-bg-danger", minimum: 1
+  end
+
+  # DESIGN CHOICE: new chats are pushed to the TOP of the list as they arrive. That is right on page 1 and
+  # wrong on page 2 (a new chat would appear in the middle of older ones), so only page 1 listens.
+  # If you decide otherwise, change or delete this test.
+  test "only the first page of the inbox subscribes to live updates" do
+    add_inbox_conversations(23)
+    sign_in_as @admin
+
+    get admin_conversations_path
+    assert_includes subscribed_streams, "admin_inbox"
+
+    get admin_conversations_path(page: 2)
+    assert_not_includes subscribed_streams, "admin_inbox"
+  end
 end
