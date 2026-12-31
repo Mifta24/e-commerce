@@ -79,7 +79,7 @@ Query adalah budget yang ketat. Waktu hanya bermakna di database besar. Alasan l
 |---|---|---|---|
 | home | 100 ms | 12 | ±12 query cukup untuk produk unggulan, favorit, kategori, dan gambar |
 | catalog, search, top_rated, category | 100 ms | 7 | kategori + hitung + halaman + gambar ≈ 6 |
-| product_detail | 100 ms | 12 | produk, komentar, balasan, ulasan, gambar |
+| product_detail | 100 ms | 13 | batas atas tetap: produk, 2 hitungan komentar, komentar+balasan+penulisnya, ulasan+penulis+foto, gambar, kategori (dicek: 0 komentar = 6 query, 135 komentar + 68 ulasan = 13, tidak tumbuh seiring data) |
 | admin_dashboard | 200 ms | 18 | banyak COUNT terpisah yang bisa digabung |
 | admin_orders, orders_status, audit_logs | 200 ms | 12 | halaman ±5 query + layout admin yang dipangkas |
 
@@ -96,7 +96,7 @@ Median dari 15 request, database `e_commerce_perf`, sebelum index apa pun.
 | catalog_search | 35,4 | 6 | – | 20,4 | 9,0 | ok |
 | catalog_top_rated | 22,4 | 6 | – | 6,4 | 10,1 | ok |
 | catalog_category | 16,2 | 6 | – | 2,8 | 8,9 | ok |
-| product_detail | 27,3 | **13** | 3× `users WHERE id IN` | 6,5 | 15,7 | di atas budget (query) |
+| product_detail | 27,3 | **13** | 3× `users WHERE id IN` (3 batch `includes` yang sah, bukan N+1) | 6,5 | 15,7 | di atas budget (query) |
 | admin_dashboard | 52,0 | **22** | – | 24,6 | 14,0 | di atas budget (query) |
 | admin_orders | 24,7 | **14** | – | 7,9 | 11,7 | di atas budget (query) |
 | admin_orders_status | 24,1 | **14** | – | 7,4 | 11,6 | di atas budget (query) |
@@ -114,7 +114,7 @@ Temuan tambahan dari daftar SQL tiap halaman:
 2. **Layout admin: 9 query di tiap halaman (Day 3/4).** Berdampak pada 4 dari 10 journey sekaligus, jadi satu perbaikan memperbaiki banyak halaman.
 3. **Dashboard admin: 22 query (Day 3/4).** Journey dengan query terbanyak dan waktu tertinggi; banyak COUNT dan `.any?` yang berpotensi digabung atau di-cache.
 
-Dicatat tapi tidak dipilih: detail produk (13 query, `users` dimuat 3×).
+Dicatat tapi tidak dipilih: detail produk (13 query). Koreksi Day 3: tiga query `users` di sana adalah tiga batch `includes` yang sah (penulis komentar, balasan, ulasan), bukan N+1. Jumlah query produk dengan 135 komentar dan 68 ulasan tetap 13 (0 komentar: 6, 2 komentar: 9), jadi 13 adalah batas atas yang tetap.
 
 ## 8. Catatan Day 2 (index), bukti sejauh ini
 
@@ -148,7 +148,21 @@ Penyebab dan perbaikan (query adalah bukti utama; selisih waktu masih di bawah n
 
 Ukuran HTML tidak berubah (home 21,8 KB, catalog 22,3 KB sebelum dan sesudah), dan 48 test terkait lulus.
 
-Belum dikerjakan: detail produk (`users` dimuat 3×), layout admin (9 query per halaman), dashboard admin (22 query).
+Detail produk diperiksa dan **bukan N+1** (lihat koreksi di atas). Layout admin dan dashboard admin dikerjakan setelah ini.
+
+Hasil akhir Day 3 (`baseline` sebelum apa pun dibanding `day3-final`, database kecil):
+
+| Journey | Query awal | Query akhir | Budget | Penyebab pengurangan |
+|---|---|---|---|---|
+| home | 20 | **11** | 12 | N+1 gambar favorit dan produk terlaris, lookup kategori kosong |
+| catalog, search, top_rated | 6 | **5** | 7 | lookup kategori kosong |
+| catalog_category | 6 | 6 | 7 | (satu query lookup kategori memang diperlukan) |
+| product_detail | 13 | 13 | 13 | tidak ada N+1; budget direvisi dari 12 ke 13 setelah dibuktikan tidak tumbuh seiring data |
+| admin_dashboard | 22 | **15** | 18 | ikon favorit/keranjang disembunyikan untuk admin (-2), tiga `empty?` ganda (-3), pendapatan dan jumlah order diturunkan dari data grafik (-2) |
+| admin_orders, orders_status | 14 | **12** | 12 | ikon favorit/keranjang disembunyikan untuk admin |
+| admin_audit_logs | 13 | **11** | 12 | idem |
+
+Catatan kejujuran: lulusnya `product_detail` berasal dari revisi budget, bukan dari perbaikan kode. Waktu semua journey masih di bawah ambang noise 15 ms, jadi bukti perbaikan ada di jumlah query dan bukan di milidetik. Angka revenue dan jumlah order dashboard dibuktikan identik dengan cara lama pada periode 7, 30, dan 90 hari.
 
 ## 10. Keterbatasan yang diketahui
 

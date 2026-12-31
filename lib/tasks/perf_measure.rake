@@ -34,12 +34,34 @@ class PerfMeasure
     "catalog_search"       => { ms: 100, queries: 7 },
     "catalog_top_rated"    => { ms: 100, queries: 7 },
     "catalog_category"     => { ms: 100, queries: 7 },
-    "product_detail"       => { ms: 100, queries: 12 }, # today 13: users loaded 3x for comments/replies/reviews
+    "product_detail"       => { ms: 100, queries: 13 }, # fixed ceiling: product, 2 comment counts, comments+replies+their users, reviews+their users+photos, image, category. Checked: 0 comments = 6, 135 comments + 68 reviews = 13, so it does not grow with data (not an N+1)
     "admin_dashboard"      => { ms: 200, queries: 18 }, # today 22: many separate COUNTs and .any? checks that could merge
     "admin_orders"         => { ms: 200, queries: 12 }, # today 14: 9 of them are layout queries, not the order list
     "admin_orders_status"  => { ms: 200, queries: 12 },
-    "admin_audit_logs"     => { ms: 200, queries: 12 }
+    "admin_audit_logs"     => { ms: 200, queries: 12 },
+
+    # PROVISIONAL (added 2026-12-31 for Day 3 coverage, set BEFORE looking at the numbers). Buyer pages share the
+    # public layout (~6 queries: auth, notifications, chat badge, favorites, cart); admin pages the admin layout (~9).
+    # Revise each one once its floor is known. The "repeat" column is what finds an N+1, not the budget.
+    "buyer_orders"            => { ms: 100, queries: 12 },
+    "buyer_order_detail"      => { ms: 100, queries: 17 },
+    "buyer_favorites"         => { ms: 100, queries: 12 },
+    "buyer_conversation"      => { ms: 100, queries: 12 },
+    "buyer_product_detail"    => { ms: 100, queries: 22 },
+    "admin_customers"         => { ms: 200, queries: 14 },
+    "admin_customer_detail"   => { ms: 200, queries: 16 },
+    "admin_order_detail"      => { ms: 200, queries: 16 },
+    "admin_comments"          => { ms: 200, queries: 14 },
+    "admin_comment_reports"   => { ms: 200, queries: 14 },
+    "admin_products"          => { ms: 200, queries: 14 },
+    "admin_ratings"           => { ms: 200, queries: 14 },
+    "admin_conversations"     => { ms: 200, queries: 14 },
+    "admin_conversation_detail" => { ms: 200, queries: 14 },
+    "admin_return_requests"   => { ms: 200, queries: 14 }
   }.freeze
+
+  # A page that does not answer 200 is skipped and reported, never measured.
+  class JourneyFailed < StandardError; end
 
   Journey = Struct.new(:name, :user, :path)
 
@@ -50,17 +72,25 @@ class PerfMeasure
   def call
     guard!
     isolate_environment!
-    sessions = { guest: new_session, admin: admin_session }
+    sessions = Hash.new { |hash, user| hash[user] = login_session(user) } # logs in once per user, on first use
 
     puts "Measuring #{journeys.size} journeys, 1 warm-up + #{RUNS} runs each, on #{db_name} ..."
-    results = journeys.map do |journey|
-      print "  #{journey.name.ljust(22)}"
-      result = measure(journey, sessions.fetch(journey.user))
-      puts format("%7.1f ms  %3d queries", result[:median_ms], result[:queries])
-      result
+    skipped = []
+    results = journeys.filter_map do |journey|
+      print "  #{journey.name.ljust(27)}"
+      begin
+        result = measure(journey, sessions[journey.user])
+        puts format("%7.1f ms  %3d queries", result[:median_ms], result[:queries])
+        result
+      rescue JourneyFailed => e
+        puts "SKIPPED: #{e.message}"
+        skipped << "#{journey.name}: #{e.message}"
+        nil
+      end
     end
 
     print_report(results)
+    puts "\nSkipped (not measured): #{skipped.join('; ')}" if skipped.any?
     save(results)
   end
 
@@ -91,16 +121,21 @@ class PerfMeasure
     ActionDispatch::Integration::Session.new(Rails.application).tap { |s| s.host! "localhost" }
   end
 
-  def admin_session
+  # :guest has no session; :admin logs in as the seeded admin; a String is a buyer's e-mail address.
+  def login_session(user)
+    return new_session if user == :guest
+
+    email = user == :admin ? "admin@example.com" : user
     new_session.tap do |s|
-      s.post "/session", params: { email_address: "admin@example.com", password: "password123" }
+      s.post "/session", params: { email_address: email, password: "password123" }
       unless s.response.redirect?
-        abort "Admin login failed: POST /session answered #{s.response.status} (a redirect was expected). " \
+        abort "Login as #{email} failed: POST /session answered #{s.response.status} (a redirect was expected). " \
               "The real cause is in log/development.log: a 500 is usually an exception such as a pending migration " \
               "(run `DB_NAME=#{db_name} bin/rails db:migrate:status`); a 200 usually means wrong credentials."
       end
-      s.get "/admin"
-      abort "Admin session is not authenticated (got #{s.response.status})." unless s.response.status == 200
+      check = user == :admin ? "/admin" : "/profile"
+      s.get check
+      abort "Session for #{email} is not authenticated (#{check} answered #{s.response.status})." unless s.response.status == 200
     end
   end
 
@@ -122,8 +157,42 @@ class PerfMeasure
         Journey.new("admin_orders",        :admin, r.admin_orders_path),
         Journey.new("admin_orders_status", :admin, r.admin_orders_path(status: "completed")),
         Journey.new("admin_audit_logs",    :admin, r.admin_audit_logs_path)
-      ]
+      ] + buyer_and_more_admin_journeys(r, hot)
     end
+  end
+
+  # Day 3 coverage: the logged-in buyer's pages and more admin pages. Each buyer is chosen as the one with
+  # the MOST data for that page (worst case), so an N+1 cannot hide behind a small account.
+  def buyer_and_more_admin_journeys(r, hot)
+    email_of = ->(id) { User.where(id: id).pick(:email_address) }
+    top_user = ->(model) { model.group(:user_id).order(Arel.sql("COUNT(*) DESC")).limit(1).pick(:user_id) }
+
+    order_buyer = top_user.call(Order)
+    fav_buyer = top_user.call(Favorite)
+    chat_id = Message.group(:conversation_id).order(Arel.sql("COUNT(*) DESC")).limit(1).pick(:conversation_id)
+    chat_buyer = Conversation.where(id: chat_id).pick(:user_id)
+    big_order = OrderItem.joins(:order).where(orders: { user_id: order_buyer })
+                         .group(:order_id).order(Arel.sql("COUNT(*) DESC")).limit(1).pick(:order_id)
+    # a buyer who completed an order containing the hot product: sees "can rate" and their own rating
+    hot_buyer = OrderItem.joins(:order).where(product_id: hot.id, orders: { status: Order.statuses[:completed] }).pick("orders.user_id")
+
+    [
+      Journey.new("buyer_orders",          email_of.call(order_buyer), r.orders_path),
+      Journey.new("buyer_order_detail",    email_of.call(order_buyer), r.order_path(big_order)),
+      Journey.new("buyer_favorites",       email_of.call(fav_buyer),   r.favorites_path),
+      Journey.new("buyer_conversation",    email_of.call(chat_buyer),  r.conversation_path),
+      Journey.new("buyer_product_detail",  email_of.call(hot_buyer),   r.product_path(hot)),
+      Journey.new("admin_customers",       :admin, r.admin_customers_path),
+      Journey.new("admin_customer_detail", :admin, r.admin_customer_path(order_buyer)),
+      Journey.new("admin_order_detail",    :admin, r.admin_order_path(big_order)),
+      Journey.new("admin_comments",        :admin, r.admin_comments_path),
+      Journey.new("admin_comment_reports", :admin, r.admin_comment_reports_path),
+      Journey.new("admin_products",        :admin, r.admin_products_path),
+      Journey.new("admin_ratings",         :admin, r.admin_ratings_path),
+      Journey.new("admin_conversations",   :admin, r.admin_conversations_path),
+      Journey.new("admin_conversation_detail", :admin, r.admin_conversation_path(chat_id)),
+      Journey.new("admin_return_requests", :admin, r.admin_return_requests_path)
+    ]
   end
 
   # One request, with everything we want to know about it.
@@ -140,7 +209,7 @@ class PerfMeasure
     status = session.get(path)
     ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
 
-    abort "\n#{path} answered #{status}, expected 200. A measurement of an error page is meaningless." unless status == 200
+    raise JourneyFailed, "#{path} answered #{status}, expected 200 (a redirect or error page is not measured)" unless status == 200
 
     # a "CACHE" hit never reached PostgreSQL (Rails query cache), so it is counted separately
     executed = sql_events.reject { |e| e.payload[:cached] || e.payload[:name] == "CACHE" }
@@ -172,7 +241,7 @@ class PerfMeasure
     last = runs.last
 
     result = {
-      name: journey.name, user: journey.user.to_s, path: journey.path,
+      name: journey.name, user: (journey.user.is_a?(String) ? "buyer" : journey.user.to_s), path: journey.path,
       first_ms: first[:ms].round(1), median_ms: median(times).round(1),
       min_ms: times.min.round(1), max_ms: times.max.round(1),
       queries: median(runs.map { |r| r[:queries] }).round, cached_queries: last[:cached],
@@ -202,10 +271,10 @@ class PerfMeasure
 
   def print_report(results)
     puts "\nBaseline '#{@label}'  (median of #{RUNS}; first = warm-up request)\n\n"
-    puts format("%-22s %-6s %8s %8s %16s %7s %6s %7s %7s %6s  %s",
+    puts format("%-27s %-6s %8s %8s %16s %7s %6s %7s %7s %6s  %s",
                 "journey", "as", "first", "median", "min-max", "queries", "repeat", "db ms", "view ms", "KB", "budget")
     results.each do |r|
-      puts format("%-22s %-6s %8.1f %8.1f %16s %7d %6d %7.1f %7.1f %6.1f  %s",
+      puts format("%-27s %-6s %8.1f %8.1f %16s %7d %6d %7.1f %7.1f %6.1f  %s",
                   r[:name], r[:user], r[:first_ms], r[:median_ms], "#{r[:min_ms]}-#{r[:max_ms]}",
                   r[:queries], r[:repeat], r[:db_ms], r[:view_ms], r[:kb],
                   "#{r[:verdict]} (<=#{r[:budget_ms]}ms, <=#{r[:budget_queries]}q)")
