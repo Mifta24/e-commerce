@@ -8,6 +8,6 @@ class CategoriesController < ApplicationController
 
   def show
     @category = Category.find(params.expect(:id))
-    @products = @category.products.order(created_at: :desc)
+    @products = @category.products.for_card.with_attached_image.order(created_at: :desc, id: :desc).page(params[:page]).per(12).load
   end
 end
