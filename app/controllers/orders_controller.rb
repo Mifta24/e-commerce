@@ -6,7 +6,7 @@ class OrdersController < ApplicationController
 
 
   def index
-    @orders = current_user.orders.includes(:payments).order(created_at: :desc)
+    @orders = current_user.orders.includes(:payments).order(created_at: :desc, id: :desc).page(params[:page]).per(10).load
   end
 
   def show

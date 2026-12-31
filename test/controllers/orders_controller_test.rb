@@ -793,4 +793,42 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", new_order_return_request_path(order), count: 0
     assert_no_match(/RAHASIA-KEDALUWARSA/, response.body)
   end
+
+  # ---- order history pagination (Week 21, Day 3): a buyer with years of orders must not load them all ----
+
+  def create_orders_for_history(count)
+    count.times { create_order(user: @user, product: @product, status: :completed) }
+  end
+
+  test "order history shows 10 orders per page" do
+    create_orders_for_history(12) # plus @order from setup: 13 in total
+
+    get orders_path
+    assert_response :success
+    assert_select ".order-card", 10
+
+    get orders_path(page: 2)
+    assert_select ".order-card", 3
+  end
+
+  test "order history links to the next page only when there is one" do
+    get orders_path
+    assert_select "a[href=?]", orders_path(page: 2), count: 0
+
+    create_orders_for_history(10)
+    get orders_path
+    assert_select "a[href=?]", orders_path(page: 2)
+  end
+
+  test "order history keeps newest first across pages without repeating an order" do
+    create_orders_for_history(12)
+
+    get orders_path
+    first_page = css_select(".order-card").map { |card| card["href"] }
+    get orders_path(page: 2)
+    second_page = css_select(".order-card").map { |card| card["href"] }
+
+    assert_empty first_page & second_page, "an order appeared on both pages"
+    assert_equal first_page.first, order_path(Order.where(user: @user).order(created_at: :desc, id: :desc).first)
+  end
 end
