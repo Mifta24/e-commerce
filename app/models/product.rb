@@ -28,7 +28,7 @@ class Product < ApplicationRecord
   LOW_STOCK = 5
   scope :low_stock, -> { where(stock: 1..LOW_STOCK) }
   scope :out_of_stock, -> { where(stock: 0) }
-
+  scope :for_card, -> { select(:id, :name, :price, :stock, :ratings_count, :ratings_stars_sum) }
   # --- audit (called by Admin::ProductsController, in the same transaction as the save) -------------
   # Only these fields are worth a log entry. Stock also moves by itself (checkout, cancel, return), and that
   # is NOT logged here: it already has an entry through the order. Only an admin's manual edit is.
