@@ -23,7 +23,8 @@ class Admin::OrdersController < Admin::BaseController
 
 
   def show
-    @payments = @order.payments.order(:created_at, :id)
+    # with_attached_proof: the view calls payment.proof.attached? for each payment (one query per payment otherwise)
+    @payments = @order.payments.with_attached_proof.order(:created_at, :id).load
     # Callbacks received from the gateway for this order's payments (matched by the charge id), newest first.
     @webhook_events = WebhookEvent.where(payment_external_id: @order.payments.select(:external_id))
                                   .order(created_at: :desc, id: :desc)

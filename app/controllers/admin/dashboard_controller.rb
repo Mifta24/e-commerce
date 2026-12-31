@@ -8,8 +8,8 @@ class Admin::DashboardController < Admin::BaseController
     # sales within the selected period (orders that have been paid)
     sales = Order.sold.within_days(@days)
     @chart = Order.daily_sales(@days)
-    @revenue = sales.sum(:total)
-    @order_count = sales.count
+    @revenue = @chart.sum { |day| day[:total] }
+    @order_count = @chart.sum { |day| day[:count] }
 
     # work waiting for the admin
     @needs_verification = Payment.submitted.count
@@ -23,11 +23,12 @@ class Admin::DashboardController < Admin::BaseController
       .select("products.*, SUM(order_items.quantity) AS sold")
       .order("sold DESC")
       .limit(5)
+      .load
 
-    @low_stock_count = Product.low_stock.order(:stock, :name).limit(10)
+    @low_stock_count = Product.low_stock.order(:stock, :name).limit(10).load
     @out_of_stock_count = Product.out_of_stock.count
 
-    @recent_orders = Order.includes(:user, :payments).order(created_at: :desc, id: :desc).limit(5)
+    @recent_orders = Order.includes(:user, :payments).order(created_at: :desc, id: :desc).limit(5).load
   end
 end
  

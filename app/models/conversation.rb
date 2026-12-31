@@ -19,7 +19,7 @@ class Conversation < ApplicationRecord
   # The latest 50 messages, ordered oldest to newest (reading order on screen).
   # Fetched newest first (desc + limit), then reversed. id breaks ties when timestamps are equal.
   def recent_messages
-    messages.includes(:user, :context).order(created_at: :desc, id: :desc).limit(RECENT_LIMIT).reverse
+    messages.includes(:user, :context).with_attached_photo.order(created_at: :desc, id: :desc).limit(RECENT_LIMIT).reverse
   end
 
   # Mark all unread messages in this conversation as read by the given viewer.
